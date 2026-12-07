@@ -40,12 +40,27 @@ export function parseOrsResponse(json: any): Omit<RouteResult, 'onTarget'> {
 }
 
 /** Removes whitespace/invisible characters that sneak in when pasting a key. */
-export const cleanKey = (k: string) => k.replace(/[^\x21-\x7E]/g, '').replace(/^(Bearer|Token)/i, '');
+export const cleanKey = (k: string) => repairKey(k.replace(/[^\x21-\x7E]/g, '').replace(/^(Bearer|Token)/i, ''));
+
+const decodesToKey = (k: string) => {
+  try { const j = JSON.parse(typeof atob === 'function' ? atob(k) : Buffer.from(k, 'base64').toString('binary')); return typeof j?.org === 'string'; } catch { return false; }
+};
+
+/** Keys from openrouteservice are base64 JSON (start with "eyJ"). Repairs a stray extra character near the end. */
+export function repairKey(k: string): string {
+  if (!k.startsWith('eyJ') || decodesToKey(k)) return k;
+  for (let i = k.length - 1; i >= Math.max(0, k.length - 6); i--) {
+    const c = k.slice(0, i) + k.slice(i + 1);
+    if (decodesToKey(c)) return c;
+  }
+  return k;
+}
 
 export function keyProblem(k: string): string | null {
   const c = cleanKey(k);
   if (c.length < 20) return 'Die sleutel is te kort. Kopieer de héle lange sleutel.';
   if (!/^[A-Za-z0-9=_.\-+/]+$/.test(c)) return 'De sleutel bevat vreemde tekens. Kopieer enkel de sleutel zelf.';
+  if (c.startsWith('eyJ') && !decodesToKey(c)) return 'Deze sleutel lijkt beschadigd (fout teken of afgeknipt). Kopieer hem opnieuw met de kopieerknop op openrouteservice.org.';
   return null;
 }
 
@@ -82,7 +97,7 @@ export async function testKey(fetcher: Fetcher, apiKey: string): Promise<string>
   const problem = keyProblem(apiKey);
   if (problem) return `✗ ${problem}`;
   try { await geocode(fetcher, apiKey, 'Gent'); }
-  catch (e: any) { return `✗ Stap 1 (sleutel): ${e?.message ?? 'mislukt'}`; }
+  catch (e: any) { return `✗ Stap 1 (sleutel): ${e?.message ?? 'mislukt'}${e instanceof NetworkError ? ' Dit kan ook betekenen dat de sleutel niet klopt: openrouteservice antwoordt een foute sleutel zonder toestemming, en dan ziet je browser dit als een netwerkfout.' : ''}`; }
   try {
     await fetchOrs(fetcher, apiKey, { start: { lat: 51.0543, lon: 3.7174 }, end: { lat: 51.0563, lon: 3.7194 }, distanceKm: 0.3, prefs: { avoidHighways: false, avoidBusy: false, preferGreen: false, avoidFerries: false } }, 0);
     return '✓ Sleutel werkt';

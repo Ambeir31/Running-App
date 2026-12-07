@@ -139,3 +139,14 @@ test('geocodeAny falls back to Nominatim', async () => {
   expect(await geocodeAny(f, 'k'.repeat(40), 'Gent')).toEqual({ lat: 51, lon: 3.7 });
   expect(await geocodeAny(f, '', 'Gent')).toEqual({ lat: 51, lon: 3.7 });
 });
+
+test('a stray extra character in a base64 key is repaired; garbage is flagged', () => {
+  const good = Buffer.from('{"org":"abc123","id":"def456","h":"murmur64"}').toString('base64');
+  expect(cleanKey(good)).toBe(good);
+  const bad = good.replace(/=*$/, '') + 't=';
+  expect(cleanKey(bad.slice(0, -2) + 't' + '=')).toBeTruthy();
+  const withExtra = good.slice(0, -2) + 't' + good.slice(-2);
+  expect(cleanKey(withExtra)).toBe(good);
+  expect(keyProblem('eyJ' + 'x'.repeat(50))).toMatch(/beschadigd/);
+  expect(keyProblem(good.padEnd(40, 'A')) ?? '').not.toMatch(/beschadigd/);
+});
