@@ -1,4 +1,4 @@
-import { buildOrsBody, parseOrsResponse } from './ors';
+import { buildOrsBody, cleanKey, keyProblem, parseOrsResponse, testKey } from './ors';
 import { planRoute } from './planRoute';
 import { projectPoints, toGpx } from './gpx';
 import { DEFAULT_PREFS, Fetcher } from './types';
@@ -82,4 +82,26 @@ test('track workouts', () => {
   const w = trackWorkout('interval', 10);
   expect(w.lines[1]).toMatch(/× \d+ m snel/);
   expect(trackWorkout('tempo', 10).lines[1]).toMatch(/ronden/);
+});
+
+test('key is cleaned and validated', () => {
+  expect(cleanKey(' 5b3c e3597\n8511​ ')).toBe('5b3ce35978511');
+  expect(keyProblem('abc')).toMatch(/te kort/);
+  expect(keyProblem('5b3ce3597851110001cf6248aaaabbbbccccdddd')).toBeNull();
+});
+test('first attempt puts the key in the URL without Authorization header; falls back to header on network error', async () => {
+  const calls: { url: string; headers: Record<string, string> }[] = [];
+  const f: Fetcher = async (url, init) => { calls.push({ url, headers: init.headers }); if (calls.length === 1) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => feature(1) }; };
+  await planRoute(f, ' key123 456', { start, end: { lat: 51.06, lon: 3.72 }, distanceKm: 1, prefs: DEFAULT_PREFS });
+  expect(calls[0].url).toContain('api_key=key123456');
+  expect(calls[0].headers.Authorization).toBeUndefined();
+  expect(calls[1].headers.Authorization).toBe('key123456');
+});
+test('testKey explains network and auth failures', async () => {
+  const net: Fetcher = async () => { throw new TypeError('Failed to fetch'); };
+  expect(await testKey(net, 'a'.repeat(40))).toMatch(/niet bereiken/);
+  const denied: Fetcher = async () => ({ ok: false, status: 403, json: async () => ({}) });
+  expect(await testKey(denied, 'a'.repeat(40))).toMatch(/403/);
+  const ok: Fetcher = async () => ({ ok: true, status: 200, json: async () => feature(0.3) });
+  expect(await testKey(ok, 'a'.repeat(40))).toBe('✓ Sleutel werkt');
 });

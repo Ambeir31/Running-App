@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { geocode } from '@/routes/ors';
+import { cleanKey, geocode, keyProblem, testKey as runKeyTest } from '@/routes/ors';
 import { toGpx } from '@/routes/gpx';
 import { planRoute } from '@/routes/planRoute';
 import { shareGpx } from '@/routes/share';
@@ -75,8 +75,7 @@ export default function RouteScreen() {
   const mapMarkers = track ? [{ pos: track.pos, label: track.name }] : [];
   async function testKey() {
     setKeyStatus('Bezig met testen…');
-    try { await geocode(fetcher, apiKey, 'Gent'); setKeyStatus('✓ Sleutel werkt'); }
-    catch (e: any) { setKeyStatus(`✗ ${e?.message ?? 'Sleutel werkt niet'}`); }
+    setKeyStatus(await runKeyTest(fetcher, apiKey));
   }
 
   return (
@@ -102,7 +101,8 @@ export default function RouteScreen() {
               <Text style={s.muted}>1. Ga naar openrouteservice.org en maak een gratis account{'\n'}2. Kies ‘Request a token’ (Free plan) en geef het een naam{'\n'}3. Kopieer de lange sleutel en plak die hieronder{'\n'}De sleutel blijft enkel op dit toestel.</Text>
               <Pill label="Open openrouteservice.org" style={{ marginTop: 10 }} onPress={() => Linking.openURL('https://account.heigit.org/signup')} />
               <TextInput value={keyDraft} onChangeText={setKeyDraft} placeholder="Plak hier je API-sleutel" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={s.input} />
-              <Pill solid label="Bewaar sleutel" style={{ marginTop: 10 }} onPress={async () => { if (!keyDraft.trim()) return; await saveApiKey(keyDraft); setApiKey(keyDraft.trim()); setKeyDraft(''); }} />
+              {keyStatus ? <Text style={s.error}>{keyStatus}</Text> : null}
+              <Pill solid label="Bewaar sleutel" style={{ marginTop: 10 }} onPress={async () => { const p = keyProblem(keyDraft); if (p) { setKeyStatus(`✗ ${p}`); return; } await saveApiKey(keyDraft); setApiKey(cleanKey(keyDraft)); setKeyDraft(''); setKeyStatus(''); }} />
             </>
           )}
         </Card>

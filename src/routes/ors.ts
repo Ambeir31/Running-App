@@ -39,28 +39,61 @@ export function parseOrsResponse(json: any): Omit<RouteResult, 'onTarget'> {
   };
 }
 
+/** Removes whitespace/invisible characters that sneak in when pasting a key. */
+export const cleanKey = (k: string) => k.replace(/[^\x21-\x7E]/g, '').replace(/^(Bearer|Token)/i, '');
+
+export function keyProblem(k: string): string | null {
+  const c = cleanKey(k);
+  if (c.length < 20) return 'Die sleutel is te kort. Kopieer de héle lange sleutel.';
+  if (!/^[A-Za-z0-9=_.\-+/]+$/.test(c)) return 'De sleutel bevat vreemde tekens. Kopieer enkel de sleutel zelf.';
+  return null;
+}
+
+const NETWORK_MSG = 'Kan openrouteservice niet bereiken (netwerk, VPN, contentblocker of CORS). Probeer wifi/4G te wisselen of een andere browser.';
+
+function httpError(status: number, json: any): Error {
+  if (status === 401 || status === 403) return new Error(`API-sleutel ongeldig of niet toegestaan (${status}). Controleer of je de sleutel van openrouteservice.org gebruikt.`);
+  if (status === 429) return new Error('Te veel aanvragen, probeer het zo opnieuw');
+  return new Error(json?.error?.message ?? `Route aanvragen mislukt (${status})`);
+}
+
 export async function fetchOrs(fetcher: Fetcher, apiKey: string, req: RouteRequest, lengthM: number) {
-  const res = await fetcher(`${ORS_BASE}/v2/directions/${PROFILE}/geojson`, {
-    method: 'POST',
-    headers: { Authorization: apiKey, 'Content-Type': 'application/json', Accept: 'application/geo+json' },
-    body: JSON.stringify(buildOrsBody(req, lengthM)),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403) throw new Error('API-sleutel ongeldig of niet toegestaan');
-    if (res.status === 429) throw new Error('Te veel aanvragen, probeer het zo opnieuw');
-    throw new Error(json?.error?.message ?? `Route aanvragen mislukt (${res.status})`);
+  const key = cleanKey(apiKey);
+  const body = JSON.stringify(buildOrsBody(req, lengthM));
+  const url = `${ORS_BASE}/v2/directions/${PROFILE}/geojson`;
+  // First try: key in the URL and no custom headers (avoids a CORS preflight). Second: key in the header.
+  const attempts: { u: string; headers: Record<string, string> }[] = [
+    { u: `${url}?api_key=${encodeURIComponent(key)}`, headers: { 'Content-Type': 'application/json' } },
+    { u: url, headers: { Authorization: key, 'Content-Type': 'application/json', Accept: 'application/geo+json' } },
+  ];
+  let res: Awaited<ReturnType<Fetcher>> | undefined;
+  for (const a of attempts) {
+    try { res = await fetcher(a.u, { method: 'POST', headers: a.headers, body }); break; } catch { /* network/CORS: try next */ }
   }
+  if (!res) throw new Error(NETWORK_MSG);
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw httpError(res.status, json);
   return parseOrsResponse(json);
+}
+
+/** Checks the key with a tiny directions request and says exactly what went wrong. */
+export async function testKey(fetcher: Fetcher, apiKey: string): Promise<string> {
+  const problem = keyProblem(apiKey);
+  if (problem) return `✗ ${problem}`;
+  try {
+    await fetchOrs(fetcher, apiKey, { start: { lat: 51.0543, lon: 3.7174 }, end: { lat: 51.0563, lon: 3.7194 }, distanceKm: 0.3, prefs: { avoidHighways: false, avoidBusy: false, preferGreen: false, avoidFerries: false } }, 0);
+    return '✓ Sleutel werkt';
+  } catch (e: any) { return `✗ ${e?.message ?? 'Sleutel werkt niet'}`; }
 }
 
 export type { LatLon };
 
 /** Looks up an address/place name; `near` biases the result to the runner's area. */
 export async function geocode(fetcher: Fetcher, apiKey: string, text: string, near?: LatLon): Promise<LatLon> {
-  const q = new URLSearchParams({ api_key: apiKey, text, size: '1' });
+  const q = new URLSearchParams({ api_key: cleanKey(apiKey), text, size: '1' });
   if (near) { q.set('focus.point.lat', String(near.lat)); q.set('focus.point.lon', String(near.lon)); }
-  const res = await fetcher(`${ORS_BASE}/geocode/search?${q.toString()}`, { method: 'GET', headers: { Accept: 'application/json' } });
+  let res: Awaited<ReturnType<Fetcher>>;
+  try { res = await fetcher(`${ORS_BASE}/geocode/search?${q.toString()}`, { method: 'GET', headers: {} }); } catch { throw new Error(NETWORK_MSG); }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'API-sleutel ongeldig of niet toegestaan' : `Adres zoeken mislukt (${res.status})`);
   const c = json?.features?.[0]?.geometry?.coordinates;
