@@ -26,7 +26,13 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Running Coach gebruikt je locatie als startpunt van je route."
+        }
+      ]
     ],
     "scheme": "runningapp"
   }

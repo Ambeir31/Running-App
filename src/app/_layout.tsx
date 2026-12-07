@@ -16,6 +16,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="training/[date]" options={{ presentation: 'card' }} />
         <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="route" />
       </Stack>
       </View>
     </PlanProvider>
