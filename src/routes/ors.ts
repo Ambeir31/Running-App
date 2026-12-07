@@ -49,6 +49,7 @@ export function keyProblem(k: string): string | null {
   return null;
 }
 
+export class NetworkError extends Error {}
 const NETWORK_MSG = 'Kan openrouteservice niet bereiken (netwerk, VPN, contentblocker of CORS). Probeer wifi/4G te wisselen of een andere browser.';
 
 function httpError(status: number, json: any): Error {
@@ -70,20 +71,25 @@ export async function fetchOrs(fetcher: Fetcher, apiKey: string, req: RouteReque
   for (const a of attempts) {
     try { res = await fetcher(a.u, { method: 'POST', headers: a.headers, body }); break; } catch { /* network/CORS: try next */ }
   }
-  if (!res) throw new Error(NETWORK_MSG);
+  if (!res) throw new NetworkError(NETWORK_MSG);
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw httpError(res.status, json);
-  return parseOrsResponse(json);
+  return { ...parseOrsResponse(json), source: 'ors' as const };
 }
 
-/** Checks the key with a tiny directions request and says exactly what went wrong. */
+/** Checks the key in two steps (simple lookup, then a tiny route) and says exactly what went wrong. */
 export async function testKey(fetcher: Fetcher, apiKey: string): Promise<string> {
   const problem = keyProblem(apiKey);
   if (problem) return `✗ ${problem}`;
+  try { await geocode(fetcher, apiKey, 'Gent'); }
+  catch (e: any) { return `✗ Stap 1 (sleutel): ${e?.message ?? 'mislukt'}`; }
   try {
     await fetchOrs(fetcher, apiKey, { start: { lat: 51.0543, lon: 3.7174 }, end: { lat: 51.0563, lon: 3.7194 }, distanceKm: 0.3, prefs: { avoidHighways: false, avoidBusy: false, preferGreen: false, avoidFerries: false } }, 0);
     return '✓ Sleutel werkt';
-  } catch (e: any) { return `✗ ${e?.message ?? 'Sleutel werkt niet'}`; }
+  } catch (e: any) {
+    if (e instanceof NetworkError) return '✓ Sleutel is geldig, maar je browser blokkeert de routeaanvraag (CORS). De app gebruikt daarom automatisch de basisroute (zonder voorkeuren voor rustig/groen).';
+    return `✗ Stap 2 (route): ${e?.message ?? 'mislukt'}`;
+  }
 }
 
 export type { LatLon };
@@ -93,9 +99,9 @@ export async function geocode(fetcher: Fetcher, apiKey: string, text: string, ne
   const q = new URLSearchParams({ api_key: cleanKey(apiKey), text, size: '1' });
   if (near) { q.set('focus.point.lat', String(near.lat)); q.set('focus.point.lon', String(near.lon)); }
   let res: Awaited<ReturnType<Fetcher>>;
-  try { res = await fetcher(`${ORS_BASE}/geocode/search?${q.toString()}`, { method: 'GET', headers: {} }); } catch { throw new Error(NETWORK_MSG); }
+  try { res = await fetcher(`${ORS_BASE}/geocode/search?${q.toString()}`, { method: 'GET', headers: {} }); } catch { throw new NetworkError(NETWORK_MSG); }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'API-sleutel ongeldig of niet toegestaan' : `Adres zoeken mislukt (${res.status})`);
+  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? `API-sleutel ongeldig of niet toegestaan (${res.status})` : `Adres zoeken mislukt (${res.status})`);
   const c = json?.features?.[0]?.geometry?.coordinates;
   if (!c) throw new Error(`Geen plaats gevonden voor "${text}"`);
   return { lat: c[1], lon: c[0] };

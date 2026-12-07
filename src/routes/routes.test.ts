@@ -38,9 +38,9 @@ test('loop length is corrected until within tolerance', async () => {
   expect(r.onTarget).toBe(true);
   expect(Math.abs(r.distanceKm - 10)).toBeLessThan(0.8);
 });
-test('invalid key gives a readable error', async () => {
-  const fetcher: Fetcher = async () => ({ ok: false, status: 403, json: async () => ({}) });
-  await expect(planRoute(fetcher, 'bad', { start, distanceKm: 5, prefs: DEFAULT_PREFS })).rejects.toThrow('API-sleutel');
+test('rejected key falls back to the basic route instead of failing', async () => {
+  const fetcher: Fetcher = async (u) => u.includes('openrouteservice') ? { ok: false, status: 403, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ routes: [{ distance: 5000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] }) };
+  expect((await planRoute(fetcher, 'bad', { start, distanceKm: 5, prefs: DEFAULT_PREFS })).source).toBe('osrm');
 });
 test('gpx contains track points', () => {
   const g = toGpx('Test & "route"', [start, { lat: 51.06, lon: 3.72 }]);
@@ -99,9 +99,43 @@ test('first attempt puts the key in the URL without Authorization header; falls 
 });
 test('testKey explains network and auth failures', async () => {
   const net: Fetcher = async () => { throw new TypeError('Failed to fetch'); };
-  expect(await testKey(net, 'a'.repeat(40))).toMatch(/niet bereiken/);
+  expect(await testKey(net, 'a'.repeat(40))).toMatch(/Stap 1.*niet bereiken/);
   const denied: Fetcher = async () => ({ ok: false, status: 403, json: async () => ({}) });
   expect(await testKey(denied, 'a'.repeat(40))).toMatch(/403/);
+  const postBlocked: Fetcher = async (_u, init) => { if (init.method === 'POST') throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => feature(0.3) }; };
+  expect(await testKey(postBlocked, 'a'.repeat(40))).toMatch(/CORS/);
   const ok: Fetcher = async () => ({ ok: true, status: 200, json: async () => feature(0.3) });
   expect(await testKey(ok, 'a'.repeat(40))).toBe('✓ Sleutel werkt');
+});
+
+import { fetchOsrm, geocodeAny, loopWaypoints, osrmUrl } from './osrm';
+import { haversineKm } from './track';
+
+test('loop waypoints form a closed triangle through the start, ~lengthM around', () => {
+  const w = loopWaypoints(start, 10000, 1);
+  expect(w[0]).toEqual(start); expect(w[3]).toEqual(start);
+  const len = haversineKm(w[0], w[1]) + haversineKm(w[1], w[2]) + haversineKm(w[2], w[0]);
+  expect(len * 1000).toBeGreaterThan(10000 / 1.3 * 0.75); expect(len * 1000).toBeLessThan(10000 / 1.3 * 1.05);
+  expect(loopWaypoints(start, 10000, 2)[1]).not.toEqual(w[1]);
+  expect(osrmUrl(w)).toContain('routed-foot');
+});
+const osrmJson = (km: number) => ({ routes: [{ distance: km * 1000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] });
+test('falls back to OSRM when openrouteservice is unreachable', async () => {
+  const urls: string[] = [];
+  const f: Fetcher = async (u) => { urls.push(u); if (u.includes('openrouteservice')) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => osrmJson(10) }; };
+  const r = await planRoute(f, 'x'.repeat(40), { start, distanceKm: 10, prefs: DEFAULT_PREFS });
+  expect(r.source).toBe('osrm');
+  expect(r.onTarget).toBe(true);
+  expect(urls.filter((u) => u.includes('openrouteservice')).length).toBe(2); // tried once (url + header variant), then never again
+});
+test('works without a key via OSRM; error on failure', async () => {
+  const f: Fetcher = async () => ({ ok: true, status: 200, json: async () => osrmJson(5) });
+  expect((await fetchOsrm(f, { start, end: { lat: 51.1, lon: 3.8 }, distanceKm: 5, prefs: DEFAULT_PREFS }, 0)).points).toHaveLength(2);
+  const bad: Fetcher = async () => ({ ok: false, status: 500, json: async () => ({}) });
+  await expect(fetchOsrm(bad, { start, distanceKm: 5, prefs: DEFAULT_PREFS }, 5000)).rejects.toThrow('500');
+});
+test('geocodeAny falls back to Nominatim', async () => {
+  const f: Fetcher = async (u) => { if (u.includes('openrouteservice')) throw new TypeError('x'); return { ok: true, status: 200, json: async () => [{ lat: '51.0', lon: '3.7' }] }; };
+  expect(await geocodeAny(f, 'k'.repeat(40), 'Gent')).toEqual({ lat: 51, lon: 3.7 });
+  expect(await geocodeAny(f, '', 'Gent')).toEqual({ lat: 51, lon: 3.7 });
 });

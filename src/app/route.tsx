@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { cleanKey, geocode, keyProblem, testKey as runKeyTest } from '@/routes/ors';
+import { geocodeAny } from '@/routes/osrm';
+import { cleanKey, keyProblem, testKey as runKeyTest } from '@/routes/ors';
 import { toGpx } from '@/routes/gpx';
 import { planRoute } from '@/routes/planRoute';
 import { shareGpx } from '@/routes/share';
@@ -65,7 +66,7 @@ export default function RouteScreen() {
           setBusy(false); return;
         }
       }
-      const end = mode === 'p2p' && endText.trim() ? await geocode(fetcher, apiKey, endText.trim(), start) : undefined;
+      const end = mode === 'p2p' && endText.trim() ? await geocodeAny(fetcher, apiKey, endText.trim(), start) : undefined;
       setResult(await planRoute(fetcher, apiKey, { start, end, distanceKm: distance, prefs, seed: nextSeed }));
     } catch (e: any) { setError(e?.message ?? 'Route aanvragen mislukt'); }
     setBusy(false);
@@ -97,7 +98,7 @@ export default function RouteScreen() {
             </>
           ) : (
             <>
-              <Text style={s.bold}>Eenmalig: gratis routesleutel</Text>
+              <Text style={s.bold}>Optioneel: gratis routesleutel (betere routes)</Text>
               <Text style={s.muted}>1. Ga naar openrouteservice.org en maak een gratis account{'\n'}2. Kies ‘Request a token’ (Free plan) en geef het een naam{'\n'}3. Kopieer de lange sleutel en plak die hieronder{'\n'}De sleutel blijft enkel op dit toestel.</Text>
               <Pill label="Open openrouteservice.org" style={{ marginTop: 10 }} onPress={() => Linking.openURL('https://account.heigit.org/signup')} />
               <TextInput value={keyDraft} onChangeText={setKeyDraft} placeholder="Plak hier je API-sleutel" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={s.input} />
@@ -140,7 +141,7 @@ export default function RouteScreen() {
           </View>
         ))}
 
-        <Pill solid label={busy ? 'Bezig…' : 'Maak route'} style={{ marginTop: 18 }} onPress={() => apiKey ? generate() : setError('Voeg eerst je API-sleutel toe.')} />
+        <Pill solid label={busy ? 'Bezig…' : 'Maak route'} style={{ marginTop: 18 }} onPress={() => generate()} />
         {busy && <ActivityIndicator color={colors.accent} style={{ marginTop: 12 }} />}
         {error ? <Text style={s.error}>{error}</Text> : null}
 
@@ -154,6 +155,7 @@ export default function RouteScreen() {
               </View>
             )}
             <RouteMap points={result.points} markers={mapMarkers} />
+            <Text style={s.muted}>{result.source === 'ors' ? 'Routebron: openrouteservice (met voorkeuren)' : 'Basisroute (zonder voorkeuren voor rustig/groen). Voeg een werkende sleutel toe voor betere routes.'}</Text>
             <View style={[s.row, { flexWrap: 'wrap' }]}>
               <Stat label="Afstand" value={`${result.distanceKm.toFixed(1)} km`} />
               <Stat label="Stijgen" value={result.ascentM != null ? `${Math.round(result.ascentM)} m` : '—'} />
