@@ -39,7 +39,7 @@ export default function Today() {
             {x.exercises && <Text style={{ color: colors.onAccent, marginTop: 12 }}>{x.exercises.length} oefeningen</Text>}
             <View style={{ gap: 10, marginTop: 16 }}>
               <Pill light label="Bekijk training" onPress={() => router.push(`/training/${x.origDate}?type=${x.type}`)} />
-              {x.type !== 'strength' && <Pill onDark label="Route maken" onPress={() => router.push(`/route?km=${x.km}&label=${encodeURIComponent(TYPE_LABEL[x.type])}`)} />}
+              {x.type !== 'strength' && <Pill onDark label="Route maken" onPress={() => router.push(`/route?km=${x.km}&type=${x.type}&label=${encodeURIComponent(TYPE_LABEL[x.type])}`)} />}
             </View>
           </Card>
         ))}

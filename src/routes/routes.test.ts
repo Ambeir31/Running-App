@@ -2,6 +2,7 @@ import { buildOrsBody, parseOrsResponse } from './ors';
 import { planRoute } from './planRoute';
 import { projectPoints, toGpx } from './gpx';
 import { DEFAULT_PREFS, Fetcher } from './types';
+import { buildOverpassQuery, findTracks, parseOverpass, trackWorkout } from './track';
 
 const start = { lat: 51.0543, lon: 3.7174 }; // Gent
 const feature = (km: number) => ({ features: [{ geometry: { coordinates: [[3.7174, 51.0543], [3.72, 51.06], [3.7174, 51.0543]] }, properties: { summary: { distance: km * 1000 }, ascent: 20, descent: 20 } }] });
@@ -48,4 +49,37 @@ test('gpx contains track points', () => {
 });
 test('projection stays inside the box', () => {
   projectPoints([start, { lat: 51.07, lon: 3.74 }], 300, 200).forEach(([x, y]) => { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(300); expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(200); });
+});
+
+
+
+const overpass = { elements: [
+  { type: 'way', center: { lat: 51.07, lon: 3.73 }, tags: { name: 'Piste Gent', leisure: 'track', sport: 'athletics' } },
+  { type: 'way', center: { lat: 51.0701, lon: 3.7301 }, tags: { leisure: 'track', sport: 'athletics' } },
+  { type: 'way', center: { lat: 51.2, lon: 3.9 }, tags: { operator: 'AC Test' } },
+] };
+test('overpass query targets athletics tracks', () => {
+  const q = buildOverpassQuery(start, 15000);
+  expect(q).toContain('leisure"="track"');
+  expect(q).toContain('around:15000,51.0543,3.7174');
+});
+test('tracks are sorted, named and de-duplicated', () => {
+  const t = parseOverpass(overpass, start);
+  expect(t).toHaveLength(2);
+  expect(t[0].name).toBe('Piste Gent');
+  expect(t[1].name).toBe('AC Test');
+  expect(t[0].distanceKm).toBeLessThan(t[1].distanceKm);
+});
+test('findTracks posts to overpass and throws on failure', async () => {
+  let body = '';
+  const ok: Fetcher = async (_u, init) => { body = init.body!; return { ok: true, status: 200, json: async () => overpass }; };
+  expect((await findTracks(ok, start)).length).toBe(2);
+  expect(body.startsWith('data=')).toBe(true);
+  const bad: Fetcher = async () => ({ ok: false, status: 429, json: async () => ({}) });
+  await expect(findTracks(bad, start)).rejects.toThrow('429');
+});
+test('track workouts', () => {
+  const w = trackWorkout('interval', 10);
+  expect(w.lines[1]).toMatch(/× \d+ m snel/);
+  expect(trackWorkout('tempo', 10).lines[1]).toMatch(/ronden/);
 });
