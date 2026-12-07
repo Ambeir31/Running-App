@@ -21,6 +21,23 @@ Marathon-trainingsapp (React Native + Expo) met een schema dat zich aanpast aan 
 
 Als Expo Go meldt dat de SDK-versie niet ondersteund wordt, is een development build nodig (`eas build --profile development`). Dat vraagt een Expo-account en, om op een iPhone te installeren, een Apple Developer-account.
 
+## Webapp (installeerbaar op je iPhone)
+
+De app draait ook als webapp (PWA). Je gegevens (instellingen, feedback) worden bewaard in de browser van dat toestel; ze worden niet gesynchroniseerd tussen telefoon en computer.
+
+**Online zetten met GitHub Pages** (de build gebeurt in de cloud, je hebt geen computer nodig):
+1. Ga op GitHub naar de repo `running-app` > **Settings** > **Pages** > bij *Source* kies **GitHub Actions**.
+   (Pages op een privé repo vereist GitHub Pro of Team; anders gebruik je Netlify of Vercel, zie verder.)
+2. Ga naar **Actions** > *Deploy web app* > **Run workflow** (of push naar `main` / `claude/awesome-maxwell-saybbt`).
+3. Na enkele minuten staat de app op `https://<jouw-gebruikersnaam>.github.io/running-app/`.
+4. Is de deploy geblokkeerd door een branchregel? Ga naar Settings > Environments > `github-pages` en laat de branch toe.
+
+**Op je iPhone installeren:** open de link in **Safari** > tik op **Deel** > **Zet op beginscherm**. De app opent dan schermvullend.
+
+**Netlify of Vercel:** importeer de repo; `netlify.toml` en `vercel.json` bevatten de juiste instellingen (build `npm run build:web`, map `dist`).
+
+**Lokaal bouwen:** `npm run build:web` (voor een subpad: `EXPO_BASE_URL=/running-app npm run build:web`).
+
 ## Ontwikkelen
 
 ```sh
