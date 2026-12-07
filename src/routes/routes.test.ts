@@ -39,7 +39,7 @@ test('loop length is corrected until within tolerance', async () => {
   expect(Math.abs(r.distanceKm - 10)).toBeLessThan(0.8);
 });
 test('rejected key falls back to the basic route instead of failing', async () => {
-  const fetcher: Fetcher = async (u) => u.includes('openrouteservice') ? { ok: false, status: 403, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ routes: [{ distance: 5000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] }) };
+  const fetcher: Fetcher = async (u) => u.includes('heigit') ? { ok: false, status: 403, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ routes: [{ distance: 5000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] }) };
   expect((await planRoute(fetcher, 'bad', { start, distanceKm: 5, prefs: DEFAULT_PREFS })).source).toBe('osrm');
 });
 test('gpx contains track points', () => {
@@ -122,11 +122,11 @@ test('loop waypoints form a closed triangle through the start, ~lengthM around',
 const osrmJson = (km: number) => ({ routes: [{ distance: km * 1000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] });
 test('falls back to OSRM when openrouteservice is unreachable', async () => {
   const urls: string[] = [];
-  const f: Fetcher = async (u) => { urls.push(u); if (u.includes('openrouteservice')) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => osrmJson(10) }; };
+  const f: Fetcher = async (u) => { urls.push(u); if (u.includes('heigit')) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => osrmJson(10) }; };
   const r = await planRoute(f, 'x'.repeat(40), { start, distanceKm: 10, prefs: DEFAULT_PREFS });
   expect(r.source).toBe('osrm');
   expect(r.onTarget).toBe(true);
-  expect(urls.filter((u) => u.includes('openrouteservice')).length).toBe(2); // tried once (url + header variant), then never again
+  expect(urls.filter((u) => u.includes('heigit')).length).toBe(4); // tried once (2 paths x url + header variant), then never again
 });
 test('works without a key via OSRM; error on failure', async () => {
   const f: Fetcher = async () => ({ ok: true, status: 200, json: async () => osrmJson(5) });
@@ -135,7 +135,7 @@ test('works without a key via OSRM; error on failure', async () => {
   await expect(fetchOsrm(bad, { start, distanceKm: 5, prefs: DEFAULT_PREFS }, 5000)).rejects.toThrow('500');
 });
 test('geocodeAny falls back to Nominatim', async () => {
-  const f: Fetcher = async (u) => { if (u.includes('openrouteservice')) throw new TypeError('x'); return { ok: true, status: 200, json: async () => [{ lat: '51.0', lon: '3.7' }] }; };
+  const f: Fetcher = async (u) => { if (u.includes('heigit')) throw new TypeError('x'); return { ok: true, status: 200, json: async () => [{ lat: '51.0', lon: '3.7' }] }; };
   expect(await geocodeAny(f, 'k'.repeat(40), 'Gent')).toEqual({ lat: 51, lon: 3.7 });
   expect(await geocodeAny(f, '', 'Gent')).toEqual({ lat: 51, lon: 3.7 });
 });

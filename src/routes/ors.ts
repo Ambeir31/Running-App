@@ -1,6 +1,7 @@
 import { Fetcher, LatLon, RouteRequest, RouteResult } from './types';
 
-export const ORS_BASE = 'https://api.openrouteservice.org';
+/** api.openrouteservice.org is gone (410 since 2026-11-24); HeiGIT moved it to api.heigit.org. Path format is tried in this order. */
+export const ORS_BASES = ['https://api.heigit.org/openrouteservice', 'https://api.heigit.org'];
 const PROFILE = 'foot-walking';
 
 /** Body for openrouteservice directions (GeoJSON). `lengthM` is the loop length to ask for. */
@@ -76,15 +77,21 @@ function httpError(status: number, json: any): Error {
 export async function fetchOrs(fetcher: Fetcher, apiKey: string, req: RouteRequest, lengthM: number) {
   const key = cleanKey(apiKey);
   const body = JSON.stringify(buildOrsBody(req, lengthM));
-  const url = `${ORS_BASE}/v2/directions/${PROFILE}/geojson`;
-  // First try: key in the URL and no custom headers (avoids a CORS preflight). Second: key in the header.
-  const attempts: { u: string; headers: Record<string, string> }[] = [
-    { u: `${url}?api_key=${encodeURIComponent(key)}`, headers: { 'Content-Type': 'application/json' } },
-    { u: url, headers: { Authorization: key, 'Content-Type': 'application/json', Accept: 'application/geo+json' } },
-  ];
   let res: Awaited<ReturnType<Fetcher>> | undefined;
-  for (const a of attempts) {
-    try { res = await fetcher(a.u, { method: 'POST', headers: a.headers, body }); break; } catch { /* network/CORS: try next */ }
+  for (const base of ORS_BASES) {
+    const url = `${base}/v2/directions/${PROFILE}/geojson`;
+    // First: key in the URL and no custom headers (avoids a CORS preflight). Second: key in the header.
+    const attempts: { u: string; headers: Record<string, string> }[] = [
+      { u: `${url}?api_key=${encodeURIComponent(key)}`, headers: { 'Content-Type': 'application/json' } },
+      { u: url, headers: { Authorization: key, 'Content-Type': 'application/json', Accept: 'application/geo+json' } },
+    ];
+    let r: typeof res;
+    for (const a of attempts) {
+      try { r = await fetcher(a.u, { method: 'POST', headers: a.headers, body }); break; } catch { /* network/CORS: try next */ }
+    }
+    if (!r) continue;
+    res = r;
+    if (r.status !== 404 && r.status !== 410) break; // wrong path on this base: try the next one
   }
   if (!res) throw new NetworkError(NETWORK_MSG);
   const json = await res.json().catch(() => ({}));
@@ -113,8 +120,12 @@ export type { LatLon };
 export async function geocode(fetcher: Fetcher, apiKey: string, text: string, near?: LatLon): Promise<LatLon> {
   const q = new URLSearchParams({ api_key: cleanKey(apiKey), text, size: '1' });
   if (near) { q.set('focus.point.lat', String(near.lat)); q.set('focus.point.lon', String(near.lon)); }
-  let res: Awaited<ReturnType<Fetcher>>;
-  try { res = await fetcher(`${ORS_BASE}/geocode/search?${q.toString()}`, { method: 'GET', headers: {} }); } catch { throw new NetworkError(NETWORK_MSG); }
+  let res: Awaited<ReturnType<Fetcher>> | undefined;
+  for (const base of ORS_BASES) {
+    try { res = await fetcher(`${base}/geocode/search?${q.toString()}`, { method: 'GET', headers: {} }); } catch { continue; }
+    if (res.status !== 404 && res.status !== 410) break;
+  }
+  if (!res) throw new NetworkError(NETWORK_MSG);
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? `API-sleutel ongeldig of niet toegestaan (${res.status})` : `Adres zoeken mislukt (${res.status})`);
   const c = json?.features?.[0]?.geometry?.coordinates;
