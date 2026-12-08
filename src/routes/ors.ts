@@ -1,7 +1,10 @@
 import { Fetcher, LatLon, RouteRequest, RouteResult } from './types';
 
-/** api.openrouteservice.org is gone (410 since 2026-11-24); HeiGIT moved it to api.heigit.org. Path format is tried in this order. */
-export const ORS_BASES = ['https://api.heigit.org/openrouteservice', 'https://api.heigit.org'];
+/** api.openrouteservice.org is gone (410 since 2026-11-24); HeiGIT moved it to api.heigit.org. Candidate paths are probed; the first that works is remembered. */
+export const ORS_BASES = ['https://api.heigit.org/openrouteservice', 'https://api.heigit.org/ors', 'https://api.heigit.org', 'https://api.openrouteservice.org'];
+let preferredBase: string | null = null;
+export const setPreferredBase = (b: string | null) => { preferredBase = b; };
+const basesInOrder = () => (preferredBase ? [preferredBase, ...ORS_BASES.filter((x) => x !== preferredBase)] : ORS_BASES);
 const PROFILE = 'foot-walking';
 
 /** Body for openrouteservice directions (GeoJSON). `lengthM` is the loop length to ask for. */
@@ -78,7 +81,7 @@ export async function fetchOrs(fetcher: Fetcher, apiKey: string, req: RouteReque
   const key = cleanKey(apiKey);
   const body = JSON.stringify(buildOrsBody(req, lengthM));
   let res: Awaited<ReturnType<Fetcher>> | undefined;
-  for (const base of ORS_BASES) {
+  for (const base of basesInOrder()) {
     const url = `${base}/v2/directions/${PROFILE}/geojson`;
     // First: key in the URL and no custom headers (avoids a CORS preflight). Second: key in the header.
     const attempts: { u: string; headers: Record<string, string> }[] = [
@@ -91,6 +94,7 @@ export async function fetchOrs(fetcher: Fetcher, apiKey: string, req: RouteReque
     }
     if (!r) continue;
     res = r;
+    if (r.ok) preferredBase = base;
     if (r.status !== 404 && r.status !== 410) break; // wrong path on this base: try the next one
   }
   if (!res) throw new NetworkError(NETWORK_MSG);
@@ -99,18 +103,36 @@ export async function fetchOrs(fetcher: Fetcher, apiKey: string, req: RouteReque
   return { ...parseOrsResponse(json), source: 'ors' as const };
 }
 
-/** Checks the key in two steps (simple lookup, then a tiny route) and says exactly what went wrong. */
+/** Tries every candidate address with a simple lookup and reports the HTTP status of each (the key is never printed). */
+export async function probeOrs(fetcher: Fetcher, apiKey: string): Promise<{ lines: string[]; worked: boolean; denied: boolean }> {
+  const key = cleanKey(apiKey);
+  const lines: string[] = [];
+  let worked = false, denied = false;
+  for (const base of ORS_BASES) {
+    const label = base.replace('https://', '');
+    try {
+      const r = await fetcher(`${base}/geocode/search?api_key=${encodeURIComponent(key)}&text=Gent&size=1`, { method: 'GET', headers: {} });
+      lines.push(`${label} → ${r.status}${r.ok ? ' OK' : r.status === 410 ? ' (adres bestaat niet meer)' : r.status === 404 ? ' (pad klopt niet)' : r.status === 401 || r.status === 403 ? ' (sleutel geweigerd)' : ''}`);
+      if (r.ok) { worked = true; preferredBase = base; break; }
+      if (r.status === 401 || r.status === 403) denied = true;
+    } catch { lines.push(`${label} → geblokkeerd (netwerk/CORS, of sleutel niet herkend)`); }
+  }
+  return { lines, worked, denied };
+}
+
+/** Checks the key: probes every address, then a tiny route request, and says exactly what went wrong. */
 export async function testKey(fetcher: Fetcher, apiKey: string): Promise<string> {
   const problem = keyProblem(apiKey);
   if (problem) return `✗ ${problem}`;
-  try { await geocode(fetcher, apiKey, 'Gent'); }
-  catch (e: any) { return `✗ Stap 1 (sleutel): ${e?.message ?? 'mislukt'}${e instanceof NetworkError ? ' Dit kan ook betekenen dat de sleutel niet klopt: openrouteservice antwoordt een foute sleutel zonder toestemming, en dan ziet je browser dit als een netwerkfout.' : ''}`; }
+  const { lines, worked, denied } = await probeOrs(fetcher, apiKey);
+  const report = lines.join('\n');
+  if (!worked) return `${denied ? '✗ Sleutel geweigerd (403): maak op het nieuwe account een nieuwe sleutel aan.' : '✗ Geen enkel adres bereikbaar. Dit is een netwerk/CORS-probleem of de sleutel wordt niet herkend.'}\n${report}`;
   try {
     await fetchOrs(fetcher, apiKey, { start: { lat: 51.0543, lon: 3.7174 }, end: { lat: 51.0563, lon: 3.7194 }, distanceKm: 0.3, prefs: { avoidHighways: false, avoidBusy: false, preferGreen: false, avoidFerries: false } }, 0);
-    return '✓ Sleutel werkt';
+    return `✓ Sleutel werkt\n${report}`;
   } catch (e: any) {
-    if (e instanceof NetworkError) return '✓ Sleutel is geldig, maar je browser blokkeert de routeaanvraag (CORS). De app gebruikt daarom automatisch de basisroute (zonder voorkeuren voor rustig/groen).';
-    return `✗ Stap 2 (route): ${e?.message ?? 'mislukt'}`;
+    if (e instanceof NetworkError) return `✓ Sleutel is geldig, maar je browser blokkeert de routeaanvraag (CORS). De app gebruikt daarom de basisroute (zonder voorkeuren voor rustig/groen).\n${report}`;
+    return `✗ Stap 2 (route): ${e?.message ?? 'mislukt'}\n${report}`;
   }
 }
 
@@ -121,8 +143,9 @@ export async function geocode(fetcher: Fetcher, apiKey: string, text: string, ne
   const q = new URLSearchParams({ api_key: cleanKey(apiKey), text, size: '1' });
   if (near) { q.set('focus.point.lat', String(near.lat)); q.set('focus.point.lon', String(near.lon)); }
   let res: Awaited<ReturnType<Fetcher>> | undefined;
-  for (const base of ORS_BASES) {
+  for (const base of basesInOrder()) {
     try { res = await fetcher(`${base}/geocode/search?${q.toString()}`, { method: 'GET', headers: {} }); } catch { continue; }
+    if (res.ok) preferredBase = base;
     if (res.status !== 404 && res.status !== 410) break;
   }
   if (!res) throw new NetworkError(NETWORK_MSG);

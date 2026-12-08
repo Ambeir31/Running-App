@@ -1,4 +1,4 @@
-import { buildOrsBody, cleanKey, keyProblem, parseOrsResponse, testKey } from './ors';
+import { buildOrsBody, cleanKey, keyProblem, parseOrsResponse, probeOrs, setPreferredBase, testKey } from './ors';
 import { planRoute } from './planRoute';
 import { projectPoints, toGpx } from './gpx';
 import { DEFAULT_PREFS, Fetcher } from './types';
@@ -99,13 +99,13 @@ test('first attempt puts the key in the URL without Authorization header; falls 
 });
 test('testKey explains network and auth failures', async () => {
   const net: Fetcher = async () => { throw new TypeError('Failed to fetch'); };
-  expect(await testKey(net, 'a'.repeat(40))).toMatch(/Stap 1.*niet bereiken/);
+  expect(await testKey(net, 'a'.repeat(40))).toMatch(/Geen enkel adres bereikbaar[\s\S]*geblokkeerd/);
   const denied: Fetcher = async () => ({ ok: false, status: 403, json: async () => ({}) });
   expect(await testKey(denied, 'a'.repeat(40))).toMatch(/403/);
   const postBlocked: Fetcher = async (_u, init) => { if (init.method === 'POST') throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => feature(0.3) }; };
   expect(await testKey(postBlocked, 'a'.repeat(40))).toMatch(/CORS/);
   const ok: Fetcher = async () => ({ ok: true, status: 200, json: async () => feature(0.3) });
-  expect(await testKey(ok, 'a'.repeat(40))).toBe('✓ Sleutel werkt');
+  expect(await testKey(ok, 'a'.repeat(40))).toMatch(/^✓ Sleutel werkt/);
 });
 
 import { fetchOsrm, geocodeAny, loopWaypoints, osrmUrl } from './osrm';
@@ -122,11 +122,11 @@ test('loop waypoints form a closed triangle through the start, ~lengthM around',
 const osrmJson = (km: number) => ({ routes: [{ distance: km * 1000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] });
 test('falls back to OSRM when openrouteservice is unreachable', async () => {
   const urls: string[] = [];
-  const f: Fetcher = async (u) => { urls.push(u); if (u.includes('heigit')) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => osrmJson(10) }; };
+  const f: Fetcher = async (u) => { urls.push(u); if (u.includes('heigit') || u.includes('openrouteservice')) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => osrmJson(10) }; };
   const r = await planRoute(f, 'x'.repeat(40), { start, distanceKm: 10, prefs: DEFAULT_PREFS });
   expect(r.source).toBe('osrm');
   expect(r.onTarget).toBe(true);
-  expect(urls.filter((u) => u.includes('heigit')).length).toBe(4); // tried once (2 paths x url + header variant), then never again
+  expect(urls.filter((u) => u.includes('heigit') || u.includes('openrouteservice')).length).toBe(8); // tried once (4 paths x url + header variant), then never again
 });
 test('works without a key via OSRM; error on failure', async () => {
   const f: Fetcher = async () => ({ ok: true, status: 200, json: async () => osrmJson(5) });
@@ -149,4 +149,15 @@ test('a stray extra character in a base64 key is repaired; garbage is flagged', 
   expect(cleanKey(withExtra)).toBe(good);
   expect(keyProblem('eyJ' + 'x'.repeat(50))).toMatch(/beschadigd/);
   expect(keyProblem(good.padEnd(40, 'A')) ?? '').not.toMatch(/beschadigd/);
+});
+
+test('probe tries candidate addresses in order, skips 404/410 and remembers the working one', async () => {
+  const seen: string[] = [];
+  const f: Fetcher = async (u) => { seen.push(u); if (u.startsWith('https://api.heigit.org/openrouteservice/')) return { ok: false, status: 404, json: async () => ({}) }; if (u.startsWith('https://api.heigit.org/ors/')) return { ok: true, status: 200, json: async () => ({ features: [{ geometry: { coordinates: [3.7, 51.0] } }] }) }; return { ok: false, status: 410, json: async () => ({}) }; };
+  const r = await probeOrs(f, 'a'.repeat(40));
+  expect(r.worked).toBe(true);
+  expect(r.lines[0]).toMatch(/404.*pad klopt niet/);
+  expect(r.lines[1]).toMatch(/200 OK/);
+  expect(r.lines.join('')).not.toContain('a'.repeat(40));
+  setPreferredBase(null);
 });

@@ -15,6 +15,7 @@ import { Card, Heading, Pill, Stat } from '@/ui/components';
 import RouteMap from '@/ui/RouteMap';
 import { colors } from '@/ui/theme';
 
+const BUILD = (process.env.EXPO_PUBLIC_BUILD ?? 'dev').slice(0, 7);
 const fetcher = (url: string, init: any) => fetch(url, init) as any;
 const PREF_LABELS: [keyof RoutePrefs, string][] = [
   ['avoidHighways', 'Geen snelwegen of grote wegen'],
@@ -94,7 +95,7 @@ export default function RouteScreen() {
                 <Pill label="Test sleutel" onPress={testKey} style={{ flex: 1 }} />
                 <Pill label="Verwijder" onPress={async () => { await clearApiKey(); setApiKey(''); setKeyStatus(''); }} style={{ flex: 1 }} />
               </View>
-              {keyStatus ? <Text style={s.muted}>{keyStatus}</Text> : null}
+              {keyStatus ? <Text style={[s.muted, { fontSize: 13 }]} selectable>{keyStatus}</Text> : null}
             </>
           ) : (
             <>
@@ -102,7 +103,7 @@ export default function RouteScreen() {
               <Text style={s.muted}>1. Ga naar openrouteservice.org en maak een gratis account{'\n'}2. Kies ‘Request a token’ (Free plan) en geef het een naam{'\n'}3. Kopieer de lange sleutel en plak die hieronder{'\n'}De sleutel blijft enkel op dit toestel.</Text>
               <Pill label="Open openrouteservice.org" style={{ marginTop: 10 }} onPress={() => Linking.openURL('https://account.heigit.org/signup')} />
               <TextInput value={keyDraft} onChangeText={setKeyDraft} placeholder="Plak hier je API-sleutel" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={s.input} />
-              {keyStatus ? <Text style={s.error}>{keyStatus}</Text> : null}
+              {keyStatus ? <Text style={s.error} selectable>{keyStatus}</Text> : null}
               <Pill solid label="Bewaar sleutel" style={{ marginTop: 10 }} onPress={async () => { const p = keyProblem(keyDraft); if (p) { setKeyStatus(`✗ ${p}`); return; } await saveApiKey(keyDraft); setApiKey(cleanKey(keyDraft)); setKeyDraft(''); setKeyStatus(''); }} />
             </>
           )}
@@ -165,6 +166,7 @@ export default function RouteScreen() {
             <Pill solid label="Exporteer GPX (voor je Garmin)" style={{ marginTop: 10 }} onPress={() => shareGpx(`Route ${result.distanceKm.toFixed(1)} km`, toGpx(`Route ${result.distanceKm.toFixed(1)} km`, result.points))} />
           </Card>
         )}
+        <Text style={[s.muted, { fontSize: 12, marginTop: 24 }]}>Versie {BUILD}</Text>
       </ScrollView>
     </SafeAreaView>
   );

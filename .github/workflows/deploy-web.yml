@@ -28,6 +28,7 @@ jobs:
       - run: npm run build:web
         env:
           EXPO_BASE_URL: /${{ github.event.repository.name }}
+          EXPO_PUBLIC_BUILD: ${{ github.sha }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
