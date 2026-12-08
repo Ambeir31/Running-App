@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { colors } from './theme';
 import type { RouteMapProps } from './RouteMap';
 
+let lastLayer = 0; // remembered across redraws (a new route variant rebuilds the map)
+
 /** Real map (OpenStreetMap tiles) with the route as a green line plus markers. */
 export default function RouteMap({ points, markers = [], height = 260 }: RouteMapProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,15 +28,15 @@ export default function RouteMap({ points, markers = [], height = 260 }: RouteMa
       ['Terrein', L.tileLayer('https://tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenStreetMap, SRTM | © OpenTopoMap' })],
     ];
     // Switch to the next map automatically when tiles keep failing to load.
-    let active = 0, errors = 0, loaded = 0;
-    const activate = (i: number) => { layers[active][1].remove(); active = i; errors = 0; loaded = 0; layers[active][1].addTo(map); };
+    let active = Math.min(lastLayer, layers.length - 1), errors = 0, loaded = 0;
+    const activate = (i: number) => { layers[active][1].remove(); active = i; lastLayer = i; errors = 0; loaded = 0; layers[active][1].addTo(map); };
     layers.forEach(([, l], i) => {
       l.on('tileload', () => { if (i === active) loaded++; });
       l.on('tileerror', () => { if (i === active && ++errors >= 4 && loaded === 0 && active < layers.length - 1) activate(active + 1); });
     });
-    layers[0][1].addTo(map);
+    layers[active][1].addTo(map);
     L.control.layers(Object.fromEntries(layers.map(([n, l]) => [n, l])), undefined, { position: 'topright', collapsed: true }).addTo(map);
-    map.on('baselayerchange', (e: any) => { const i = layers.findIndex(([n]) => n === e.name); if (i >= 0) { active = i; errors = 0; loaded = 0; } });
+    map.on('baselayerchange', (e: any) => { const i = layers.findIndex(([n]) => n === e.name); if (i >= 0) { active = i; lastLayer = i; errors = 0; loaded = 0; } });
     const all: L.LatLngExpression[] = [];
     if (points.length > 1) {
       const ll = points.map((p) => [p.lat, p.lon] as [number, number]);
