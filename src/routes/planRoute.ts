@@ -1,5 +1,6 @@
-import { fetchOrs, NetworkError } from './ors';
+import { NetworkError } from './ors';
 import { fetchOsrm } from './osrm';
+import { fetchValhalla } from './valhalla';
 import { Fetcher, RouteRequest, RouteResult } from './types';
 
 const TOLERANCE = 0.07; // loops within 7% of the requested distance count as on target
@@ -8,20 +9,23 @@ const TOLERANCE = 0.07; // loops within 7% of the requested distance count as on
  * Loop routes come back only approximately as long as requested, so we retry with a corrected
  * length (max 4 tries) and keep the closest. A point-to-point route is returned as is.
  */
-/** openrouteservice when we have a key and can reach it; otherwise the keyless OSRM foot profile. */
-function makeFetchRoute(fetcher: Fetcher, apiKey: string) {
-  let useOrs = !!apiKey;
+/**
+ * Valhalla (with quiet/green preferences) first; when it is unreachable or fails, the plain OSRM foot profile.
+ * openrouteservice is not used: its servers send no CORS headers, so a browser app cannot call it directly.
+ */
+function makeFetchRoute(fetcher: Fetcher) {
+  let useValhalla = true;
   return async (req: RouteRequest, lengthM: number) => {
-    if (useOrs) {
-      try { return await fetchOrs(fetcher, apiKey, req, lengthM); }
-      catch (e) { if (!(e instanceof NetworkError) && !String((e as Error).message).includes('API-sleutel')) throw e; useOrs = false; }
+    if (useValhalla) {
+      try { return await fetchValhalla(fetcher, req, lengthM); }
+      catch (e) { if (!(e instanceof NetworkError) && !String((e as Error).message).includes('mislukt')) throw e; useValhalla = false; }
     }
     return fetchOsrm(fetcher, req, lengthM);
   };
 }
 
-export async function planRoute(fetcher: Fetcher, apiKey: string, req: RouteRequest): Promise<RouteResult> {
-  const fetchRoute = makeFetchRoute(fetcher, apiKey);
+export async function planRoute(fetcher: Fetcher, _apiKey: string, req: RouteRequest): Promise<RouteResult> {
+  const fetchRoute = makeFetchRoute(fetcher);
   if (req.end) {
     const r = await fetchRoute(req, 0);
     return { ...r, onTarget: Math.abs(r.distanceKm - req.distanceKm) / req.distanceKm <= TOLERANCE };

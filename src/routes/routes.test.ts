@@ -2,7 +2,7 @@ import { buildOrsBody, cleanKey, keyProblem, parseOrsResponse, probeOrs, setPref
 import { planRoute } from './planRoute';
 import { projectPoints, toGpx } from './gpx';
 import { DEFAULT_PREFS, Fetcher } from './types';
-import { buildOverpassQuery, findTracks, parseOverpass, trackWorkout } from './track';
+import { buildOverpassQuery, findTracks, haversineKm, parseOverpass, trackWorkout } from './track';
 
 const start = { lat: 51.0543, lon: 3.7174 }; // Gent
 const feature = (km: number) => ({ features: [{ geometry: { coordinates: [[3.7174, 51.0543], [3.72, 51.06], [3.7174, 51.0543]] }, properties: { summary: { distance: km * 1000 }, ascent: 20, descent: 20 } }] });
@@ -25,22 +25,47 @@ test('response parsing gives km and lat/lon', () => {
   expect(r.distanceKm).toBeCloseTo(9.5);
   expect(r.points[1]).toEqual({ lat: 51.06, lon: 3.72 });
 });
+function enc(points: { lat: number; lon: number }[]) {
+  let out = '', pl = 0, po = 0;
+  const put = (v: number) => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 0x20) { out += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
+  for (const p of points) { const la = Math.round(p.lat * 1e6), lo = Math.round(p.lon * 1e6); put(la - pl); put(lo - po); pl = la; po = lo; }
+  return out;
+}
+const valhallaJson = (km: number) => ({ trip: { legs: [{ shape: enc([{ lat: 51.0543, lon: 3.7174 }, { lat: 51.06, lon: 3.72 }]) }], summary: { length: km } } });
+const waypointsOf = (u: string) => JSON.parse(decodeURIComponent(u.split('json=')[1])).locations as { lat: number; lon: number }[];
+
 test('loop length is corrected until within tolerance', async () => {
-  const calls: number[] = [];
-  const fetcher: Fetcher = async (_u, init) => {
-    const len = JSON.parse(init.body!).options.round_trip.length as number;
-    calls.push(len);
-    return { ok: true, status: 200, json: async () => feature((len * 0.7) / 1000) }; // always 30% too short
+  const sizes: number[] = [];
+  const fetcher: Fetcher = async (u) => {
+    const w = waypointsOf(u);
+    const len = haversineKm(w[0], w[1]) + haversineKm(w[1], w[2]) + haversineKm(w[2], w[3]);
+    sizes.push(len);
+    return { ok: true, status: 200, json: async () => valhallaJson(len * 1.3 * 0.7) }; // route always 30% too short
   };
-  const r = await planRoute(fetcher, 'key', { start, distanceKm: 10, prefs: DEFAULT_PREFS });
-  expect(calls.length).toBeGreaterThan(1);
-  expect(calls[1]).toBeGreaterThan(calls[0]);
+  const r = await planRoute(fetcher, '', { start, distanceKm: 10, prefs: DEFAULT_PREFS });
+  expect(sizes.length).toBeGreaterThan(1);
+  expect(sizes[1]).toBeGreaterThan(sizes[0]);
+  expect(r.source).toBe('valhalla');
   expect(r.onTarget).toBe(true);
-  expect(Math.abs(r.distanceKm - 10)).toBeLessThan(0.8);
 });
-test('rejected key falls back to the basic route instead of failing', async () => {
-  const fetcher: Fetcher = async (u) => u.includes('heigit') ? { ok: false, status: 403, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ routes: [{ distance: 5000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] }) };
-  expect((await planRoute(fetcher, 'bad', { start, distanceKm: 5, prefs: DEFAULT_PREFS })).source).toBe('osrm');
+test('valhalla body reflects preferences and polyline decodes', () => {
+  const b: any = buildValhallaBody([start, { lat: 51.06, lon: 3.72 }], DEFAULT_PREFS);
+  expect(b.costing).toBe('pedestrian');
+  expect(b.costing_options.pedestrian.use_living_streets).toBe(1);
+  expect(b.costing_options.pedestrian.use_tracks).toBeGreaterThan(0);
+  const off: any = buildValhallaBody([start, start], { avoidHighways: true, avoidBusy: false, preferGreen: false, avoidFerries: false });
+  expect(off.costing_options.pedestrian).toEqual({});
+  const pts = decodePolyline6(enc([{ lat: 51.0543, lon: 3.7174 }, { lat: -12.3456, lon: 120.5 }]));
+  expect(pts[0].lat).toBeCloseTo(51.0543, 6); expect(pts[1].lon).toBeCloseTo(120.5, 6); expect(pts[1].lat).toBeCloseTo(-12.3456, 6);
+});
+test('falls back to the basic route when valhalla fails or is unreachable', async () => {
+  const osrmOk = { ok: true, status: 200, json: async () => ({ routes: [{ distance: 10000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] }) };
+  const down: Fetcher = async (u) => { if (u.includes('valhalla')) throw new TypeError('Failed to fetch'); return osrmOk; };
+  expect((await planRoute(down, '', { start, distanceKm: 10, prefs: DEFAULT_PREFS })).source).toBe('osrm');
+  const calls: string[] = [];
+  const err: Fetcher = async (u) => { calls.push(u); return u.includes('valhalla') ? { ok: false, status: 500, json: async () => ({}) } : osrmOk; };
+  expect((await planRoute(err, '', { start, distanceKm: 10, prefs: DEFAULT_PREFS })).source).toBe('osrm');
+  expect(calls.filter((c) => c.includes('valhalla')).length).toBe(1); // not retried after failing once
 });
 test('gpx contains track points', () => {
   const g = toGpx('Test & "route"', [start, { lat: 51.06, lon: 3.72 }]);
@@ -89,14 +114,6 @@ test('key is cleaned and validated', () => {
   expect(keyProblem('abc')).toMatch(/te kort/);
   expect(keyProblem('5b3ce3597851110001cf6248aaaabbbbccccdddd')).toBeNull();
 });
-test('first attempt puts the key in the URL without Authorization header; falls back to header on network error', async () => {
-  const calls: { url: string; headers: Record<string, string> }[] = [];
-  const f: Fetcher = async (url, init) => { calls.push({ url, headers: init.headers }); if (calls.length === 1) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => feature(1) }; };
-  await planRoute(f, ' key123 456', { start, end: { lat: 51.06, lon: 3.72 }, distanceKm: 1, prefs: DEFAULT_PREFS });
-  expect(calls[0].url).toContain('api_key=key123456');
-  expect(calls[0].headers.Authorization).toBeUndefined();
-  expect(calls[1].headers.Authorization).toBe('key123456');
-});
 test('testKey explains network and auth failures', async () => {
   const net: Fetcher = async () => { throw new TypeError('Failed to fetch'); };
   expect(await testKey(net, 'a'.repeat(40))).toMatch(/Geen enkel adres bereikbaar[\s\S]*geblokkeerd/);
@@ -109,7 +126,8 @@ test('testKey explains network and auth failures', async () => {
 });
 
 import { fetchOsrm, geocodeAny, loopWaypoints, osrmUrl } from './osrm';
-import { haversineKm } from './track';
+import { buildValhallaBody, decodePolyline6 } from './valhalla';
+
 
 test('loop waypoints form a closed triangle through the start, ~lengthM around', () => {
   const w = loopWaypoints(start, 10000, 1);
@@ -120,14 +138,6 @@ test('loop waypoints form a closed triangle through the start, ~lengthM around',
   expect(osrmUrl(w)).toContain('routed-foot');
 });
 const osrmJson = (km: number) => ({ routes: [{ distance: km * 1000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] });
-test('falls back to OSRM when openrouteservice is unreachable', async () => {
-  const urls: string[] = [];
-  const f: Fetcher = async (u) => { urls.push(u); if (u.includes('heigit') || u.includes('openrouteservice')) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => osrmJson(10) }; };
-  const r = await planRoute(f, 'x'.repeat(40), { start, distanceKm: 10, prefs: DEFAULT_PREFS });
-  expect(r.source).toBe('osrm');
-  expect(r.onTarget).toBe(true);
-  expect(urls.filter((u) => u.includes('heigit') || u.includes('openrouteservice')).length).toBe(8); // tried once (4 paths x url + header variant), then never again
-});
 test('works without a key via OSRM; error on failure', async () => {
   const f: Fetcher = async () => ({ ok: true, status: 200, json: async () => osrmJson(5) });
   expect((await fetchOsrm(f, { start, end: { lat: 51.1, lon: 3.8 }, distanceKm: 5, prefs: DEFAULT_PREFS }, 0)).points).toHaveLength(2);

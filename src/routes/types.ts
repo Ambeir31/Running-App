@@ -32,7 +32,7 @@ export interface RouteResult {
   /** True when the loop length is within tolerance of the requested distance. */
   onTarget: boolean;
   /** Which engine produced the route. */
-  source?: 'ors' | 'osrm';
+  source?: 'ors' | 'osrm' | 'valhalla';
 }
 
 export type Fetcher = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;

@@ -45,7 +45,7 @@ npm test             # unit tests van de planner
 npx tsc --noEmit     # typecontrole
 ```
 
-## Routes: sleutel, kaart en piste
-1. Maak gratis een account op openrouteservice.org (https://account.heigit.org/signup), vraag een token aan (Free plan) en plak die in het route-scherm. De sleutel blijft op je toestel; met "Test sleutel" controleer je of hij werkt.
-2. De kaart gebruikt OpenStreetMap (webversie). Op native toont de app voorlopig enkel de omtrek.
+## Routes: kaart, voorkeuren en piste
+1. Routes worden zonder sleutel gemaakt: eerst via Valhalla (met voorkeuren voor rustige straten en paden), en als die niet bereikbaar is via de basisroute van OSRM. openrouteservice wordt niet gebruikt, omdat die servers geen aanvragen vanuit een webapp toelaten.
+2. De kaart gebruikt OpenStreetMap/CARTO (webversie). Op native toont de app voorlopig enkel de omtrek.
 3. Bij interval- en tempotrainingen staat "Op de piste (400 m)" aan: de app zoekt de dichtstbijzijnde atletiekpiste (OpenStreetMap, 15 km), maakt een warming-uproute ernaartoe en toont het baanschema.
