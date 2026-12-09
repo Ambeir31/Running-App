@@ -24,7 +24,6 @@
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
-    "esbuild": "^0.28.2",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "jest": "^30.5.2",
@@ -38,7 +37,6 @@
     "web": "expo start --web",
     "test": "jest",
     "build:web": "expo export --platform web && node scripts/postexport-web.js",
-    "build:artifact": "node web-artifact/build.js",
     "lint": "expo lint"
   },
   "private": true
