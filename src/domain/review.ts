@@ -21,6 +21,9 @@ export const SOURCES: Record<string, string> = {
   spacing: 'Zware dagen scheiden met herstel (Daniels, Pfitzinger).',
   strength: 'Krachttraining niet op/voor een zware loopdag (algemene praktijk).',
   taper: 'Afbouw ≤ 21 dagen met 41-60% minder volume, intensiteit en frequentie behouden (Bosquet 2007; meta-analyse 2023).',
+  longgap: 'Elke opbouwweek heeft een lange loop; een gat veroorzaakt later een sprong (Higdon-stijl progressie).',
+  legstrength: 'Zware beenkracht minstens 3 dagen voor een lange of snelle loop (algemene praktijk, Pfitzinger/Daniels).',
+  hrmp: 'Op wedstrijdtempo ligt de hartslag hoger dan het rustige plafond; zones gelden per soort training.',
   taperkeep: 'Tijdens de afbouw intensiteit en loopfrequentie behouden (Bosquet 2007).',
   target: 'Voorspelling via VDOT (Daniels/Gilbert) met afslag bij weinig volume.',
   pain: 'Aanhoudende pijn: rust en laat het nakijken (sportarts/fysio).',
@@ -92,6 +95,21 @@ export function reviewPlan(input: { weeks: Week[]; goal: Goal; fitness: Fitness;
   // 4c. Foundation weeks without quality sessions.
   const earlyQuality = weeks.slice(0, 3).some((w) => w.sessions.some((x) => x.type === 'tempo' || x.type === 'interval'));
   add('base', !earlyQuality || weeks.length < 6, 'Eerst een basis, dan snelle sessies', earlyQuality ? 'Er staan al tempo/intervallen in de eerste 3 weken.' : 'De eerste 3 weken zijn rustig volume met steigerungen; snelle sessies volgen daarna.');
+
+  // 4d. No week without a long run during build/peak (outside side-race weeks).
+  const sideWeek = (w: Week) => w.sessions.some((x) => x.type === 'race' && x.date !== goal.raceDate);
+  const prevSide = (i: number) => i > 0 && sideWeek(weeks[i - 1]);
+  const gaps = weeks.filter((w, i) => w.phase !== 'taper' && i > 0 && !sideWeek(w) && !prevSide(i) && w.sessions.filter((x) => x.km > 0 && x.type !== 'race').length >= 3 && !w.sessions.some((x) => x.type === 'long'));
+  add('longgap', gaps.length === 0, 'Elke week een lange loop', gaps.length === 0 ? 'Er is geen opbouw- of piekweek zonder lange loop (buiten wedstrijdweken).' : `${gaps.length} week(en) zonder lange loop; dat veroorzaakt later een te grote sprong.`);
+
+  // 4e. Leg strength not within 2 days before a long or quality run.
+  const quick = new Set(sessions.filter((x) => x.type === 'long' || x.type === 'tempo' || x.type === 'interval').map((x) => t(x.date)));
+  const legBad = sessions.filter((x) => x.type === 'strength' && x.note.includes('benen') && (quick.has(t(x.date) + DAY) || quick.has(t(x.date) + 2 * DAY)));
+  add('legstrength', legBad.length === 0, 'Beenkracht ruim voor zware loop', legBad.length === 0 ? 'Zware beenkracht staat minstens 3 dagen voor een lange of snelle loop.' : `${legBad.length}× beenkracht binnen 2 dagen voor een lange of snelle loop.`);
+
+  // 4f. Race-pace work mentions the heart-rate margin.
+  const mpSessions = sessions.filter((x) => x.type === 'long' && x.note.includes('wedstrijdtempo'));
+  if (mpSessions.length > 0) add('hrmp', mpSessions.every((x) => x.note.includes('150-158')), 'Hartslagmarge bij wedstrijdtempo', 'Bij lopen op wedstrijdtempo staat dat 150-158 bpm normaal is naast het rustige plafond.');
 
   // 5. Specific preparation for half and marathon: long run reaches ≥ 60% of race distance.
   if (goal.distanceKm >= 20) {

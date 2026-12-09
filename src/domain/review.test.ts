@@ -112,3 +112,37 @@ describe('marathon plan after the independent review', () => {
     expect(all.some((s) => s.note.startsWith('Test') && s.date >= '2027-02-01' && s.date <= '2027-02-14')).toBe(true);
   });
 });
+
+describe('round 2 review fixes', () => {
+  const goal: Goal = { raceDate: '2027-03-21', distanceKm: 42.195, name: 'Marathon Gent', targetTimeMin: 225, sideRaces: [{ date: '2026-12-27', name: 'Trail', km: 18, priority: 'B' }] };
+  const weeks = buildPlan(goal, fit, avail, START);
+  const all = weeks.flatMap((w) => w.sessions);
+  const longs = weeks.flatMap((w) => w.sessions.filter((s) => s.type === 'long').map((s) => s.km));
+  test('peak long run 24-26 km and no gap in the build', () => {
+    expect(Math.max(...longs)).toBeGreaterThanOrEqual(24);
+    expect(Math.max(...longs)).toBeLessThanOrEqual(26);
+    const r = reviewPlan({ weeks, goal, fitness: fit, maxRunDays: 4 });
+    expect(r.checks.find((c) => c.id === 'longgap')!.ok).toBe(true);
+    expect(r.checks.find((c) => c.id === 'legstrength')!.ok).toBe(true);
+  });
+  test('test week has a long run and a 5 km time trial', () => {
+    const w = weeks.find((x) => x.sessions.some((s) => s.note.startsWith('Test: 5 km')))!;
+    expect(w).toBeDefined();
+    expect(w.sessions.some((s) => s.type === 'long')).toBe(true);
+    expect(w.sessions.filter((s) => s.note.startsWith('Test')).length).toBe(1);
+  });
+  test('intervals recur and the race-pace long runs mention the heart-rate margin', () => {
+    expect(all.filter((s) => s.type === 'interval').length).toBeGreaterThanOrEqual(2);
+    all.filter((s) => s.type === 'long' && s.note.includes('wedstrijdtempo')).forEach((s) => expect(s.note).toContain('150-158'));
+  });
+  test('trail race carries pacing advice', () => {
+    expect(all.find((s) => s.type === 'race' && s.date === '2026-12-27')!.note).toMatch(/gevoel/);
+  });
+  test('five run days lower the long-run share', () => {
+    const w5 = buildPlan(goal, fit, { ...avail, maxRunDays: 5 }, START);
+    w5.slice(8, 12).forEach((w) => {
+      const l = w.sessions.find((s) => s.type === 'long');
+      if (l) expect(l.km).toBeLessThanOrEqual(Math.ceil(w.targetKm * 0.4));
+    });
+  });
+});

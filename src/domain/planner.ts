@@ -19,7 +19,7 @@ function spread<T>(items: T[], n: number): T[] {
   return out;
 }
 
-export interface Profile { taperWeeks: number; longRunCap: number; peakKmCap: number; minWeeks: number }
+export interface Profile { taperWeeks: number; longRunCap: number; peakKmCap: number; minWeeks: number; longShare: number }
 
 /** Training profile by race distance (km) and number of run days per week (fewer days = lower sensible peak). */
 export function profileFor(distanceKm: number, runDays = 7): Profile {
@@ -28,7 +28,8 @@ export function profileFor(distanceKm: number, runDays = 7): Profile {
     : distanceKm <= 12 ? { taperWeeks: 1, longRunCap: 18, peakKmCap: 55, minWeeks: 8 }
     : distanceKm <= 25 ? { taperWeeks: 2, longRunCap: 24, peakKmCap: 65, minWeeks: 10 }
     : { taperWeeks: 3, longRunCap: 32, peakKmCap: 80, minWeeks: 12 };
-  return { ...base, peakKmCap: Math.round(base.peakKmCap * f), longRunCap: distanceKm > 25 && runDays <= 4 ? 26 : base.longRunCap };
+  // With 5+ run days the long run takes a smaller share of the week (the fifth day is a short easy run).
+  return { ...base, longShare: runDays >= 5 ? 0.36 : 0.45, peakKmCap: Math.round(base.peakKmCap * f), longRunCap: distanceKm > 25 && runDays <= 4 ? 26 : base.longRunCap };
 }
 
 /** Share of peak volume in a taper week; `weeksLeft` counts the race week as 1. */
@@ -62,6 +63,7 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
   let strengthIdx = 0;
   let lastFullLong = fitness.longestRunKm;
   let prevRaceLast = false;
+  let qCount = 0;
 
   for (let i = 0; i < totalWeeks; i++) {
     const wStart = new Date(first.getTime() + i * 7 * DAY);
@@ -92,7 +94,11 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
     const sessions: Session[] = [];
     week.forEach((d) => {
       const r = sideSet.get(iso(d));
-      if (r) sessions.push({ date: iso(d), type: 'race', km: r.km, note: `${r.name} (${iso(d) === goal.raceDate ? 'A' : r.priority}-wedstrijd)` });
+      if (r) {
+        const main = iso(d) === goal.raceDate;
+        const advice = !main && r.km >= 10 ? '. Loop op gevoel (inspanning 6-7 op 10), wandel steile klimmen en rem bergaf soepel: veel excentrische belasting' : '';
+        sessions.push({ date: iso(d), type: 'race', km: r.km, note: `${r.name} (${main ? 'A' : r.priority}-wedstrijd)${advice}` });
+      }
     });
 
     const raceDays = new Set(sessions.map((s) => s.date));
@@ -104,9 +110,10 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
       const longBase = Math.max(fitness.longestRunKm, 0);
       sessions.push(...distribute({
         days: runDays, km: trainKm, phase, f: fitness, idx: i, weeksLeft, noQuality: raceInWeek || raceLastWeek, noLong: raceInWeek,
-        paces, hr, profile, progress: i / buildWeeks, recovery, returnWeek, goalPace, goalKm: goal.distanceKm,
+        paces, hr, profile, progress: i / buildWeeks, recovery, returnWeek, goalPace, goalKm: goal.distanceKm, qIndex: qCount,
         longCap: returnWeek ? Math.min(lastFullLong, longBase * 0.95 + 0.001) : Infinity,
       }));
+      if (sessions.some((x) => (x.type === 'tempo' || x.type === 'interval') && !x.note.startsWith('Test'))) qCount++;
       const long = sessions.find((s) => s.type === 'long');
       if (long && !recovery && !raceLastWeek && !returnWeek) lastFullLong = long.km;
     }
@@ -121,7 +128,8 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
     const nStrength = phase === 'taper' ? Math.min(1, avail.strengthPerWeek ?? 2) : avail.strengthPerWeek ?? 2;
     const pool = rest.length >= nStrength ? rest : [...strengthOk.filter((d) => runDates.has(iso(d)) && !rest.includes(d)), ...rest].sort((a, b) => a.getTime() - b.getTime());
     spread(pool, nStrength).forEach((d) => {
-      const lightOnly = d.getTime() >= race.getTime() - 14 * DAY || nearSide(d, 3, 3);
+      const hardSoon = [1, 2].some((o) => hardDates.has(iso(new Date(d.getTime() + o * DAY))));
+      const lightOnly = d.getTime() >= race.getTime() - 14 * DAY || nearSide(d, 3, 3) || hardSoon;
       let idx = strengthIdx++;
       if (lightOnly && idx % 3 === LEG_ROUTINE) idx++;
       const rt = strengthRoutine(idx);
@@ -159,16 +167,16 @@ function finalWeekRuns(cands: Date[], race: Date, km: number, paces: Paces | und
 interface Ctx {
   days: Date[]; km: number; phase: Week['phase']; f: Fitness; idx: number; weeksLeft: number; noQuality: boolean; noLong: boolean;
   paces: Paces | undefined; hr: ReturnType<typeof hrZones> | undefined; profile: Profile; progress: number; recovery: boolean;
-  returnWeek: boolean; goalPace: number | undefined; goalKm: number; longCap: number;
+  returnWeek: boolean; goalPace: number | undefined; goalKm: number; longCap: number; qIndex: number;
 }
 
 /** A defined quality session: warm-up, main set with pace and recovery, cool-down. */
 function qualitySession(kind: 'tempo' | 'interval' | 'fartlek', km: number, paces: Paces | undefined): { note: string; pace?: [number, number]; type: 'tempo' | 'interval' } {
-  const wc = km >= 8 ? 2 : 1.5;
+  const wc = km >= 11 ? 2 : 1.5;
   const main = Math.max(2, km - 2 * wc);
   const fmt = (m?: number) => (m ? `${fmtPace(m)}/km` : 'tempo naar gevoel');
   if (kind === 'interval') {
-    const reps = Math.max(3, Math.min(6, Math.floor(main / 1.4)));
+    const reps = Math.max(3, Math.min(6, Math.floor(main / 1.25)));
     return { type: 'interval', pace: paces ? [paces.interval, paces.interval * 1.03] : undefined, note: `${wc} km inlopen · ${reps}× 1000 m op ${fmt(paces?.interval)}, 2 min rustig jog tussen · ${wc} km uitlopen (piste aanbevolen)` };
   }
   if (kind === 'fartlek') {
@@ -176,42 +184,42 @@ function qualitySession(kind: 'tempo' | 'interval' | 'fartlek', km: number, pace
   }
   const blocks = main >= 6 ? 2 : 1;
   const b = Math.round(main / blocks);
-  return { type: 'tempo', pace: paces ? [paces.tempo, paces.tempo * 1.03] : undefined, note: `${wc} km inlopen · ${blocks}× ${b} km op ${fmt(paces?.tempo)}${blocks > 1 ? ', 2 min rustig tussen de blokken' : ''} · ${wc} km uitlopen` };
+  return { type: 'tempo', pace: paces ? [paces.tempo, paces.tempo * 1.03] : undefined, note: `${wc} km inlopen · ${blocks}× ${b} km op ${fmt(paces?.tempo)} (hartslag op gevoel)${blocks > 1 ? ', 2 min rustig tussen de blokken' : ''} · ${wc} km uitlopen` };
 }
 
 function distribute(c: Ctx): Session[] {
   const { days, km, phase, f, idx, paces, hr, profile } = c;
   if (days.length === 0) return [];
   const sessions: Session[] = [];
-  // The long run grows towards ~90% of the cap by the end of the build; at most ~42% of the week.
-  const longTarget = f.longestRunKm + (profile.longRunCap * 0.9 - f.longestRunKm) * Math.min(1, c.progress);
+  // The long run grows towards ~90% of the cap by the end of the build; at most the profile's share of the week.
+  const longTarget = f.longestRunKm + (profile.longRunCap - f.longestRunKm) * Math.min(1, c.progress);
   const rawLong = Math.max(f.longestRunKm, km * 0.35, longTarget) * (c.recovery ? 0.75 : 1);
-  const longKm = c.noLong || days.length < 2 ? 0 : Math.min(profile.longRunCap, km * 0.42, rawLong, c.longCap);
+  const longKm = c.noLong || days.length < 2 ? 0 : Math.min(profile.longRunCap, km * profile.longShare, rawLong, c.longCap);
   // Quality work starts after 3 foundation weeks (easy + strides) and continues, shorter, in the taper.
   const testWeek = c.goalKm >= 21 && c.weeksLeft === profile.taperWeeks + 4 && !c.recovery && !c.noQuality;
-  const quality = !c.noQuality && days.length >= 3 && idx >= 3 && !testWeek;
+  const quality = !c.noQuality && days.length >= 3 && idx >= 3;
   const strides = !quality && !c.noQuality && idx < 3 && days.length >= 3 && phase !== 'taper';
   const hasLong = longKm > 0;
   const last = days[days.length - 1];
   const n = hasLong ? days.length - 1 : days.length;
-  const remaining = Math.max(0, km - (testWeek && hasLong ? 14 : longKm));
+  const remaining = Math.max(0, km - longKm);
   const easyRange: [number, number] | undefined = paces ? [paces.easy, paces.easy * 1.1] : undefined;
   const easyHr = hr?.easyCeiling;
-  const qKind: 'tempo' | 'interval' | 'fartlek' = c.returnWeek ? 'fartlek' : phase === 'peak' || phase === 'taper' ? 'tempo' : idx % 2 === 0 ? 'interval' : 'tempo';
+  const qKind: 'tempo' | 'interval' | 'fartlek' = c.returnWeek ? 'fartlek' : phase === 'peak' || phase === 'taper' ? 'tempo' : c.qIndex % 2 === 1 ? 'interval' : 'tempo';
 
   days.forEach((d, k) => {
     if (hasLong && d === last) {
-      if (testWeek) {
-        sessions.push({ date: iso(d), type: 'tempo', km: 14, note: 'Test: 10 km wedstrijd (of tijdrit op wedstrijdinspanning), 2 km inlopen en 2 km uitlopen. Gebruik het resultaat om je doeltempo te herijken.', paceRange: paces ? [paces.tempo, paces.tempo * 1.03] : undefined });
-        return;
-      }
       const mpWindow = c.goalKm >= 21 && c.goalPace && c.weeksLeft > profile.taperWeeks && c.weeksLeft <= profile.taperWeeks + 7 && longKm >= 16 && !c.returnWeek;
       const mp = mpWindow ? Math.min(c.recovery ? 8 : 14, Math.max(6, Math.round(longKm * 0.4))) : 0;
-      let note = mp ? `Lange duurloop: rustig, de laatste ${mp} km op wedstrijdtempo (${fmtPace(c.goalPace as number)}/km)` : 'Rustige lange duurloop';
-      if (longKm >= 18 && easyHr) note += `. Hartslag mag in het laatste derde licht oplopen (tot ~${easyHr + 6} bpm, cardiale drift)`;
+      let note = mp ? `Lange duurloop: rustig, de laatste ${mp} km op wedstrijdtempo (${fmtPace(c.goalPace as number)}/km; hartslag 150-158 bpm is daar normaal, de limiet van ${easyHr ?? 149} geldt voor het rustige deel)` : 'Rustige lange duurloop';
+      if (longKm >= 18 && easyHr && !mp) note += `. Hartslag mag in het laatste derde licht oplopen (tot ~${easyHr + 6} bpm, cardiale drift)`;
       if (longKm >= 20) note += '. Oefen je wedstrijdbrandstof: 60 g koolhydraten per uur';
       sessions.push({ date: iso(d), type: 'long', km: Math.round(longKm), note, paceRange: easyRange, hrCeiling: easyHr });
     } else if (quality && k === Math.floor(n / 2)) {
+      if (testWeek) {
+        sessions.push({ date: iso(d), type: 'tempo', km: 9, note: 'Test: 5 km-tijdrit (2 km inlopen, 5 km vol maar gecontroleerd, 2 km uitlopen). Marathontempo ≈ je 5 km-tempo + 55 s/km (bv. 22:00 op 5 km → ±5:19/km). Ligt dat ver van je doeltempo, pas je doeltempo aan.', paceRange: paces ? [paces.tempo, paces.tempo * 1.03] : undefined });
+        return;
+      }
       const q = qualitySession(qKind, Math.round(remaining / n), paces);
       sessions.push({ date: iso(d), type: q.type, km: Math.round(remaining / n), note: q.note, paceRange: q.pace });
     } else {

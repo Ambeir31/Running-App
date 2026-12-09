@@ -4,7 +4,7 @@ import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { reviewPlan } from '@/domain/review';
 import { PHASE_LABEL } from '@/lib/coachText';
-import { prettyDate, todayIso, weekdayShort } from '@/lib/dates';
+import { fmtPace, prettyDate, todayIso, weekdayShort } from '@/lib/dates';
 import { TYPE_LABEL } from '@/lib/describe';
 import { planSummary } from '@/lib/planShare';
 import { reviewPrompt } from '@/lib/reviewPrompt';
@@ -35,6 +35,12 @@ export default function Schema() {
     () => reviewPlan({ weeks, goal, fitness, sessions: Object.values(sessionsByDate).flat(), feedback, today, maxRunDays: avail.maxRunDays }),
     [weeks, goal, fitness, sessionsByDate, feedback, today, avail.maxRunDays]
   );
+  const gp = goal.targetTimeMin ? goal.targetTimeMin / goal.distanceKm : undefined;
+  const raceplan = gp
+    ? goal.distanceKm >= 40
+      ? `Start op ${fmtPace(gp + 0.08)}/km en loop niet sneller dan ${fmtPace(gp)}/km tot km 30; blijf onder ongeveer 155 bpm tot dan. Versnel pas in de laatste 10 km als het goed voelt. Neem 60 g koolhydraten per uur.`
+      : `Start op ${fmtPace(gp + 0.05)}/km en bewaar de eerste helft; versnel in het laatste derde als het goed voelt.`
+    : 'Start rustig, bewaar de eerste helft en versnel pas in het laatste derde.';
   const warnings = review.checks.filter((c) => !c.ok);
   const moveDays = moving ? Array.from({ length: 7 }, (_, i) => addDays(addDays(moving.date, -((new Date(moving.date + 'T00:00:00Z').getUTCDay() + 6) % 7)), i)) : [];
 
@@ -86,8 +92,8 @@ export default function Schema() {
             ['Brandstof', 'Oefen op elke lange loop vanaf 20 km en op de wedstrijdtempo-lopen je wedstrijdbrandstof: ongeveer 60 g koolhydraten per uur (gel, drank, banaan). Probeer niets nieuws op wedstrijddag.'],
             ['Gemiste training', '1 tot 3 dagen gemist: ga gewoon verder, niet inhalen. Een week gemist: hervat op het niveau van de week ervoor. Twee weken of meer: bouw bewust terug en bekijk je doel opnieuw.'],
             ['Ziek of pijn', 'Bij koorts of ziekte geen training. Pas weer rustig starten na 1 tot 2 dagen zonder klachten. Aanhoudende pijn: rust en laat het nakijken.'],
-            ['Tempo op wedstrijddag', `Start de eerste 5 km iets trager dan je doeltempo en versnel pas in de tweede helft. De testloop in het schema helpt je doeltempo te bevestigen.`],
-            ['Laatste dagen', 'Drie dagen voor de wedstrijd mag je koolhydraatrijker eten en blijven drinken. Geen zware beenkracht de laatste 2 weken.'],
+            ['Raceplan', raceplan],
+            ['Laatste dagen', 'De 2 dagen voor de wedstrijd mag je koolhydraatrijker eten (ongeveer 8 tot 10 g per kg lichaamsgewicht per dag), blijf drinken en probeer niets nieuws. Geen zware beenkracht de laatste 2 weken.'],
           ].map(([t, d]) => (
             <View key={t} style={{ marginTop: 10 }}>
               <Text style={s.checkTitle}>{t}</Text>
