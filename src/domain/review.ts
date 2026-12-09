@@ -54,7 +54,7 @@ export function reviewPlan(input: { weeks: Week[]; goal: Goal; fitness: Fitness;
   let worst = 0;
   weeks.forEach((w, i) => {
     if (i === 0 || w.phase === 'taper') return;
-    const base = Math.max(...weeks.slice(Math.max(0, i - 3), i).map((x) => x.targetKm));
+    const base = Math.max(...weeks.slice(Math.max(0, i - 4), i).map((x) => x.targetKm));
     if (base > 0) worst = Math.max(worst, w.targetKm / base - 1);
   });
   add('ramp', startOk && worst <= 0.15, 'Geleidelijke opbouw (max ~10% per week)',

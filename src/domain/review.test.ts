@@ -146,3 +146,10 @@ describe('round 2 review fixes', () => {
     });
   });
 });
+
+test('the real plan with the trail race passes the whole coach check', () => {
+  const goal: Goal = { raceDate: '2027-03-21', distanceKm: 42.195, name: 'Marathon Gent', targetTimeMin: 225, sideRaces: [{ date: '2026-12-27', name: 'Trail', km: 18, priority: 'B' }] };
+  const weeks = buildPlan(goal, fit, avail, START);
+  const r = reviewPlan({ weeks, goal, fitness: fit, maxRunDays: 4 });
+  expect(r.checks.filter((c) => !c.ok).map((c) => `${c.id}: ${c.detail}`)).toEqual([]);
+});
