@@ -2,13 +2,18 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Activity, assess } from '@/domain/activities';
 import { fmtGoalTime } from '@/domain/fitness';
 import { COMPLAINTS, focusFor } from '@/domain/health';
-import { analyzeIntake, bmiOf, CONTINUOUS, defaultIntake, EXPERIENCE, Intake, intakeToProfile, PARQ, SLEEP, SPORTS, stepProblem, STRESS } from '@/domain/intake';
+import { analyzeIntake, bmiOf, CONTINUOUS, defaultIntake, EXPERIENCE, Intake, intakeFromData, intakeToProfile, PARQ, SLEEP, SPORTS, stepProblem, STRESS } from '@/domain/intake';
 import { STRENGTH_FOCUS, StrengthFocus } from '@/domain/strength';
 import { GOAL_PRESETS } from '@/domain/types';
+import { buildPlan } from '@/domain/planner';
 import { prettyDate, todayIso, weekdayShort } from '@/lib/dates';
+import { pickActivityFiles } from '@/lib/pickActivityFiles';
 import { usePlan } from '@/state/PlanContext';
+import { mergeActivities } from '@/state/profiles';
+import { AssessmentCard } from '@/ui/settings/LevelSection';
 import { Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
 import { DateField } from '@/ui/DateField';
 import { colors } from '@/ui/theme';
@@ -29,7 +34,7 @@ const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y
 
 /** Intake quiz: one topic per screen. The answers build the profile and the plan. */
 export default function Welcome() {
-  const { update, profiles, activeId, intake: saved } = usePlan();
+  const { update, profiles, activeId, intake: saved, activities: savedActs } = usePlan();
   const today = todayIso();
   const [i, setI] = useState<Intake>(() => saved ?? defaultIntake());
   const [step, setStep] = useState(0);
@@ -39,7 +44,22 @@ export default function Welcome() {
     km: saved?.weeklyKm ? String(saved.weeklyKm) : '', long: saved?.longestKm ? String(saved.longestKm) : '', dist: String(saved?.distanceKm ?? 10),
     elev: saved?.elevationM ? String(saved.elevationM) : '', hr: saved?.maxHr ? String(saved.maxHr) : '',
   }));
+  const [acts, setActs] = useState<Activity[]>(() => savedActs ?? []);
+  const [importMsg, setImportMsg] = useState('');
   const set = (p: Partial<Intake>) => setI((x) => ({ ...x, ...p }));
+  const importGarmin = async () => {
+    setImportMsg('');
+    const r = await pickActivityFiles();
+    if (r.cancelled) return;
+    const merged = mergeActivities(acts, r.activities, today);
+    const found = assess(merged, today, i.maxHr);
+    if (!found) { setImportMsg(['Geen loopjes gevonden.', ...r.errors].join('\n')); return; }
+    setActs(merged);
+    const next = intakeFromData(i, found);
+    setI(next);
+    setTxt((x) => ({ ...x, km: String(next.weeklyKm), long: String(next.longestKm) }));
+    setImportMsg([`${r.activities.length} loopjes ingelezen. Je antwoorden hieronder zijn ingevuld; pas aan waar nodig.`, ...r.errors].join('\n'));
+  };
   const num = (key: string, field: keyof Intake) => (t: string) => { setTxt((x) => ({ ...x, [key]: t })); set({ [field]: n(t) } as Partial<Intake>); };
   const cur = STEPS[step];
   const problem = stepProblem(cur.id, i, today);
@@ -47,7 +67,7 @@ export default function Welcome() {
   const who = profiles.length > 1 ? profiles.find((p) => p.id === activeId)?.name : undefined;
 
   const next = () => { if (!problem) setStep((s) => Math.min(STEPS.length - 1, s + 1)); };
-  const finish = () => { update(intakeToProfile(i, today)); router.replace('/'); };
+  const finish = () => { update({ ...intakeToProfile(i, today), activities: acts }); router.replace('/'); };
   const setInjuries = (injuries: string[], injuryNow: string[]) => { set({ injuries, injuryNow }); if (!focusTouched) set({ focus: focusFor(injuryNow.length ? injuryNow : injuries) }); };
 
   return (
@@ -90,6 +110,13 @@ export default function Welcome() {
         </>}
 
         {cur.id === 'running' && <>
+          <Card style={{ marginTop: 10 }}>
+            <Text style={s.q}>Loop je met een Garmin?</Text>
+            <Text style={s.muted}>Importeer je activiteiten, dan bepaalt de app je huidige niveau uit je echte loopjes. Op connect.garmin.com: Activiteiten › Alle activiteiten › Exporteer CSV (laatste 2 à 3 maanden). GPX- en FIT-bestanden werken ook.</Text>
+            <Pill solid={!i.data} label={i.data ? 'Nog bestanden toevoegen' : 'Importeer Garmin-activiteiten'} style={{ marginTop: 10 }} onPress={importGarmin} />
+            {importMsg ? <Text style={[s.muted, { color: colors.ok }]}>{importMsg}</Text> : null}
+          </Card>
+          {i.data && <AssessmentCard a={i.data} />}
           <Q label="Hoe lang loop je al?">
             <View style={s.wrap}>{EXPERIENCE.map((e) => <Pill key={e.id} label={e.label} active={i.experience === e.id} style={s.small} onPress={() => set({ experience: e.id })} />)}</View>
           </Q>
@@ -195,8 +222,13 @@ export default function Welcome() {
           {a.track.warnings.map((w) => <Text key={w} style={[s.muted, { color: colors.warn, marginTop: 8 }]}>{w}</Text>)}
           {a.careful && <Card style={{ marginTop: 10 }}><Text style={s.q}>Voorzichtige opbouw</Text><Text style={s.muted}>Door {a.reasons.join(', ')} stijgt je volume trager, blijft de piek lager en zijn er geen harde intervallen.</Text></Card>}
           {a.parqYes && <Text style={[s.muted, { color: colors.warn, marginTop: 8 }]}>Je beantwoordde een gezondheidsvraag met ja: praat eerst met je huisarts voor je start.</Text>}
+          <Card style={{ marginTop: 10 }}>
+            <Text style={s.q}>Start op jouw niveau</Text>
+            <Text style={s.muted}>{startText(i, a, today)}</Text>
+          </Card>
           <View style={[s.wrap, { marginTop: 10 }]}>
-            {a.vdotEstimated ? <Chip label="Tempo's geschat" /> : <Chip label="Tempo's uit je wedstrijd" />}
+            {i.data ? <Chip label="Niveau uit je Garmin-loopjes" /> : null}
+            {a.vdotEstimated ? <Chip label="Tempo's geschat" /> : <Chip label={i.raceTime ? "Tempo's uit je wedstrijd" : "Tempo's uit je loopjes"} />}
             {i.hrWatch ? <Chip label={`Max. hartslag ${a.maxHr}${a.maxHrEstimated ? ' (schatting)' : ''}`} /> : <Chip label="Sturen op gevoel" />}
           </View>
           <Pill solid label="Bouw mijn schema" style={{ marginTop: 16 }} onPress={finish} />
@@ -215,6 +247,17 @@ export default function Welcome() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+/** How week 1 connects to what the person does now. */
+function startText(i: Intake, a: ReturnType<typeof analyzeIntake>, today: string): string {
+  const avail = { runDays: i.weekdays.length ? i.weekdays : [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: i.runDays, strengthPerWeek: 0 };
+  const w1 = buildPlan(a.goal, a.fitness, avail, today)[0];
+  if (!w1) return '';
+  if (w1.phase === 'start') return `Je begint met afwisselend lopen en wandelen (${w1.sessions.filter((x) => x.type === 'runwalk').length}× per week), omdat je nu nog geen 30 minuten aan één stuk loopt.`;
+  const km = Math.round(w1.sessions.reduce((t, x) => t + (x.type === 'strength' ? 0 : x.km), 0));
+  const now = a.fitness.weeklyKm;
+  return now > 0 ? `Week 1 heeft ${km} km; nu loop je ${now} km per week. Het volume stijgt daarna geleidelijk (hoogstens ±10 % per week).` : `Week 1 heeft ${km} km en stijgt daarna geleidelijk.`;
 }
 
 const Q = ({ label, children }: { label: string; children: React.ReactNode }) => (

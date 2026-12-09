@@ -1,3 +1,4 @@
+import { Assessment } from './activities';
 import { parseTime, vdotFromRace } from './fitness';
 import { focusFor, Health, isCareful, Level, trainLevel } from './health';
 import { planTrack, recommendedDate, Track } from './programs';
@@ -29,6 +30,8 @@ export interface Intake {
   strengthPerWeek: number; focus: StrengthFocus[];
   sleep: 'lt6' | '6to7' | '7to8' | 'gt8'; stress: 'low' | 'mid' | 'high'; physicalJob: boolean;
   hrWatch: boolean; maxHr?: number;
+  /** What imported runs (Garmin export) show about the current level. */
+  data?: Assessment;
 }
 
 export const PARQ = [
@@ -65,9 +68,13 @@ export function defaultIntake(): Intake {
 
 export const bmiOf = (i: Intake) => (i.heightCm && i.weightKg ? i.weightKg / (i.heightCm / 100) ** 2 : undefined);
 
-/** Health level: beginner (< 6 months, restart or little volume), experienced (> 2 years, 40+ km, 4+ sessions). */
+/**
+ * Level as it is NOW: beginner (can't run 30 min, < 6 months, little volume, or a restart that
+ * is still small), experienced (> 2 years, 40+ km, 4+ sessions). Someone who ran for years but
+ * restarts at 10 km a week is a beginner today; a restart already back at 20+ km is not.
+ */
 export function levelOf(i: Intake): Level {
-  if (i.continuous < 30 || i.experience === 'never' || i.experience === 'lt6m' || i.experience === 'restart' || i.weeklyKm < 15) return 'beginner';
+  if (i.continuous < 30 || i.experience === 'never' || i.experience === 'lt6m' || i.weeklyKm < 15 || (i.experience === 'restart' && i.weeklyKm < 20)) return 'beginner';
   if (i.experience === 'gt2y' && i.weeklyKm >= 40 && i.sessions >= 4) return 'experienced';
   return 'recreational';
 }
@@ -95,9 +102,12 @@ export function analyzeIntake(i: Intake, today: string): Analysis {
   const raceMin = i.raceKm && i.raceTime ? parseTime(i.raceTime, i.raceKm) : undefined;
   const other = Math.min(3, i.otherHours * 0.5);
   const estimate = i.continuous < 30 ? 28 + other : Math.max(30, Math.min(46, 30 + i.weeklyKm * 0.2 + other));
-  const vdot = raceMin && i.raceKm ? vdotFromRace(i.raceKm * 1000, raceMin) : estimate;
-  // Tanaka (2001): 208 − 0.7 × age is a better estimate than 220 − age.
-  const maxHr = i.maxHr && i.maxHr >= 120 && i.maxHr <= 230 ? i.maxHr : i.age ? Math.round(208 - 0.7 * i.age) : 190;
+  // Order of trust: an entered race result, then what the imported runs show, then an estimate.
+  const vdot = raceMin && i.raceKm ? vdotFromRace(i.raceKm * 1000, raceMin) : i.data?.vdot ?? estimate;
+  // Tanaka (2001): 208 − 0.7 × age is a better estimate than 220 − age. A higher value seen
+  // in the imported runs is a real measurement, so it wins over the estimate.
+  const tanaka = i.age ? Math.round(208 - 0.7 * i.age) : 190;
+  const maxHr = i.maxHr && i.maxHr >= 120 && i.maxHr <= 230 ? i.maxHr : Math.max(tanaka, i.data?.maxHrSeen ?? 0);
   const preset = GOAL_PRESETS.find((p) => p.kind === i.goalKind);
   const distanceKm = i.goalKind === 'custom' || i.goalKind === 'trail' ? i.distanceKm : preset?.km ?? i.distanceKm;
   const fitness: Fitness = {
@@ -115,7 +125,7 @@ export function analyzeIntake(i: Intake, today: string): Analysis {
   const reasons = [...(level === 'beginner' ? ['beginnersniveau'] : []), ...(i.injuryNow.length ? ['huidige klachten'] : []), ...((i.age ?? 0) >= 55 ? ['leeftijd 55+'] : []), ...(parqYes ? ['gezondheidsvragen (PAR-Q)'] : []), ...risks];
   return {
     level, levelLabel: { starter: 'Starter', novice: 'Beginner', intermediate: 'Recreatief', advanced: 'Ervaren' }[track.level],
-    careful: fitness.careful!, reasons, parqYes, vdot, vdotEstimated: !raceMin, maxHr, maxHrEstimated: !i.maxHr, recovery, goal, track, health, fitness,
+    careful: fitness.careful!, reasons, parqYes, vdot, vdotEstimated: !raceMin && !i.data?.vdot, maxHr, maxHrEstimated: !i.maxHr && !(i.data?.maxHrSeen && i.data.maxHrSeen >= tanaka), recovery, goal, track, health, fitness,
   };
 }
 
@@ -151,4 +161,18 @@ export function stepProblem(step: string, i: Intake, today: string): string {
   if (step === 'plan') return i.weekdays.length < i.runDays ? `Kies minstens ${i.runDays} weekdagen.` : i.strengthPerWeek > 0 && i.focus.length === 0 ? 'Kies minstens één krachtfocus of zet kracht op Geen.' : '';
   if (step === 'recovery') return i.maxHr && (i.maxHr < 120 || i.maxHr > 230) ? 'Max. hartslag lijkt onwaarschijnlijk (120-230).' : '';
   return '';
+}
+
+/** Pre-fill the running answers from imported runs (the person can still change them). */
+export function intakeFromData(i: Intake, a: Assessment): Intake {
+  const continuous = a.continuousMin >= 30 ? 45 : a.continuousMin >= 15 ? 20 : a.continuousMin >= 5 ? 10 : a.continuousMin > 0 ? 2 : 0;
+  // The export often covers only a few months, so it can raise the experience but not lower it.
+  // "Never" is clearly wrong for someone with runs: guess from the level the runs show.
+  const rank = ['never', 'lt6m', '6to24m', 'gt2y'];
+  const fromData: Intake['experience'] = a.historyWeeks >= 104 ? 'gt2y' : a.historyWeeks >= 26 || a.level !== 'beginner' ? '6to24m' : 'lt6m';
+  const experience: Intake['experience'] = i.experience === 'restart' ? 'restart' : rank.indexOf(fromData) > rank.indexOf(i.experience) ? fromData : i.experience;
+  return {
+    ...i, data: a, continuous, experience: a.daysSinceLast > 28 && experience !== 'never' ? 'restart' : experience,
+    sessions: Math.max(1, Math.min(6, Math.round(a.perWeek))), weeklyKm: a.weeklyKm, longestKm: a.longestKm,
+  };
 }

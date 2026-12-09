@@ -3,13 +3,13 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fmtGoalTime, predictTimeMin, realisticTimeMin } from '@/domain/fitness';
 import { daysUntil, prettyDate } from '@/lib/dates';
-import { dataSummary, goalSummary, healthSummary, intakeSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
+import { dataSummary, goalSummary, healthSummary, intakeSummary, levelSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
 import { usePlan } from '@/state/PlanContext';
 import { Card, Heading, Kicker, SettingRow } from '@/ui/components';
 
 /** Overview only: the hero plus one row per setting. Tapping a row opens its own screen. */
 export default function GoalScreen() {
-  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch } = usePlan();
+  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch, current, drift } = usePlan();
   const open = (section: string) => router.push(`/settings/${section}`);
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -26,6 +26,7 @@ export default function GoalScreen() {
 
         <SettingRow title="Mijn intake" value={intakeSummary(!!intake, weeks)} onPress={() => router.push('/welcome')} />
 
+        <SettingRow title="Niveau & Garmin" value={levelSummary(current, drift)} onPress={() => open('niveau')} />
         <SettingRow title="Doel" value={goalSummary(goal)} onPress={() => open('doel')} />
         <SettingRow title="Loopdagen" value={runDaysSummary(avail)} onPress={() => open('loopdagen')} />
         <SettingRow title="Krachttraining" value={strengthSummary(avail)} onPress={() => open('kracht')} />

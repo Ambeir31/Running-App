@@ -1,4 +1,4 @@
-import { analyzeIntake, defaultIntake, intakeToProfile, levelOf, stepProblem } from './intake';
+import { analyzeIntake, defaultIntake, intakeFromData, intakeToProfile, levelOf, stepProblem } from './intake';
 import { buildPlan } from './planner';
 import { fitnessOf, normalize } from '../state/profiles';
 
@@ -48,4 +48,22 @@ test('steps validate the minimum data', () => {
   expect(stepProblem('running', { ...i, continuous: 45 }, TODAY)).not.toBe('');
   expect(stepProblem('goal', { ...i, dateMode: 'date', date: '2026-01-01' }, TODAY)).not.toBe('');
   expect(stepProblem('goal', { ...i, ambition: 'time' }, TODAY)).not.toBe('');
+});
+
+describe('current level', () => {
+  const base = () => ({ ...defaultIntake(), age: 40, continuous: 45, sessions: 3, weeklyKm: 25, longestKm: 10, experience: 'gt2y' as const });
+  it('a restart is judged on what someone does now', () => {
+    expect(levelOf({ ...base(), experience: 'restart', weeklyKm: 10 })).toBe('beginner');
+    expect(levelOf({ ...base(), experience: 'restart', weeklyKm: 25 })).toBe('recreational');
+  });
+  it('imported runs fill the answers and set fitness and max HR', () => {
+    const data = { runs: 12, weeklyKm: 32, perWeek: 4, longestKm: 16, longestMin: 95, vdot: 47.9, vdotBasis: 'race' as const, maxHrSeen: 198, daysSinceLast: 2, historyWeeks: 120, level: 'recreational' as const, continuousMin: 45 };
+    const i = intakeFromData({ ...defaultIntake(), age: 40 }, data);
+    expect(i).toMatchObject({ continuous: 45, sessions: 4, weeklyKm: 32, longestKm: 16, experience: 'gt2y' });
+    const a = analyzeIntake(i, '2026-12-09');
+    expect(a.vdot).toBe(47.9);
+    expect(a.vdotEstimated).toBe(false);
+    expect(a.maxHr).toBe(198);
+    expect(a.fitness.weeklyKm).toBe(32);
+  });
 });

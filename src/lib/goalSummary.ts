@@ -1,3 +1,4 @@
+import { Assessment } from '../domain/activities';
 import { COMPLAINTS, Health, LEVELS } from '../domain/health';
 import { fmtGoalTime } from '../domain/fitness';
 import { DEFAULT_FOCUS, STRENGTH_FOCUS } from '../domain/strength';
@@ -40,4 +41,11 @@ export function intakeSummary(done: boolean, weeks: Week[]): string {
   if (!done) return 'Nog niet gedaan · tik om je schema op jou af te stemmen';
   const start = weeks.filter((w) => w.phase === 'start').length;
   return start ? `Start to Run ${start} wk → opbouw ${weeks.length - start} wk` : `Opbouw ${weeks.length} weken`;
+}
+
+/** The level row: what the data shows, and a nudge when the plan no longer fits. */
+export function levelSummary(a: Assessment | undefined, drift: string[]): string {
+  if (!a) return 'Importeer je Garmin-loopjes om je huidige niveau te bepalen';
+  const level = LEVELS.find((l) => l.id === a.level)?.label ?? '';
+  return [drift.length ? 'Bijwerken aanbevolen' : null, level, `${a.weeklyKm} km/week`, a.vdot ? `VDOT ${a.vdot.toFixed(1)}` : null].filter(Boolean).join(' · ');
 }

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { assess, Assessment, expectedNow, levelDrift, logsToActivities } from '@/domain/activities';
 import { buildPlan } from '@/domain/planner';
 import { planTrack, Track } from '@/domain/programs';
 import { Fitness, Goal, RunLog, Session, Week } from '@/domain/types';
@@ -15,6 +16,10 @@ interface Ctx extends Stored {
   fitness: Fitness;
   /** The route to the goal: Start to Run, build-up, taper (+ warnings). */
   track: Track;
+  /** The level the imported Garmin runs + logged runs show today (undefined without data). */
+  current?: Assessment;
+  /** Where the plan's starting point differs clearly from that level. */
+  drift: string[];
   update: (patch: Partial<Stored>) => void;
   moveSession: (s: Placed, to: string) => void;
   addFeedback: (f: Feedback) => void;
@@ -73,6 +78,13 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     [s.weeklyKm, s.longestRunKm, s.vdot, s.maxHr, s.health, s.hrWatch]);
   const weeks = useMemo(() => buildPlan(s.goal, fitness, s.avail, s.planStart), [s.planStart, s.goal, s.avail, fitness]);
   const track = useMemo(() => planTrack(s.goal, fitness, s.avail.maxRunDays ?? 5, weeks.length), [s.goal, fitness, s.avail.maxRunDays, weeks.length]);
+
+  const current = useMemo(() => assess([...(s.activities ?? []), ...logsToActivities(s.logs)], todayIso(), s.hrWatch === false ? undefined : s.maxHr), [s.activities, s.logs, s.maxHr, s.hrWatch]);
+  const drift = useMemo(() => {
+    if (!current) return [];
+    const exp = expectedNow(weeks.flatMap((w) => w.sessions), s.planStart, s, todayIso());
+    return levelDrift(current, { ...exp, vdot: s.vdot });
+  }, [current, weeks, s]);
 
   const sessionsByDate = useMemo(() => {
     const m: Record<string, Placed[]> = {};
@@ -136,7 +148,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <PlanContext.Provider value={{ ...s, weeks, fitness, track, sessionsByDate, update, moveSession, addFeedback, logRun, removeLog, setGoal, ready, picked, pickProfile, openPicker, profiles: meta.list, activeId: meta.active, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile }}>
+    <PlanContext.Provider value={{ ...s, weeks, fitness, track, current, drift, sessionsByDate, update, moveSession, addFeedback, logRun, removeLog, setGoal, ready, picked, pickProfile, openPicker, profiles: meta.list, activeId: meta.active, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile }}>
       {children}
     </PlanContext.Provider>
   );

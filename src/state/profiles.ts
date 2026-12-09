@@ -1,3 +1,4 @@
+import { Activity, Assessment } from '../domain/activities';
 import { vdotFromRace } from '../domain/fitness';
 import { Health, defaultHealth, isCareful, trainLevel } from '../domain/health';
 import { Intake } from '../domain/intake';
@@ -15,6 +16,8 @@ export interface Stored {
   intake?: Intake;
   /** false: no heart-rate watch, the plan steers on feel (RPE) instead of bpm. */
   hrWatch?: boolean;
+  /** Runs imported from Garmin exports (CSV, GPX, FIT), last 12 months. */
+  activities?: Activity[];
 }
 export interface ProfileMeta { id: string; name: string }
 export interface ProfileList { active: string; list: ProfileMeta[] }
@@ -63,5 +66,27 @@ export function fitnessOf(s: Stored): Fitness {
   return {
     weeklyKm: s.weeklyKm, longestRunKm: s.longestRunKm, vdot: s.vdot, maxHr: s.hrWatch === false ? undefined : s.maxHr,
     careful: isCareful(s.health), level: trainLevel(s.health), continuousMin: s.health.continuousMin, recovery: s.health.recovery,
+  };
+}
+
+/** Keep a year of imported runs, newest data wins for the same day and distance. */
+export function mergeActivities(old: Activity[] | undefined, add: Activity[], today: string): Activity[] {
+  const from = new Date(Date.parse(today) - 365 * 86400000).toISOString().slice(0, 10);
+  const map = new Map<string, Activity>();
+  for (const a of [...(old ?? []), ...add]) if (a.date >= from) map.set(`${a.date}|${Math.round(a.km * 2) / 2}`, a);
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Restart the plan from today at the level the data shows: volume, long run, fitness score,
+ * max heart rate (only ever raised: the data shows a floor) and the level used for the content.
+ */
+export function applyAssessment(s: Stored, a: Assessment, today: string): Partial<Stored> {
+  return {
+    weeklyKm: a.weeklyKm, longestRunKm: a.longestKm,
+    ...(a.vdot ? { vdot: a.vdot } : {}),
+    ...(a.maxHrSeen && a.maxHrSeen > s.maxHr ? { maxHr: a.maxHrSeen } : {}),
+    health: { ...s.health, level: a.level, continuousMin: a.continuousMin },
+    planStart: today, moves: {},
   };
 }
