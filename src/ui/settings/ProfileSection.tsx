@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { copyText } from '@/routes/share';
@@ -7,7 +8,7 @@ import { colors } from '@/ui/theme';
 import { Label, st } from './common';
 
 export function ProfileSection() {
-  const { profiles, activeId, renameProfile, deleteProfile, exportProfile, importProfile } = usePlan();
+  const { profiles, activeId, renameProfile, deleteProfile, exportProfile, importProfile, openPicker } = usePlan();
   const current = profiles.find((p) => p.id === activeId)?.name ?? '';
   const [name, setName] = useState(current);
   const [importText, setImportText] = useState(''); const [confirmDel, setConfirmDel] = useState(false); const [msg, setMsg] = useState('');
@@ -31,6 +32,8 @@ export function ProfileSection() {
           <Pill label="Annuleren" style={{ marginTop: 8 }} onPress={() => setConfirmDel(false)} />
         </Card>
       ) : <Pill label="Wis dit profiel" onPress={() => setConfirmDel(true)} />}
+      <Text style={st.muted}>Andere profielen wis je via Profielen beheren.</Text>
+      <Pill label="Profielen beheren" style={{ marginTop: 10 }} onPress={() => { router.push('/profiles?beheer=1'); openPicker(); }} />
       {msg ? <Text style={st.ok}>{msg}</Text> : null}
     </View>
   );

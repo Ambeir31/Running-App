@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +27,7 @@ export function ProfileButton() {
           <View style={[s.menu, { top: top + 48 }]}>
             <Text style={s.who}>{name}</Text>
             <Pill solid label="Wissel profiel" style={{ marginTop: 10 }} onPress={() => { setOpen(false); openPicker(); }} />
+            <Pill label="Profielen beheren" style={{ marginTop: 8 }} onPress={() => { setOpen(false); router.push('/profiles?beheer=1'); openPicker(); }} />
             <Pill label="Annuleren" style={{ marginTop: 8 }} onPress={() => setOpen(false)} />
           </View>
         </Pressable>
