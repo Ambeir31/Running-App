@@ -47,13 +47,46 @@ export const fmtTime = (min: number) => {
 };
 
 /**
- * Marathon prediction from a short race is optimistic when weekly mileage is low.
- * Apply a penalty based on weekly km and longest run.
+ * Prediction from a short race is optimistic when weekly mileage / long runs are low.
+ * The penalty grows with the goal distance (a 5 km hardly cares, a marathon does).
  */
-export function realisticMarathonMin(vdot: number, weeklyKm: number, longestKm: number): number {
-  const raw = predictTimeMin(vdot, 42195);
-  const mileage = Math.min(1, weeklyKm / 60);
-  const longRun = Math.min(1, longestKm / 32);
-  const penalty = 1 + 0.08 * (1 - (mileage * 0.6 + longRun * 0.4));
-  return raw * penalty;
+export function realisticTimeMin(vdot: number, distanceKm: number, weeklyKm: number, longestKm: number): number {
+  const raw = predictTimeMin(vdot, distanceKm * 1000);
+  const needWeekly = Math.min(60, Math.max(25, distanceKm * 1.5));
+  const needLong = Math.min(32, Math.max(10, distanceKm * 0.75));
+  const mileage = Math.min(1, weeklyKm / needWeekly);
+  const longRun = Math.min(1, longestKm / needLong);
+  const weight = distanceKm >= 40 ? 0.08 : distanceKm >= 20 ? 0.05 : distanceKm >= 9 ? 0.03 : 0.015;
+  return raw * (1 + weight * (1 - (mileage * 0.6 + longRun * 0.4)));
 }
+
+export const realisticMarathonMin = (vdot: number, weeklyKm: number, longestKm: number) =>
+  realisticTimeMin(vdot, 42.195, weeklyKm, longestKm);
+
+export type Feasibility = 'safe' | 'realistic' | 'ambitious' | 'unrealistic';
+/** Compare a target time with the realistic prediction. */
+export function feasibility(targetMin: number, realisticMin: number): Feasibility {
+  const faster = (realisticMin - targetMin) / realisticMin; // >0 = target faster than prediction
+  if (faster <= -0.05) return 'safe';
+  if (faster <= 0.015) return 'realistic';
+  if (faster <= 0.06) return 'ambitious';
+  return 'unrealistic';
+}
+
+export const fmtHMS = (min: number) => {
+  const s = Math.round(min * 60);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
+};
+
+/** Parse "3:45", "3:45:00", "3u45", "45:30" (mm:ss when below 3 parts and first < 10 means h:mm for long goals). */
+export function parseTime(text: string, distanceKm: number): number | undefined {
+  const parts = text.trim().replace(/[uh]/gi, ':').split(':').map((x) => x.trim()).filter((x) => x !== '');
+  if (parts.length === 0 || parts.some((x) => !/^\d+$/.test(x))) return undefined;
+  const n = parts.map(Number);
+  if (n.length === 3) return n[0] * 60 + n[1] + n[2] / 60;
+  if (n.length === 2) return distanceKm >= 15 ? n[0] * 60 + n[1] : n[0] + n[1] / 60; // h:mm for long goals, mm:ss for short
+  return distanceKm >= 15 ? n[0] * 60 : n[0];
+}
+
+export const fmtGoalTime = (min: number, distanceKm: number) => (distanceKm >= 15 ? fmtTime(min) : fmtHMS(min));

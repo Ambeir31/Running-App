@@ -1,4 +1,4 @@
-import { BarlowCondensed_700Bold, useFonts } from '@expo-google-fonts/barlow-condensed';
+import { BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold_Italic, useFonts } from '@expo-google-fonts/barlow-condensed';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, View } from 'react-native';
@@ -6,7 +6,7 @@ import { PlanProvider } from '@/state/PlanContext';
 import { colors } from '@/ui/theme';
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ BarlowCondensed_700Bold });
+  const [loaded] = useFonts({ BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold_Italic });
   if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (
     <PlanProvider>

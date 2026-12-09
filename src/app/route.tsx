@@ -14,7 +14,7 @@ import { colors, fonts } from '@/ui/theme';
 
 const BUILD = (process.env.EXPO_PUBLIC_BUILD ?? 'dev').slice(0, 7);
 const fetcher = (url: string, init: any) => fetch(url, init) as any;
-const ROUTE_COLORS = ['#2F4A3A', '#D2691E', '#2A6FDB'];
+const ROUTE_COLORS = ['#0F3D2E', '#D2691E', '#2A6FDB'];
 const NAMES = ['A', 'B', 'C'];
 const PREF_LABELS: [keyof RoutePrefs, string][] = [
   ['avoidHighways', 'Geen drukke grote wegen'],
@@ -181,9 +181,9 @@ export default function RouteScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.cardAlt, overflow: 'hidden' },
   top: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(243,237,227,0.96)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#D9CDB8' },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.96)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DDE5E0' },
   roundText: { fontSize: 30, lineHeight: 34, color: colors.text, marginTop: -3 },
-  titlePill: { backgroundColor: 'rgba(243,237,227,0.96)', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: '#D9CDB8' },
+  titlePill: { backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: '#DDE5E0' },
   titleText: { color: colors.text, fontWeight: '700', fontSize: 14 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 8, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, elevation: 12 },
   handle: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: '#CDBFA8', marginBottom: 8 },

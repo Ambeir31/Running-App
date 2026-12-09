@@ -52,3 +52,9 @@ npx tsc --noEmit     # typecontrole
 
 ## Routescherm
 De kaart vult het hele scherm (3D-kaart via MapLibre met OpenFreeMap; wisselen tussen 3D-kaart, satelliet en eenvoudig kan rechtsboven). Onderaan staan drie routevoorstellen: tik op een kaartje of op een lijn op de kaart om er één te kiezen, of tik op "Andere routes" voor drie nieuwe. Instellingen (rondje of A naar B, voorkeuren, piste) zitten ingeklapt onderaan.
+
+## Startpagina, schema, voortgang en doel (ronde 13)
+- **Vandaag**: enkel de training van vandaag (km, duur, tempo, hartslagzone), "Gedaan ✓" loggen, grafiek van de week.
+- **Schema**: huidige week + 3 volgende weken (meer weken met één tik), volumegrafiek van het hele plan, **Coachcontrole** (automatische toets aan trainingsrichtlijnen: opbouw ≤ 10%/week, herstelweken, lange loop, 80/20, afbouw, kracht, haalbaarheid streeftijd) en een knop om het schema te delen met een coach/fysio. De controle vervangt geen erkende coach of arts.
+- **Voortgang**: % van de weg, voorspelde eindtijd (start / nu / doel), volume gepland vs gedaan, langste loop, mijlpalen. Vult zich met wat je logt.
+- **Doel**: kies 5 km, 10 km, halve marathon, marathon, trail of eigen afstand, met datum en streeftijd; het schema wordt opnieuw opgebouwd.

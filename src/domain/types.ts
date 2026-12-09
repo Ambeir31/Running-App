@@ -18,9 +18,21 @@ export interface SideRace {
   priority: 'B' | 'C';
 }
 
+export type GoalKind = '5k' | '10k' | 'half' | 'marathon' | 'trail' | 'custom';
+
+export const GOAL_PRESETS: { kind: GoalKind; label: string; km: number }[] = [
+  { kind: '5k', label: '5 km', km: 5 },
+  { kind: '10k', label: '10 km', km: 10 },
+  { kind: 'half', label: 'Halve marathon', km: 21.0975 },
+  { kind: 'marathon', label: 'Marathon', km: 42.195 },
+  { kind: 'trail', label: 'Trail', km: 18 },
+  { kind: 'custom', label: 'Eigen afstand', km: 15 },
+];
+
 export interface Goal {
   raceDate: string; // ISO yyyy-mm-dd
   distanceKm: number;
+  kind?: GoalKind;
   name?: string;
   targetTimeMin?: number;
   sideRaces?: SideRace[];
@@ -51,4 +63,13 @@ export interface Week {
   phase: 'base' | 'build' | 'peak' | 'taper';
   targetKm: number;
   sessions: Session[];
+}
+
+/** A completed run, keyed like a planned session: `${origDate}|${type}`. */
+export interface RunLog {
+  key: string;
+  date: string; // day the run was actually done
+  km: number;
+  minutes: number;
+  avgHr?: number;
 }

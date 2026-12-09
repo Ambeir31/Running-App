@@ -2,12 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { buildPlan } from '@/domain/planner';
 import { vdotFromRace } from '@/domain/fitness';
-import { Availability, Goal, Session, Week } from '@/domain/types';
+import { Availability, Goal, RunLog, Session, Week } from '@/domain/types';
 import { todayIso } from '@/lib/dates';
 
 export interface Feedback { date: string; rpe: number; fatigue: number; pain: string[]; note: string }
 export type Placed = Session & { origDate: string };
-interface Stored { goal: Goal; avail: Availability; maxHr: number; weeklyKm: number; longestRunKm: number; vdot: number; moves: Record<string, string>; feedback: Feedback[] }
+interface Stored { goal: Goal; avail: Availability; maxHr: number; weeklyKm: number; longestRunKm: number; vdot: number; moves: Record<string, string>; feedback: Feedback[]; planStart: string; logs: Record<string, RunLog>; goalHistory: Goal[] }
 
 const DEFAULTS: Stored = {
   goal: {
@@ -17,7 +17,7 @@ const DEFAULTS: Stored = {
   avail: { runDays: [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: 4, strengthPerWeek: 2 },
   maxHr: 198, weeklyKm: 35, longestRunKm: 17,
   vdot: vdotFromRace(8360, 35.5),
-  moves: {}, feedback: [],
+  moves: {}, feedback: [], planStart: '2026-12-07', logs: {}, goalHistory: [],
 };
 const KEY = 'running-app/v1';
 
@@ -26,6 +26,10 @@ interface Ctx extends Stored {
   update: (patch: Partial<Stored>) => void;
   moveSession: (s: Placed, to: string) => void;
   addFeedback: (f: Feedback) => void;
+  logRun: (l: RunLog) => void;
+  removeLog: (key: string) => void;
+  /** Replace the goal and restart the plan from today (old goal goes to history when `archive`). */
+  setGoal: (g: Goal, archive?: boolean) => void;
   ready: boolean;
 }
 const PlanContext = createContext<Ctx>(null as unknown as Ctx);
@@ -41,8 +45,8 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (ready) AsyncStorage.setItem(KEY, JSON.stringify(s)); }, [s, ready]);
 
   const weeks = useMemo(
-    () => buildPlan(s.goal, { weeklyKm: s.weeklyKm, longestRunKm: s.longestRunKm, vdot: s.vdot, maxHr: s.maxHr }, s.avail, todayIso()),
-    [s.goal, s.avail, s.weeklyKm, s.longestRunKm, s.vdot, s.maxHr]
+    () => buildPlan(s.goal, { weeklyKm: s.weeklyKm, longestRunKm: s.longestRunKm, vdot: s.vdot, maxHr: s.maxHr }, s.avail, s.planStart),
+    [s.planStart, s.goal, s.avail, s.weeklyKm, s.longestRunKm, s.vdot, s.maxHr]
   );
 
   const sessionsByDate = useMemo(() => {
@@ -60,5 +64,12 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const addFeedback = useCallback((f: Feedback) => setS((p) => ({ ...p, feedback: [...p.feedback.filter((x) => x.date !== f.date), f] })), []);
 
-  return <PlanContext.Provider value={{ ...s, weeks, sessionsByDate, update, moveSession, addFeedback, ready }}>{children}</PlanContext.Provider>;
+  const logRun = useCallback((l: RunLog) => setS((p) => ({ ...p, logs: { ...p.logs, [l.key]: l } })), []);
+  const removeLog = useCallback((key: string) => setS((p) => { const logs = { ...p.logs }; delete logs[key]; return { ...p, logs }; }), []);
+  const setGoal = useCallback((g: Goal, archive = true) => setS((p) => ({
+    ...p, goal: g, moves: {}, planStart: todayIso(),
+    goalHistory: archive ? [p.goal, ...p.goalHistory].slice(0, 10) : p.goalHistory,
+  })), []);
+
+  return <PlanContext.Provider value={{ ...s, weeks, sessionsByDate, update, moveSession, addFeedback, logRun, removeLog, setGoal, ready }}>{children}</PlanContext.Provider>;
 }

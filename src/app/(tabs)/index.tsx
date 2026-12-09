@@ -1,71 +1,152 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { daysUntil, prettyDate, todayIso } from '@/lib/dates';
+import { hrZones } from '@/domain/hrzones';
+import { keyOf } from '@/domain/progress';
+import { daysUntil, prettyDate, todayIso, weekdayShort } from '@/lib/dates';
+import { estMinutes, fmtDur, PHASE_LABEL, whyText, ZONES_OF } from '@/lib/coachText';
 import { hrText, paceText, TYPE_LABEL } from '@/lib/describe';
-import { usePlan } from '@/state/PlanContext';
-import { Card, Heading, Pill, Stat } from '@/ui/components';
+import { Placed, usePlan } from '@/state/PlanContext';
+import { Bars, BigNumber, Ring, ZoneBar } from '@/ui/charts';
+import { Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
+import { LogModal } from '@/ui/LogModal';
 import { colors } from '@/ui/theme';
 
+const addDays = (d: string, n: number) => new Date(new Date(d + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10);
+
 export default function Today() {
-  const { sessionsByDate, goal, weeks } = usePlan();
+  const { sessionsByDate, goal, weeks, logs, logRun, removeLog, maxHr } = usePlan();
+  const [logging, setLogging] = useState<Placed | null>(null);
   const today = todayIso();
   const todays = sessionsByDate[today] ?? [];
-  const upcoming = Object.keys(sessionsByDate).filter((d) => d > today).sort().slice(0, 6);
-  const run = todays.find((x) => x.type !== 'strength');
-  const week = weeks[0];
+  const week = weeks.find((w) => w.start <= today && today < addDays(w.start, 7));
+  const days = week ? Array.from({ length: 7 }, (_, i) => addDays(week.start, i)) : [];
+  const zones = hrZones(maxHr);
+  const left = daysUntil(goal.raceDate);
+
+  const bars = days.map((d, i) => ({
+    label: weekdayShort((i + 1) % 7),
+    planned: (sessionsByDate[d] ?? []).reduce((a, x) => a + x.km, 0),
+    value: Object.values(logs).filter((l) => l.date === d).reduce((a, l) => a + l.km, 0),
+    highlight: d === today,
+  }));
+  const doneWeek = bars.reduce((a, b) => a + b.value, 0);
+  const planWeek = week?.targetKm ?? 0;
+  const mainZone = todays.find((x) => ZONES_OF[x.type].length > 0);
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={s.scroll}>
-        <Text style={s.kicker}>{goal.name} · nog {daysUntil(goal.raceDate)} dagen</Text>
-        <Heading size={44}>Training van vandaag</Heading>
-        <Text style={s.date}>{prettyDate(today)}</Text>
+      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+        <View style={s.head}>
+          <View style={{ flex: 1 }}>
+            <Kicker>{prettyDate(today)}</Kicker>
+            <Heading size={46}>Vandaag</Heading>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 6 }}>
+            <Chip label={goal.name ?? 'Doel'} />
+            <Chip tone="lime" label={left > 0 ? `nog ${left} dagen` : left === 0 ? 'wedstrijddag!' : 'afgelopen'} />
+          </View>
+        </View>
 
         {todays.length === 0 && (
-          <Card style={{ marginTop: 20 }}><Heading size={28}>Rustdag</Heading><Text style={s.muted}>Geen training gepland. Herstel is ook training.</Text></Card>
+          <Card dark style={s.hero}>
+            <Kicker color="rgba(255,255,255,0.7)">Rustdag</Kicker>
+            <Text style={s.restTitle}>Herstel is training</Text>
+            <Text style={s.heroText}>Geen sessie vandaag. Slaap goed, eet voldoende en wandel eventueel licht. Morgen sta je weer fris aan de start.</Text>
+          </Card>
         )}
 
-        {todays.map((x) => (
-          <Card key={x.type + x.origDate} dark style={{ marginTop: 20 }}>
-            <Text style={[s.kicker, { color: colors.onAccent, opacity: 0.8 }]}>{TYPE_LABEL[x.type]}</Text>
-            <Text style={s.big}>{x.type === 'strength' ? x.note : x.km ? `${x.km} km` : x.note}</Text>
-            {x.type !== 'strength' && (
-              <View style={s.row}>
-                <Stat dark label="Tempo (indicatief)" value={paceText(x)} />
-                <Stat dark label="Hartslag" value={hrText(x)} />
+        {todays.map((x) => {
+          const log = logs[keyOf(x)];
+          const strength = x.type === 'strength';
+          const mins = estMinutes(x);
+          return (
+            <Card dark key={x.type + x.origDate} style={s.hero}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Kicker color="rgba(255,255,255,0.75)">{TYPE_LABEL[x.type]}</Kicker>
+                {log ? <Chip tone="lime" label="✓ gedaan" /> : week ? <Chip tone="dark" label={`${PHASE_LABEL[week.phase]}fase`} /> : null}
               </View>
-            )}
-            {x.exercises && <Text style={{ color: colors.onAccent, marginTop: 12 }}>{x.exercises.length} oefeningen</Text>}
-            <View style={{ gap: 10, marginTop: 16 }}>
-              <Pill light label="Bekijk training" onPress={() => router.push(`/training/${x.origDate}?type=${x.type}`)} />
-              {x.type !== 'strength' && <Pill onDark label="Route maken" onPress={() => router.push(`/route?km=${x.km}&type=${x.type}&label=${encodeURIComponent(TYPE_LABEL[x.type])}`)} />}
-            </View>
-          </Card>
-        ))}
+              {strength ? <Text style={s.restTitle}>{x.note}</Text> : <BigNumber value={x.km ? String(x.km) : '—'} unit={x.km ? 'km' : undefined} color={colors.onAccent} />}
+              <View style={s.chips}>
+                {mins > 0 && <Chip tone="dark" label={`≈ ${fmtDur(mins)}`} />}
+                {!strength && <Chip tone="dark" label={paceText(x)} />}
+                {!strength && hrText(x) !== '—' && <Chip tone="dark" label={hrText(x)} />}
+                {x.exercises && <Chip tone="dark" label={`${x.exercises.length} oefeningen`} />}
+              </View>
+              {log && <Text style={s.heroText}>Gelogd: {log.km ? `${log.km} km · ` : ''}{log.minutes} min{log.avgHr ? ` · ${log.avgHr} bpm` : ''}</Text>}
+              <View style={s.btns}>
+                {!strength && x.type !== 'race' && <Pill light label="Route maken" style={s.btn} onPress={() => router.push(`/route?km=${x.km}&type=${x.type}&label=${encodeURIComponent(TYPE_LABEL[x.type])}`)} />}
+                <Pill onDark label="Details" style={s.btn} onPress={() => router.push(`/training/${x.origDate}?type=${x.type}`)} />
+                <Pill onDark={!!log} light={!log} label={log ? 'Log aanpassen' : 'Gedaan ✓'} style={s.btn} onPress={() => setLogging(x)} />
+              </View>
+            </Card>
+          );
+        })}
 
-        {run && (
+        {todays.length > 0 && (
+          <Card style={{ marginTop: 14 }}>
+            <Kicker>Waarom deze training</Kicker>
+            <Text style={s.body}>{whyText(todays[0].type, week?.phase)}</Text>
+          </Card>
+        )}
+
+        {mainZone && (
+          <Card style={{ marginTop: 14 }}>
+            <Kicker style={{ marginBottom: 10 }}>Hartslagzone vandaag · max {maxHr} bpm</Kicker>
+            <ZoneBar zones={zones as unknown as Record<string, [number, number]>} active={ZONES_OF[mainZone.type]} />
+          </Card>
+        )}
+
+        {week && (
+          <Card style={{ marginTop: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+              <Ring value={planWeek ? doneWeek / planWeek : 0} size={92} stroke={10} color={colors.accent}>
+                <Text style={s.ringNum}>{Math.round(doneWeek)}</Text>
+                <Text style={s.ringSub}>van {planWeek} km</Text>
+              </Ring>
+              <View style={{ flex: 1 }}>
+                <Kicker>Deze week</Kicker>
+                <Heading size={26}>{PHASE_LABEL[week.phase]}week</Heading>
+                <Text style={s.muted}>Streef {planWeek} km. Gedaan telt wat je logt.</Text>
+              </View>
+            </View>
+            <View style={{ marginTop: 14 }}><Bars data={bars} height={80} /></View>
+          </Card>
+        )}
+
+        {todays.some((x) => x.type !== 'strength' && x.type !== 'race') && (
           <Pill label="Hoe ging het? Feedback geven" style={{ marginTop: 16 }} onPress={() => router.push(`/feedback?date=${today}`)} />
         )}
-
-        {week && <Text style={[s.kicker, { marginTop: 28 }]}>Deze week · doel {week.targetKm} km</Text>}
-        {upcoming.map((d) => (
-          <Card key={d} style={{ marginTop: 10, paddingVertical: 14 }}>
-            <Text style={s.day}>{prettyDate(d)}</Text>
-            <Text style={s.muted}>{sessionsByDate[d].map((x) => (x.type === 'strength' ? 'Kracht' : `${TYPE_LABEL[x.type]} ${x.km} km`)).join(' + ')}</Text>
-          </Card>
-        ))}
       </ScrollView>
+
+      <LogModal
+        visible={!!logging}
+        title={logging ? `${TYPE_LABEL[logging.type]} · ${prettyDate(today)}` : ''}
+        strength={logging?.type === 'strength'}
+        planned={{ km: logging?.km ?? 0, minutes: logging ? estMinutes(logging) : 0 }}
+        existing={logging ? logs[keyOf(logging)] : undefined}
+        keyId={logging ? keyOf(logging) : ''}
+        dateIso={today}
+        onSave={logRun}
+        onRemove={() => logging && removeLog(keyOf(logging))}
+        onClose={() => setLogging(null)}
+      />
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  scroll: { padding: 20, paddingBottom: 40 },
-  kicker: { color: colors.muted, fontSize: 14, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8 },
-  date: { color: colors.muted, fontSize: 16, marginTop: 2 },
-  big: { color: colors.onAccent, fontSize: 56, fontFamily: 'BarlowCondensed_700Bold', textTransform: 'uppercase', marginTop: 4 },
-  row: { flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' },
-  muted: { color: colors.muted, fontSize: 15, marginTop: 4 },
-  day: { color: colors.text, fontSize: 17, fontWeight: '700', textTransform: 'capitalize' },
+  scroll: { padding: 18, paddingBottom: 40 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14 },
+  hero: { marginTop: 4, padding: 20, borderBottomWidth: 5, borderBottomColor: colors.accentDark },
+  restTitle: { color: colors.onAccent, fontFamily: 'BarlowCondensed_800ExtraBold_Italic', fontSize: 38, textTransform: 'uppercase', marginTop: 6 },
+  heroText: { color: 'rgba(255,255,255,0.85)', fontSize: 15, marginTop: 10, lineHeight: 21 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  btns: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 },
+  btn: { flexGrow: 1, paddingHorizontal: 14 },
+  body: { color: colors.text, fontSize: 15, lineHeight: 22, marginTop: 6 },
+  muted: { color: colors.muted, fontSize: 14, marginTop: 4 },
+  ringNum: { fontFamily: 'BarlowCondensed_800ExtraBold_Italic', fontSize: 30, color: colors.text, lineHeight: 32 },
+  ringSub: { fontSize: 10, color: colors.muted, fontWeight: '600' },
 });

@@ -16,7 +16,6 @@ const SAT_RASTER: any = {
 const STYLES: { name: string; style: any }[] = [
   { name: '3D-kaart', style: 'https://tiles.openfreemap.org/styles/liberty' },
   { name: 'Satelliet', style: SAT_RASTER },
-  { name: 'Eenvoudig', style: OSM_RASTER },
 ];
 
 let lastStyle = 0; // remembered when the screen redraws
@@ -109,14 +108,14 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
     const m = map.current; if (!m) return;
     pins.current.forEach((p) => p.remove()); pins.current = [];
     const dot = (bg: string) => { const d = document.createElement('div'); d.style.cssText = `width:18px;height:18px;border-radius:9px;background:${bg};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)`; return d; };
-    if (start) pins.current.push(new maplibregl.Marker({ element: dot('#2A2420') }).setLngLat([start.lon, start.lat]).addTo(m));
+    if (start) pins.current.push(new maplibregl.Marker({ element: dot('#0F1B16') }).setLngLat([start.lon, start.lat]).addTo(m));
     for (const mk of markers) {
       const el = dot('#C0562B'); el.title = mk.label;
       pins.current.push(new maplibregl.Marker({ element: el }).setLngLat([mk.pos.lon, mk.pos.lat]).setPopup(new maplibregl.Popup({ offset: 14, closeButton: false }).setText(mk.label)).addTo(m));
     }
   }, [start, markers]);
 
-  const btn: React.CSSProperties = { background: 'rgba(243,237,227,.95)', color: '#2A2420', border: '1px solid #D9CDB8', borderRadius: 18, padding: '8px 12px', font: '600 13px sans-serif', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,.2)' };
+  const btn: React.CSSProperties = { background: 'rgba(255,255,255,.96)', color: '#0F1B16', border: '1px solid #DDE5E0', borderRadius: 18, padding: '8px 12px', font: '600 13px sans-serif', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,.2)' };
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       <div ref={box} style={{ position: 'absolute', inset: 0 }} />

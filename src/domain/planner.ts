@@ -19,12 +19,29 @@ function spread<T>(items: T[], n: number): T[] {
   return out;
 }
 
+export interface Profile { taperWeeks: number; longRunCap: number; peakKmCap: number; minWeeks: number }
+
+/** Training profile by race distance (km). */
+export function profileFor(distanceKm: number): Profile {
+  if (distanceKm <= 7) return { taperWeeks: 1, longRunCap: 14, peakKmCap: 45, minWeeks: 6 };
+  if (distanceKm <= 12) return { taperWeeks: 1, longRunCap: 18, peakKmCap: 55, minWeeks: 8 };
+  if (distanceKm <= 25) return { taperWeeks: 2, longRunCap: 24, peakKmCap: 65, minWeeks: 10 };
+  return { taperWeeks: 3, longRunCap: 32, peakKmCap: 80, minWeeks: 12 };
+}
+
+/** Share of peak volume in a taper week; `weeksLeft` counts the race week as 1. */
+function taperFactor(weeksLeft: number): number {
+  return weeksLeft >= 3 ? 0.75 : weeksLeft === 2 ? 0.6 : 0.4;
+}
+
 export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, today: string): Week[] {
   const race = parse(goal.raceDate);
   const first = mondayOf(parse(today));
   const start = parse(today);
   const totalWeeks = Math.max(1, Math.ceil((race.getTime() - first.getTime()) / (7 * DAY)));
-  const peakKm = Math.max(fitness.weeklyKm, Math.min(goal.distanceKm > 30 ? 65 : 40, fitness.weeklyKm * 1.8));
+  const profile = profileFor(goal.distanceKm);
+  const peakKm = Math.max(fitness.weeklyKm, Math.min(profile.peakKmCap, fitness.weeklyKm * 1.8));
+  const buildWeeks = Math.max(1, totalWeeks - profile.taperWeeks - 1);
   const sideRaces = [...(goal.sideRaces ?? []), { date: goal.raceDate, name: goal.name ?? 'Doelwedstrijd', km: goal.distanceKm, priority: 'B' as const }];
   const sideSet = new Map(sideRaces.map((r) => [r.date, r]));
   const sideDates = sideRaces.filter((r) => r.date !== goal.raceDate).map((r) => parse(r.date));
@@ -40,14 +57,14 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
     const wEnd = new Date(wStart.getTime() + 6 * DAY);
     const weeksLeft = totalWeeks - i;
     const phase: Week['phase'] =
-      weeksLeft <= 3 ? 'taper' : weeksLeft <= 6 ? 'peak' : i < totalWeeks / 3 ? 'base' : 'build';
+      weeksLeft <= profile.taperWeeks ? 'taper' : weeksLeft <= profile.taperWeeks + 3 ? 'peak' : i < totalWeeks / 3 ? 'base' : 'build';
 
     const raceInWeek = sideDates.some((r) => r >= wStart && r <= wEnd);
     const raceLastWeek = sideDates.some((r) => r.getTime() + 7 * DAY >= wStart.getTime() && r < wStart);
     // Base volume grows max +10%/week (not in week 0); recovery weeks dip without lowering the base.
     const recovery = (i + 1) % 4 === 0 && phase !== 'taper';
     if (i > 0 && !recovery && !raceInWeek && !raceLastWeek && phase !== 'taper') km = Math.min(peakKm, km * 1.1);
-    const planned = phase === 'taper' ? peakKm * (weeksLeft === 3 ? 0.75 : weeksLeft === 2 ? 0.6 : 0.4) : recovery ? km * 0.8 : km;
+    const planned = phase === 'taper' ? peakKm * taperFactor(weeksLeft) : recovery ? km * 0.8 : km;
 
     // Side race handling: race week -25%, week after -20%, no quality work.
     const weekKm = planned * (raceInWeek ? 0.75 : raceLastWeek ? 0.8 : 1);
@@ -56,7 +73,8 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
       (d) => d >= start && d <= race && !unavailable(d, avail)
     );
     const isBlockedForRun = (d: Date) =>
-      sideDates.some((r) => d.getTime() >= r.getTime() - 2 * DAY && d.getTime() <= r.getTime() + DAY);
+      sideDates.some((r) => d.getTime() >= r.getTime() - 2 * DAY && d.getTime() <= r.getTime() + DAY) ||
+      (d.getTime() >= race.getTime() - 2 * DAY && d.getTime() < race.getTime()); // rest in the two days before the main race
 
     const sessions: Session[] = [];
 
@@ -70,7 +88,7 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
     const raceDays = new Set(sessions.map((s) => s.date));
     const runCandidates = week.filter((d) => avail.runDays.includes(d.getUTCDay()) && !raceDays.has(iso(d)) && !isBlockedForRun(d));
     const runDays = spread(runCandidates, avail.maxRunDays ?? 5);
-    sessions.push(...distribute(runDays, weekKm, phase, fitness, i, raceInWeek || raceLastWeek, paces, hr));
+    sessions.push(...distribute(runDays, weekKm, phase, fitness, i, raceInWeek || raceLastWeek, paces, hr, profile, i / buildWeeks, recovery));
 
     // Strength: 2-3x/week, never on race day, never the day before a hard run, not on a hard day.
     const hardDates = new Set(sessions.filter((s) => ['long', 'tempo', 'interval', 'race'].includes(s.type)).map((s) => s.date));
@@ -96,11 +114,15 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
 
 function distribute(
   days: Date[], km: number, phase: Week['phase'], f: Fitness, idx: number, noQuality: boolean,
-  paces: ReturnType<typeof trainingPaces> | undefined, hr: ReturnType<typeof hrZones> | undefined
+  paces: ReturnType<typeof trainingPaces> | undefined, hr: ReturnType<typeof hrZones> | undefined,
+  profile: Profile, progress: number, recovery: boolean
 ): Session[] {
   if (days.length === 0) return [];
   const sessions: Session[] = [];
-  const longKm = noQuality && days.length < 3 ? 0 : Math.min(32, Math.max(f.longestRunKm, km * 0.35));
+  // The long run grows towards ~90% of the cap by the end of the build; never more than 45% of the week.
+  const longTarget = f.longestRunKm + (profile.longRunCap * 0.9 - f.longestRunKm) * Math.min(1, progress);
+  const rawLong = Math.max(f.longestRunKm, km * 0.35, longTarget) * (recovery ? 0.75 : 1);
+  const longKm = noQuality && days.length < 3 ? 0 : Math.min(profile.longRunCap, km * 0.45, rawLong);
   const quality = !noQuality && days.length >= 3 && phase !== 'taper';
   const last = days[days.length - 1];
   const hasLong = longKm > 0;

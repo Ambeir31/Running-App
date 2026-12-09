@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router';
+import { TabIcon } from '@/ui/icons';
 import { colors } from '@/ui/theme';
 
 export default function TabsLayout() {
@@ -8,14 +9,15 @@ export default function TabsLayout() {
         headerShown: false,
         sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.card, height: 64, paddingBottom: 8 },
-        tabBarLabelStyle: { fontSize: 13, fontWeight: '600' },
+        tabBarInactiveTintColor: '#8A978F',
+        tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.line, height: 66, paddingBottom: 8, paddingTop: 6 },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Vandaag' }} />
-      <Tabs.Screen name="week" options={{ title: 'Week' }} />
-      <Tabs.Screen name="goal" options={{ title: 'Doel' }} />
+      <Tabs.Screen name="index" options={{ title: 'Vandaag', tabBarIcon: ({ color }) => <TabIcon name="today" color={String(color)} /> }} />
+      <Tabs.Screen name="week" options={{ title: 'Schema', tabBarIcon: ({ color }) => <TabIcon name="plan" color={String(color)} /> }} />
+      <Tabs.Screen name="progress" options={{ title: 'Voortgang', tabBarIcon: ({ color }) => <TabIcon name="progress" color={String(color)} /> }} />
+      <Tabs.Screen name="goal" options={{ title: 'Doel', tabBarIcon: ({ color }) => <TabIcon name="goal" color={String(color)} /> }} />
     </Tabs>
   );
 }

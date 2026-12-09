@@ -1,48 +1,129 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { prettyDate, todayIso } from '@/lib/dates';
+import { reviewPlan } from '@/domain/review';
+import { PHASE_LABEL } from '@/lib/coachText';
+import { prettyDate, todayIso, weekdayShort } from '@/lib/dates';
 import { TYPE_LABEL } from '@/lib/describe';
+import { planSummary } from '@/lib/planShare';
+import { shareText } from '@/routes/share';
 import { Placed, usePlan } from '@/state/PlanContext';
-import { Card, Heading, Pill } from '@/ui/components';
+import { Bars } from '@/ui/charts';
+import { Bar, Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
 import { colors } from '@/ui/theme';
 
-export default function WeekScreen() {
-  const { weeks, sessionsByDate, moveSession } = usePlan();
+const addDays = (d: string, n: number) => new Date(new Date(d + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10);
+const fmtShort = (d: string) => prettyDate(d).split(' ').slice(1).join(' ');
+
+export default function Schema() {
+  const { weeks, sessionsByDate, moveSession, goal, feedback, weeklyKm, longestRunKm, vdot, maxHr, logs } = usePlan();
   const [moving, setMoving] = useState<Placed | null>(null);
+  const [open, setOpen] = useState(false);
+  const [extra, setExtra] = useState(0);
+  const [showPast, setShowPast] = useState(false);
   const today = todayIso();
-  const week = weeks.find((w) => w.start <= today && today < new Date(new Date(w.start).getTime() + 7 * 86400000).toISOString().slice(0, 10)) ?? weeks[0];
-  const days = Array.from({ length: 7 }, (_, i) => new Date(new Date(week.start).getTime() + i * 86400000).toISOString().slice(0, 10));
+  const cur = Math.max(0, weeks.findIndex((w) => w.start <= today && today < addDays(w.start, 7)));
+  const first = showPast ? 0 : cur;
+  const last = Math.min(weeks.length, cur + 4 + extra * 4);
+  const shown = weeks.slice(first, last);
+  const peak = Math.max(1, ...weeks.map((w) => w.targetKm));
+
+  const fitness = useMemo(() => ({ weeklyKm, longestRunKm, vdot, maxHr }), [weeklyKm, longestRunKm, vdot, maxHr]);
+  const review = useMemo(
+    () => reviewPlan({ weeks, goal, fitness, sessions: Object.values(sessionsByDate).flat(), feedback, today }),
+    [weeks, goal, fitness, sessionsByDate, feedback, today]
+  );
+  const warnings = review.checks.filter((c) => !c.ok);
+  const moveDays = moving ? Array.from({ length: 7 }, (_, i) => addDays(addDays(moving.date, -((new Date(moving.date + 'T00:00:00Z').getUTCDay() + 6) % 7)), i)) : [];
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-        <Heading size={44}>Week</Heading>
-        <Text style={s.muted}>{week.phase} · doel {week.targetKm} km</Text>
-        {days.map((d) => (
-          <Card key={d} style={{ marginTop: 10, paddingVertical: 14 }}>
-            <Text style={s.day}>{prettyDate(d)}</Text>
-            {(sessionsByDate[d] ?? []).length === 0 && <Text style={s.muted}>Rust</Text>}
-            {(sessionsByDate[d] ?? []).map((x) => (
-              <View key={x.type + x.origDate} style={s.item}>
-                <Pressable style={{ flex: 1 }} onPress={() => router.push(`/training/${x.origDate}?type=${x.type}`)}>
-                  <Text style={s.title}>{x.type === 'strength' ? x.note : `${TYPE_LABEL[x.type]} · ${x.km} km`}</Text>
-                </Pressable>
-                {x.type !== 'race' && <Pressable onPress={() => setMoving(x)}><Text style={s.move}>Verplaats</Text></Pressable>}
+      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <Kicker>{goal.name} · {weeks.length} weken</Kicker>
+        <Heading size={46}>Schema</Heading>
+
+        <Card style={{ marginTop: 14 }}>
+          <Kicker style={{ marginBottom: 8 }}>Weekvolume tot de wedstrijd (km)</Kicker>
+          <Bars height={84} data={weeks.map((w, i) => ({ label: String(i + 1), value: w.targetKm, highlight: i === cur, dim: i < cur }))} />
+          <Text style={s.muted}>Elke 4e week is lichter om te herstellen. Piek {peak} km.</Text>
+        </Card>
+
+        <Card style={{ marginTop: 14 }}>
+          <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={[s.badge, { backgroundColor: warnings.length ? '#FBE9CF' : '#DDF1E6' }]}>
+              <Text style={{ fontWeight: '900', fontSize: 18, color: warnings.length ? '#7A4500' : '#17623B' }}>{warnings.length ? '!' : '✓'}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Kicker>Coachcontrole</Kicker>
+              <Text style={s.cardTitle}>{review.passed}/{review.total} richtlijnen in orde</Text>
+            </View>
+            <Text style={s.chev}>{open ? '▴' : '▾'}</Text>
+          </Pressable>
+          {open && (
+            <View style={{ marginTop: 12, gap: 10 }}>
+              {review.checks.map((c) => (
+                <View key={c.id} style={{ flexDirection: 'row', gap: 10 }}>
+                  <Text style={{ color: c.ok ? colors.ok : colors.warn, fontWeight: '900', width: 16 }}>{c.ok ? '✓' : '!'}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.checkTitle}>{c.title}</Text>
+                    <Text style={s.muted}>{c.detail}</Text>
+                  </View>
+                </View>
+              ))}
+              <Text style={[s.muted, { marginTop: 4 }]}>Dit is een automatische toets aan gangbare trainingsrichtlijnen, geen vervanging van een erkende coach of arts. Laat het schema zeker bekijken bij blessures of gezondheidsklachten.</Text>
+            </View>
+          )}
+          <Pill label="Deel schema met coach / fysio" style={{ marginTop: 14 }} onPress={() => shareText('Trainingsschema', planSummary(goal, weeks, review, maxHr, weeklyKm, longestRunKm))} />
+        </Card>
+
+        {cur > 0 && <Pill label={showPast ? 'Verberg eerdere weken' : `Toon ${cur} eerdere week${cur > 1 ? 'en' : ''}`} style={{ marginTop: 14 }} onPress={() => setShowPast((v) => !v)} />}
+
+        {shown.map((w) => {
+          const idx = weeks.indexOf(w);
+          const days = Array.from({ length: 7 }, (_, i) => addDays(w.start, i));
+          const isCur = idx === cur;
+          return (
+            <View key={w.start} style={{ marginTop: 22 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                <View>
+                  <Kicker color={isCur ? colors.accent : colors.muted}>{isCur ? 'Deze week' : `Week ${idx + 1}`} · {fmtShort(w.start)} – {fmtShort(addDays(w.start, 6))}</Kicker>
+                  <Heading size={28}>{PHASE_LABEL[w.phase]} · {w.targetKm} km</Heading>
+                </View>
+                {isCur && <Chip tone="lime" label="nu" />}
               </View>
-            ))}
-          </Card>
-        ))}
+              <View style={{ marginTop: 6, marginBottom: 10 }}><Bar value={w.targetKm} max={peak} color={isCur ? colors.accent : colors.accentSoft} /></View>
+              {days.map((d, di) => {
+                const list = sessionsByDate[d] ?? [];
+                if (list.length === 0) return null;
+                return list.map((x) => {
+                  const done = !!logs[`${x.origDate}|${x.type}`];
+                  return (
+                    <View key={x.type + x.origDate} style={[s.row, d === today && { borderColor: colors.accent, borderWidth: 2 }]}>
+                      <View style={s.dayBox}><Text style={s.dayName}>{weekdayShort((di + 1) % 7)}</Text><Text style={s.dayNum}>{d.slice(8)}</Text></View>
+                      <Pressable style={{ flex: 1 }} onPress={() => router.push(`/training/${x.origDate}?type=${x.type}`)}>
+                        <Text style={s.title}>{x.type === 'strength' ? 'Kracht' : TYPE_LABEL[x.type]}{done ? '  ✓' : ''}</Text>
+                        <Text style={s.muted}>{x.type === 'strength' ? x.note : `${x.km} km`}</Text>
+                      </Pressable>
+                      {x.type !== 'race' && <Pressable onPress={() => setMoving(x)} accessibilityRole="button"><Text style={s.move}>Verplaats</Text></Pressable>}
+                    </View>
+                  );
+                });
+              })}
+              <Text style={[s.muted, { marginTop: 6 }]}>Rust: {days.filter((d) => !(sessionsByDate[d] ?? []).length).map((d) => weekdayShort((days.indexOf(d) + 1) % 7)).join(', ') || '—'}</Text>
+            </View>
+          );
+        })}
+
+        {last < weeks.length && <Pill solid label="Toon 4 weken meer" style={{ marginTop: 22 }} onPress={() => setExtra((e) => e + 1)} />}
       </ScrollView>
+
       <Modal visible={!!moving} transparent animationType="slide" onRequestClose={() => setMoving(null)}>
         <View style={s.sheetWrap}>
           <View style={s.sheet}>
             <Heading size={28}>Verplaats naar</Heading>
-            {days.map((d) => (
-              <Pill key={d} label={prettyDate(d)} style={{ marginTop: 8 }} onPress={() => { moving && moveSession(moving, d); setMoving(null); }} />
-            ))}
-            <Pill label="Annuleren" style={{ marginTop: 14, borderColor: colors.muted }} onPress={() => setMoving(null)} />
+            {moveDays.map((d) => <Pill key={d} label={prettyDate(d)} style={{ marginTop: 8 }} onPress={() => { moving && moveSession(moving, d); setMoving(null); }} />)}
+            <Pill label="Annuleren" style={{ marginTop: 14 }} onPress={() => setMoving(null)} />
           </View>
         </View>
       </Modal>
@@ -51,11 +132,17 @@ export default function WeekScreen() {
 }
 
 const s = StyleSheet.create({
-  muted: { color: colors.muted, fontSize: 15, marginTop: 4 },
-  day: { color: colors.text, fontSize: 17, fontWeight: '700', textTransform: 'capitalize' },
-  item: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  title: { color: colors.text, fontSize: 16 },
-  move: { color: colors.accent, fontWeight: '700', padding: 8 },
-  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { backgroundColor: colors.bg, padding: 20, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '85%' },
+  muted: { color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 },
+  cardTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  checkTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  chev: { color: colors.muted, fontSize: 18 },
+  badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, padding: 10, marginTop: 8, borderWidth: 1, borderColor: colors.line },
+  dayBox: { width: 44, height: 46, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
+  dayName: { color: colors.muted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
+  dayNum: { color: colors.text, fontSize: 16, fontWeight: '800', marginTop: -1 },
+  title: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  move: { color: colors.accent, fontWeight: '800', padding: 8, fontSize: 13 },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(8,42,30,0.45)' },
+  sheet: { backgroundColor: colors.bg, padding: 20, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '88%', width: '100%', maxWidth: 480, alignSelf: 'center' },
 });
