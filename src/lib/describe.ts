@@ -7,4 +7,4 @@ export const TYPE_LABEL: Record<Session['type'], string> = {
 };
 export const paceText = (s: Session) => (s.paceRange ? `${fmtPace(s.paceRange[0])}–${fmtPace(s.paceRange[1])} /km` : '—');
 export const hrText = (s: Session) =>
-  s.type === 'long' && s.note.includes('wedstrijdtempo') ? `rustig max ${s.hrCeiling}, tempo 150-158` : s.hrCeiling ? `max ${s.hrCeiling} bpm` : s.type === 'tempo' ? '165–175 bpm' : s.type === 'interval' ? '180+ bpm' : '—';
+  s.type === 'long' && s.note.includes('wedstrijdtempo') ? `rustig max ${s.hrCeiling}, tempo 150-165` : s.hrCeiling ? `max ${s.hrCeiling} bpm` : s.type === 'tempo' ? '165–175 bpm' : s.type === 'interval' ? '180+ bpm' : '—';

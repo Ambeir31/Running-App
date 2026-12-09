@@ -38,7 +38,7 @@ export default function Schema() {
   const gp = goal.targetTimeMin ? goal.targetTimeMin / goal.distanceKm : undefined;
   const raceplan = gp
     ? goal.distanceKm >= 40
-      ? `Start op ${fmtPace(gp + 0.08)}/km en loop niet sneller dan ${fmtPace(gp)}/km tot km 30; blijf onder ongeveer 155 bpm tot dan. Versnel pas in de laatste 10 km als het goed voelt. Neem 60 g koolhydraten per uur.`
+      ? `Start op ${fmtPace(gp + 0.08)}/km en loop niet sneller dan ${fmtPace(gp)}/km tot km 30; blijf onder ongeveer 160 bpm tot dan. Versnel pas in de laatste 10 km als het goed voelt. Neem 60 g koolhydraten per uur.`
       : `Start op ${fmtPace(gp + 0.05)}/km en bewaar de eerste helft; versnel in het laatste derde als het goed voelt.`
     : 'Start rustig, bewaar de eerste helft en versnel pas in het laatste derde.';
   const warnings = review.checks.filter((c) => !c.ok);

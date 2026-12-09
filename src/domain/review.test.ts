@@ -133,7 +133,7 @@ describe('round 2 review fixes', () => {
   });
   test('intervals recur and the race-pace long runs mention the heart-rate margin', () => {
     expect(all.filter((s) => s.type === 'interval').length).toBeGreaterThanOrEqual(2);
-    all.filter((s) => s.type === 'long' && s.note.includes('wedstrijdtempo')).forEach((s) => expect(s.note).toContain('150-158'));
+    all.filter((s) => s.type === 'long' && s.note.includes('wedstrijdtempo')).forEach((s) => expect(s.note).toContain('150-165'));
   });
   test('trail race carries pacing advice', () => {
     expect(all.find((s) => s.type === 'race' && s.date === '2026-12-27')!.note).toMatch(/gevoel/);
