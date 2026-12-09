@@ -7,6 +7,7 @@ import { keyOf } from '@/domain/progress';
 import { daysUntil, prettyDate, todayIso, weekdayShort } from '@/lib/dates';
 import { estMinutes, fmtDur, PHASE_LABEL, whyText, ZONES_OF } from '@/lib/coachText';
 import { hrText, paceText, TYPE_LABEL } from '@/lib/describe';
+import { stageText } from '@/domain/startToRun';
 import { Placed, usePlan } from '@/state/PlanContext';
 import { Bars, BigNumber, Ring, ZoneBar } from '@/ui/charts';
 import { Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
@@ -16,7 +17,7 @@ import { colors } from '@/ui/theme';
 const addDays = (d: string, n: number) => new Date(new Date(d + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10);
 
 export default function Today() {
-  const { sessionsByDate, goal, weeks, logs, logRun, removeLog, maxHr } = usePlan();
+  const { sessionsByDate, goal, weeks, logs, logRun, removeLog, maxHr, fitness } = usePlan();
   const [logging, setLogging] = useState<Placed | null>(null);
   const today = todayIso();
   const todays = sessionsByDate[today] ?? [];
@@ -65,18 +66,19 @@ export default function Today() {
             <Card dark key={x.type + x.origDate} style={s.hero}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Kicker color="rgba(255,255,255,0.75)">{TYPE_LABEL[x.type]}</Kicker>
-                {log ? <Chip tone="lime" label="✓ gedaan" /> : week ? <Chip tone="dark" label={`${PHASE_LABEL[week.phase]}fase`} /> : null}
+                {log ? <Chip tone="lime" label="✓ gedaan" /> : week ? <Chip tone="dark" label={week.phase === 'start' ? 'Start to Run' : `${PHASE_LABEL[week.phase]}fase`} /> : null}
               </View>
-              {strength ? <Text style={s.restTitle}>{x.note}</Text> : <BigNumber value={x.km ? String(x.km) : '—'} unit={x.km ? 'km' : undefined} color={colors.onAccent} />}
+              {strength ? <Text style={s.restTitle}>{x.note}</Text> : x.type === 'runwalk' ? <BigNumber value={String(x.minutes ?? mins)} unit="min" color={colors.onAccent} /> : <BigNumber value={x.km ? String(x.km) : '—'} unit={x.km ? 'km' : undefined} color={colors.onAccent} />}
               <View style={s.chips}>
-                {mins > 0 && <Chip tone="dark" label={`≈ ${fmtDur(mins)}`} />}
+                {mins > 0 && x.type !== 'runwalk' && <Chip tone="dark" label={`≈ ${fmtDur(mins)}`} />}
+                {x.type === 'runwalk' && x.intervals && <Chip tone="dark" label={stageText(x.intervals)} />}
                 {!strength && <Chip tone="dark" label={paceText(x)} />}
-                {!strength && hrText(x) !== '—' && <Chip tone="dark" label={hrText(x)} />}
+                {!strength && hrText(x, fitness.maxHr) !== '—' && <Chip tone="dark" label={hrText(x, fitness.maxHr)} />}
                 {x.exercises && <Chip tone="dark" label={`${x.exercises.length} oefeningen`} />}
               </View>
               {log && <Text style={s.heroText}>Gelogd: {log.km ? `${log.km} km · ` : ''}{log.minutes} min{log.avgHr ? ` · ${log.avgHr} bpm` : ''}</Text>}
               <View style={s.btns}>
-                {!strength && x.type !== 'race' && <Pill light label="Route maken" style={s.btn} onPress={() => router.push(`/route?km=${x.km}&type=${x.type}&label=${encodeURIComponent(TYPE_LABEL[x.type])}`)} />}
+                {!strength && x.type !== 'race' && x.type !== 'runwalk' && <Pill light label="Route maken" style={s.btn} onPress={() => router.push(`/route?km=${x.km}&type=${x.type}&label=${encodeURIComponent(TYPE_LABEL[x.type])}`)} />}
                 <Pill onDark label="Details" style={s.btn} onPress={() => router.push(`/training/${x.origDate}?type=${x.type}`)} />
                 <Pill onDark={!!log} light={!log} label={log ? 'Log aanpassen' : 'Gedaan ✓'} style={s.btn} onPress={() => setLogging(x)} />
               </View>
@@ -91,7 +93,7 @@ export default function Today() {
           </Card>
         )}
 
-        {mainZone && (
+        {mainZone && !!fitness.maxHr && (
           <Card style={{ marginTop: 14 }}>
             <Kicker style={{ marginBottom: 10 }}>Hartslagzone vandaag · max {maxHr} bpm</Kicker>
             <ZoneBar zones={zones as unknown as Record<string, [number, number]>} active={ZONES_OF[mainZone.type]} />
@@ -107,8 +109,8 @@ export default function Today() {
               </Ring>
               <View style={{ flex: 1 }}>
                 <Kicker>Deze week</Kicker>
-                <Heading size={26}>{PHASE_LABEL[week.phase]}week</Heading>
-                <Text style={s.muted}>Streef {planWeek} km. Gedaan telt wat je logt.</Text>
+                <Heading size={26}>{week.phase === 'start' ? 'Start to Run' : `${PHASE_LABEL[week.phase]}week`}</Heading>
+                <Text style={s.muted}>{week.phase === 'start' ? `${week.sessions.filter((x) => x.type === 'runwalk').length} sessies lopen en wandelen (± ${planWeek} km). Gedaan telt wat je logt.` : `Streef ${planWeek} km. Gedaan telt wat je logt.`}</Text>
               </View>
             </View>
             <View style={{ marginTop: 14 }}><Bars data={bars} height={80} /></View>

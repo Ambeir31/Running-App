@@ -3,7 +3,7 @@ import { Goal, Week } from '@/domain/types';
 import { fmtGoalTime } from '@/domain/fitness';
 import { prettyDate } from './dates';
 import { PHASE_LABEL } from './coachText';
-import { TYPE_LABEL } from './describe';
+import { amountText, TYPE_LABEL } from './describe';
 
 /** Plain-text summary to hand to a coach, physio or doctor. */
 export function planSummary(goal: Goal, weeks: Week[], review: Review, maxHr: number, weeklyKm: number, longestRunKm: number): string {
@@ -18,7 +18,7 @@ export function planSummary(goal: Goal, weeks: Week[], review: Review, maxHr: nu
   lines.push('');
   weeks.forEach((w, i) => {
     lines.push(`Week ${i + 1} (${w.start}) · ${PHASE_LABEL[w.phase]} · ${w.targetKm} km`);
-    w.sessions.forEach((s) => lines.push(`  ${prettyDate(s.date)}: ${s.type === 'strength' ? `Kracht (${s.note})` : `${TYPE_LABEL[s.type]} ${s.km} km`}`));
+    w.sessions.forEach((s) => lines.push(`  ${prettyDate(s.date)}: ${s.type === 'strength' ? `Kracht (${s.note})` : `${TYPE_LABEL[s.type]} ${amountText(s)}`}`));
   });
   lines.push('');
   lines.push('Vraag: klopt dit schema voor mijn niveau, doel en eventuele blessures? Graag opmerkingen per week.');

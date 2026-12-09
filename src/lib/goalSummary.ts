@@ -1,14 +1,14 @@
 import { COMPLAINTS, Health, LEVELS } from '../domain/health';
 import { fmtGoalTime } from '../domain/fitness';
 import { DEFAULT_FOCUS, STRENGTH_FOCUS } from '../domain/strength';
-import { Availability, Goal } from '../domain/types';
+import { Availability, Goal, Week } from '../domain/types';
 
 const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const shortDate = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; };
 const km = (n: number) => `${Math.round(n * 10) / 10} km`;
 
 export const goalSummary = (g: Goal) =>
-  [km(g.distanceKm), shortDate(g.raceDate), g.targetTimeMin ? fmtGoalTime(g.targetTimeMin, g.distanceKm) : null].filter(Boolean).join(' · ');
+  [g.kind === 'start' ? '30 min aan één stuk' : km(g.distanceKm), shortDate(g.raceDate), g.targetTimeMin ? fmtGoalTime(g.targetTimeMin, g.distanceKm) : null].filter(Boolean).join(' · ');
 
 export function runDaysSummary(a: Availability): string {
   const n = a.maxRunDays ?? 5;
@@ -28,7 +28,16 @@ export function strengthSummary(a: Availability): string {
 export function healthSummary(h: Health): string {
   const level = LEVELS.find((l) => l.id === h.level)?.label ?? '';
   const compl = COMPLAINTS.filter((c) => h.complaints.includes(c.id)).map((c) => c.label);
-  return [level, compl.length ? compl.join(', ') : 'geen klachten', h.medical ? 'medische aandacht' : null].filter(Boolean).join(' · ');
+  const cont = h.continuousMin !== undefined && h.continuousMin < 30 ? 'Start to Run' : null;
+  return [level, cont, compl.length ? compl.join(', ') : 'geen klachten', h.medical ? 'medische aandacht' : null].filter(Boolean).join(' · ');
 }
 
-export const dataSummary = (maxHr: number, weeklyKm: number, longestRunKm: number) => `${maxHr} bpm · ${weeklyKm} km/week · langste loop ${longestRunKm} km`;
+export const dataSummary = (maxHr: number | undefined, weeklyKm: number, longestRunKm: number) =>
+  `${maxHr ? `${maxHr} bpm` : 'op gevoel'} · ${weeklyKm > 0 ? `${weeklyKm} km/week · langste loop ${longestRunKm} km` : 'start vanaf nul'}`;
+
+/** The intake row: which route the plan takes (or an invitation to do the quiz). */
+export function intakeSummary(done: boolean, weeks: Week[]): string {
+  if (!done) return 'Nog niet gedaan · tik om je schema op jou af te stemmen';
+  const start = weeks.filter((w) => w.phase === 'start').length;
+  return start ? `Start to Run ${start} wk → opbouw ${weeks.length - start} wk` : `Opbouw ${weeks.length} weken`;
+}

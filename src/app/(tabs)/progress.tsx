@@ -12,9 +12,9 @@ import { colors } from '@/ui/theme';
 const FEAS = { safe: ['Ruim haalbaar', 'ok'], realistic: ['Realistisch', 'ok'], ambitious: ['Ambitieus', 'warn'], unrealistic: ['Zeer ambitieus', 'warn'] } as const;
 
 export default function Progress() {
-  const { weeks, logs, goal, weeklyKm, longestRunKm, vdot, maxHr, feedback } = usePlan();
+  const { weeks, logs, goal, fitness, feedback } = usePlan();
   const today = todayIso();
-  const p = useMemo(() => computeProgress({ weeks, logs, goal, fitness: { weeklyKm, longestRunKm, vdot, maxHr }, today }), [weeks, logs, goal, weeklyKm, longestRunKm, vdot, maxHr, today]);
+  const p = useMemo(() => computeProgress({ weeks, logs, goal, fitness, today }), [weeks, logs, goal, fitness, today]);
   const km = goal.distanceKm;
   const hasLogs = Object.keys(logs).length > 0;
   const diff = p.targetMin ? p.nowPredMin - p.targetMin : undefined;

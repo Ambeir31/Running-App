@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import { carefulReasons, COMPLAINTS, isCareful, LEVELS } from '@/domain/health';
+import { CONTINUOUS } from '@/domain/intake';
 import { usePlan } from '@/state/PlanContext';
 import { Pill } from '@/ui/components';
 import { colors } from '@/ui/theme';
@@ -13,6 +14,9 @@ export function HealthSection() {
       <Label>Loopervaring</Label>
       <View style={st.wrap}>{LEVELS.map((l) => <Pill key={l.id} label={l.label} active={health.level === l.id} onPress={() => update({ health: { ...health, level: l.id } })} />)}</View>
       <Text style={st.muted}>{LEVELS.find((l) => l.id === health.level)?.hint}</Text>
+      <Label>Aan één stuk lopen</Label>
+      <View style={st.wrap}>{CONTINUOUS.map((c) => <Pill key={c.min} label={c.label} active={(health.continuousMin ?? 60) >= 30 ? c.min === 45 : health.continuousMin === c.min} style={{ paddingHorizontal: 12, paddingVertical: 8 }} onPress={() => update({ health: { ...health, continuousMin: c.min } })} />)}</View>
+      {(health.continuousMin ?? 60) < 30 ? <Text style={st.muted}>Je schema start met Start to Run: lopen en wandelen tot 30 minuten aan één stuk.</Text> : null}
       <Label>Klachten</Label>
       <View style={st.wrap}>
         {COMPLAINTS.map((c) => <Pill key={c.id} label={c.label} active={health.complaints.includes(c.id)} style={{ paddingHorizontal: 12, paddingVertical: 8 }}
@@ -25,7 +29,7 @@ export function HealthSection() {
         <Pill label="Ja of onzeker" active={health.medical} onPress={() => update({ health: { ...health, medical: true } })} />
       </View>
       {health.medical ? <Text style={[st.muted, { color: colors.warn }]}>Overleg eerst met je huisarts. De app maakt het schema voorzichtig maar vervangt geen medisch advies.</Text> : null}
-      {isCareful(health) ? <Text style={st.muted}>Voorzichtig schema door: {carefulReasons(health).join(', ')} (langere opbouw, lager maximaal volume, geen harde intervallen).</Text> : null}
+      {isCareful(health) ? <Text style={st.muted}>Voorzichtig schema door: {carefulReasons(health).join(', ')} (trager stijgend en lager maximaal volume, geen harde intervallen).</Text> : null}
     </View>
   );
 }

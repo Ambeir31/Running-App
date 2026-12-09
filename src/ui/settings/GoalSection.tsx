@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 import { feasibility, fmtGoalTime, parseTime, realisticTimeMin } from '@/domain/fitness';
-import { profileFor } from '@/domain/planner';
+import { planTrack, recommendedDate } from '@/domain/programs';
 import { reviewPlan } from '@/domain/review';
 import { Goal, GOAL_PRESETS, GoalKind, SideRace } from '@/domain/types';
 import { daysUntil, todayIso } from '@/lib/dates';
@@ -16,7 +16,7 @@ import { Label, num, st } from './common';
 const FEAS = { safe: ['Ruim haalbaar', 'ok'], realistic: ['Realistisch', 'ok'], ambitious: ['Ambitieus', 'warn'], unrealistic: ['Zeer ambitieus', 'warn'] } as const;
 
 export function GoalSection() {
-  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, update, setGoal, weeks, feedback } = usePlan();
+  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, update, setGoal, weeks, feedback, fitness } = usePlan();
   const [askReview, setAskReview] = useState(false);
   const [copied, setCopied] = useState('');
   const [kind, setKind] = useState<GoalKind>(goal.kind ?? (Math.abs(goal.distanceKm - 42.195) < 0.5 ? 'marathon' : 'custom'));
@@ -24,6 +24,7 @@ export function GoalSection() {
   const [km, setKm] = useState(String(Math.round(goal.distanceKm * 1000) / 1000));
   const [date, setDate] = useState(goal.raceDate);
   const [time, setTime] = useState(goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, goal.distanceKm) : '');
+  const [elev, setElev] = useState(goal.elevationM ? String(goal.elevationM) : '');
   const [side, setSide] = useState<SideRace[]>(goal.sideRaces ?? []);
   const [sName, setSName] = useState(''); const [sDate, setSDate] = useState(''); const [sKm, setSKm] = useState('');
   const [saved, setSaved] = useState('');
@@ -34,7 +35,8 @@ export function GoalSection() {
   const real = useMemo(() => (dist > 0 ? realisticTimeMin(vdot, dist, weeklyKm, longestRunKm) : 0), [dist, vdot, weeklyKm, longestRunKm]);
   const feas = tMin && real ? FEAS[feasibility(tMin, real)] : undefined;
   const weeksAvail = Math.max(0, Math.floor(daysUntil(date, today) / 7));
-  const need = dist > 0 ? profileFor(dist).minWeeks : 0;
+  const draft: Goal = { raceDate: date, distanceKm: dist, kind, name, elevationM: kind === 'trail' ? num(elev) : undefined, ambition: goal.ambition };
+  const need = dist > 0 ? planTrack(draft, fitness, avail.maxRunDays ?? 5, 0).recommendedWeeks : 0;
   const problem = !dist || dist < 1 || dist > 120 ? 'Kies een afstand tussen 1 en 120 km.' : !date || date <= today ? 'Kies een wedstrijddatum in de toekomst.' : time && !tMin ? 'Streeftijd niet begrepen (bv. 3:45 of 3u45).' : '';
 
   const choose = (k: GoalKind) => {
@@ -44,7 +46,7 @@ export function GoalSection() {
   };
   const save = () => {
     if (problem) return;
-    const next: Goal = { raceDate: date, distanceKm: dist, kind, name: name.trim() || GOAL_PRESETS.find((x) => x.kind === kind)!.label, targetTimeMin: tMin, sideRaces: side };
+    const next: Goal = { ...draft, name: name.trim() || GOAL_PRESETS.find((x) => x.kind === kind)!.label, targetTimeMin: tMin, sideRaces: side, ambition: tMin ? 'time' : goal.ambition === 'time' ? 'finish' : goal.ambition };
     const restart = date !== goal.raceDate || Math.abs(dist - goal.distanceKm) > 0.01 || kind !== goal.kind;
     if (restart) setGoal(next, true); else update({ goal: next });
     setAskReview(true); setCopied('');
@@ -67,6 +69,8 @@ export function GoalSection() {
         <View style={{ flex: 1 }}><Label>Afstand (km)</Label><TextInput value={km} onChangeText={setKm} keyboardType="decimal-pad" style={st.input} /></View>
         <View style={{ flex: 1.2 }}><Label>Wedstrijddatum</Label><DateField value={date} onChange={setDate} min={today} /></View>
       </View>
+      <Pill label={`Laat de app kiezen (${need} weken)`} style={{ marginTop: 10, alignSelf: 'flex-start', paddingVertical: 8 }} onPress={() => setDate(recommendedDate(today, need))} />
+      {kind === 'trail' && <><Label>Hoogtemeters (D+)</Label><TextInput value={elev} onChangeText={setElev} keyboardType="number-pad" placeholder="bv. 600" placeholderTextColor={colors.muted} style={st.input} /></>}
       <Label>Streeftijd (optioneel)</Label>
       <TextInput value={time} onChangeText={setTime} placeholder={dist >= 15 ? 'u:mm, bv. 3:45' : 'mm:ss, bv. 25:00'} placeholderTextColor={colors.muted} style={st.input} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
@@ -95,7 +99,7 @@ export function GoalSection() {
           <Kicker color={colors.accent}>Onafhankelijke controle</Kicker>
           <Text style={[st.muted, { color: colors.text }]}>Je schema is aangepast. Laat het nu door een onafhankelijke AI (of coach) nakijken: de vraag, mét je nieuwe schema, staat klaar.</Text>
           <Pill solid label="Kopieer vraag en open Claude" style={{ marginTop: 12 }} onPress={() => {
-            const text = reviewPrompt(goal, weeks, reviewPlan({ weeks, goal, fitness: { weeklyKm, longestRunKm, vdot, maxHr }, feedback, today, maxRunDays: avail.maxRunDays }), maxHr, weeklyKm, longestRunKm);
+            const text = reviewPrompt(goal, weeks, reviewPlan({ weeks, goal, fitness, feedback, today, maxRunDays: avail.maxRunDays }), maxHr, weeklyKm, longestRunKm);
             const copy = copyText('Schema-controle', text);
             Linking.openURL('https://claude.ai/new');
             copy.then((ok) => setCopied(ok ? 'Vraag gekopieerd: plak ze in Claude.' : 'Vraag gedeeld/gedownload: plak ze in Claude.'));

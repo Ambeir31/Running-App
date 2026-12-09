@@ -1,5 +1,4 @@
 import { realisticTimeMin, vdotFromRace } from './fitness';
-import { profileFor } from './planner';
 import { Fitness, Goal, RunLog, Session, Week } from './types';
 
 const DAY = 86400000;
@@ -22,10 +21,19 @@ export interface Progress {
 
 const runType = (s: Session) => s.km > 0 && s.type !== 'strength' && s.type !== 'race';
 
+/** Distance milestones that fit the goal: 30 min non-stop for Start to Run, 3-5 km for a 5 km, up to 30 km for a marathon. */
+export function milestoneMarks(goal: Goal): number[] {
+  const d = goal.distanceKm;
+  if (goal.kind === 'start') return [];
+  if (d <= 7) return [3, 4, 5];
+  if (d <= 12) return [5, 8, 10];
+  if (d <= 25) return [10, 15, 18];
+  return [20, 25, 30];
+}
+
 /** Progress against the goal. Runs are matched on the planned session key; extra logs still count for volume. */
 export function computeProgress(args: { weeks: Week[]; logs: Record<string, RunLog>; goal: Goal; fitness: Fitness; today: string }): Progress {
   const { weeks, logs, goal, fitness, today } = args;
-  const profile = profileFor(goal.distanceKm);
   const all = weeks.flatMap((w) => w.sessions);
   const due = all.filter((s) => runType(s) && s.date < today);
   const doneDue = due.filter((s) => logs[keyOf(s)]);
@@ -59,9 +67,12 @@ export function computeProgress(args: { weeks: Week[]; logs: Record<string, RunL
   const total = Math.max(1, t(goal.raceDate) - t(first));
   const timePct = Math.min(1, Math.max(0, (t(today) - t(first)) / total));
 
-  const marks = [10, 15, 20, 25, 30].filter((k) => k <= Math.max(profile.longRunCap, 0) && k < goal.distanceKm * 0.9 + 1 && k >= Math.min(10, goal.distanceKm / 2));
+  const longestAny = Math.max(0, ...logList.filter((l) => l.date <= today).map((l) => l.km));
+  const longestMin = Math.max(0, ...logList.filter((l) => l.date <= today && !l.key.endsWith('|strength')).map((l) => l.minutes));
+  const hasStart = weeks.some((w) => w.phase === 'start');
   const milestones: Milestone[] = [
-    ...marks.map((k) => ({ label: `${k} km in één loop`, done: longestDone >= k })),
+    ...(hasStart ? [10, 20, 30].map((m) => ({ label: `${m} min aan één stuk gelopen`, done: longestMin >= m })) : []),
+    ...milestoneMarks(goal).map((k) => ({ label: `${k} km in één loop`, done: Math.max(longestDone, longestAny) >= k })),
     { label: 'Eerste herstelweek volbracht', done: weekly.some((w, i) => i > 0 && !w.future && w.planned < weekly[i - 1].planned * 0.92 && w.done > 0) },
     { label: `${Math.round(weeks[Math.floor(weeks.length / 2)]?.targetKm ?? 0)} km in een week`, done: weekly.some((w) => w.done >= (weeks[Math.floor(weeks.length / 2)]?.targetKm ?? 1e9)) },
   ];

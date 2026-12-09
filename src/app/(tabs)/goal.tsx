@@ -2,14 +2,14 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fmtGoalTime, predictTimeMin, realisticTimeMin } from '@/domain/fitness';
-import { daysUntil } from '@/lib/dates';
-import { dataSummary, goalSummary, healthSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
+import { daysUntil, prettyDate } from '@/lib/dates';
+import { dataSummary, goalSummary, healthSummary, intakeSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
 import { usePlan } from '@/state/PlanContext';
 import { Card, Heading, Kicker, SettingRow } from '@/ui/components';
 
 /** Overview only: the hero plus one row per setting. Tapping a row opens its own screen. */
 export default function GoalScreen() {
-  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, health, profiles, activeId } = usePlan();
+  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch } = usePlan();
   const open = (section: string) => router.push(`/settings/${section}`);
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -19,16 +19,18 @@ export default function GoalScreen() {
 
         <Card dark style={s.hero}>
           <Kicker color="rgba(255,255,255,0.75)">{goal.name}</Kicker>
-          <Text style={s.bigDark}>{goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, goal.distanceKm) : 'Geen streeftijd'}</Text>
-          <Text style={s.onDark}>{Math.round(goal.distanceKm * 10) / 10} km · {goal.raceDate} · nog {Math.max(0, daysUntil(goal.raceDate))} dagen</Text>
-          <Text style={[s.onDark, { marginTop: 6 }]}>Berekend potentieel: {fmtGoalTime(realisticTimeMin(vdot, goal.distanceKm, weeklyKm, longestRunKm), goal.distanceKm)} (zuiver {fmtGoalTime(predictTimeMin(vdot, goal.distanceKm * 1000), goal.distanceKm)})</Text>
+          <Text style={s.bigDark}>{goal.kind === 'start' ? '30 min lopen' : goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, goal.distanceKm) : goal.ambition === 'finish' ? 'Uitlopen' : 'Geen streeftijd'}</Text>
+          <Text style={s.onDark}>{Math.round(goal.distanceKm * 10) / 10} km · {prettyDate(goal.raceDate)} · nog {Math.max(0, daysUntil(goal.raceDate))} dagen</Text>
+          {goal.kind !== 'start' && (health.continuousMin ?? 60) >= 30 && <Text style={[s.onDark, { marginTop: 6 }]}>Berekend potentieel: {fmtGoalTime(realisticTimeMin(vdot, goal.distanceKm, weeklyKm, longestRunKm), goal.distanceKm)} (zuiver {fmtGoalTime(predictTimeMin(vdot, goal.distanceKm * 1000), goal.distanceKm)})</Text>}
         </Card>
+
+        <SettingRow title="Mijn intake" value={intakeSummary(!!intake, weeks)} onPress={() => router.push('/welcome')} />
 
         <SettingRow title="Doel" value={goalSummary(goal)} onPress={() => open('doel')} />
         <SettingRow title="Loopdagen" value={runDaysSummary(avail)} onPress={() => open('loopdagen')} />
         <SettingRow title="Krachttraining" value={strengthSummary(avail)} onPress={() => open('kracht')} />
         <SettingRow title="Gezondheid en niveau" value={healthSummary(health)} onPress={() => open('gezondheid')} />
-        <SettingRow title="Mijn gegevens" value={dataSummary(maxHr, weeklyKm, longestRunKm)} onPress={() => open('gegevens')} />
+        <SettingRow title="Mijn gegevens" value={dataSummary(hrWatch === false ? undefined : maxHr, weeklyKm, longestRunKm)} onPress={() => open('gegevens')} />
         <SettingRow title="Profiel" value={profiles.find((p) => p.id === activeId)?.name ?? ''} onPress={() => open('profiel')} />
       </ScrollView>
     </SafeAreaView>

@@ -1,6 +1,7 @@
 import { vdotFromRace } from '../domain/fitness';
-import { Health, defaultHealth } from '../domain/health';
-import { Availability, Goal, RunLog } from '../domain/types';
+import { Health, defaultHealth, isCareful, trainLevel } from '../domain/health';
+import { Intake } from '../domain/intake';
+import { Availability, Fitness, Goal, RunLog } from '../domain/types';
 
 export interface Feedback { date: string; rpe: number; fatigue: number; pain: string[]; note: string }
 export interface Stored {
@@ -10,6 +11,10 @@ export interface Stored {
   onboarded: boolean;
   /** Level, age and complaints: they shape how careful the plan is. */
   health: Health;
+  /** Answers of the intake quiz (absent for profiles made before it existed). */
+  intake?: Intake;
+  /** false: no heart-rate watch, the plan steers on feel (RPE) instead of bpm. */
+  hrWatch?: boolean;
 }
 export interface ProfileMeta { id: string; name: string }
 export interface ProfileList { active: string; list: ProfileMeta[] }
@@ -52,3 +57,11 @@ export function parseImport(text: string, today: string): Stored | undefined {
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 8);
+
+/** What the planner needs from a stored profile. */
+export function fitnessOf(s: Stored): Fitness {
+  return {
+    weeklyKm: s.weeklyKm, longestRunKm: s.longestRunKm, vdot: s.vdot, maxHr: s.hrWatch === false ? undefined : s.maxHr,
+    careful: isCareful(s.health), level: trainLevel(s.health), continuousMin: s.health.continuousMin, recovery: s.health.recovery,
+  };
+}

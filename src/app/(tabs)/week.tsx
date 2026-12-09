@@ -5,8 +5,9 @@ import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { reviewPlan } from '@/domain/review';
 import { PHASE_LABEL } from '@/lib/coachText';
-import { fmtPace, prettyDate, todayIso, weekdayShort } from '@/lib/dates';
-import { TYPE_LABEL } from '@/lib/describe';
+import { prettyDate, todayIso, weekdayShort } from '@/lib/dates';
+import { rulesFor, sourcesFor } from '@/lib/goalTexts';
+import { amountText, TYPE_LABEL } from '@/lib/describe';
 import { planSummary } from '@/lib/planShare';
 import { reviewPrompt } from '@/lib/reviewPrompt';
 import { copyText, shareText } from '@/routes/share';
@@ -19,7 +20,8 @@ const addDays = (d: string, n: number) => new Date(new Date(d + 'T00:00:00Z').ge
 const fmtShort = (d: string) => prettyDate(d).split(' ').slice(1).join(' ');
 
 export default function Schema() {
-  const { weeks, sessionsByDate, moveSession, goal, feedback, weeklyKm, longestRunKm, vdot, maxHr, logs, avail, health } = usePlan();
+  const { weeks, sessionsByDate, moveSession, goal, feedback, weeklyKm, longestRunKm, maxHr, logs, avail, health, fitness, track } = usePlan();
+  const [srcOpen, setSrcOpen] = useState(false);
   const [moving, setMoving] = useState<Placed | null>(null);
   const [open, setOpen] = useState(false);
   const [extra, setExtra] = useState(0);
@@ -31,17 +33,16 @@ export default function Schema() {
   const shown = weeks.slice(first, last);
   const peak = Math.max(1, ...weeks.map((w) => w.targetKm));
 
-  const fitness = useMemo(() => ({ weeklyKm, longestRunKm, vdot, maxHr }), [weeklyKm, longestRunKm, vdot, maxHr]);
   const review = useMemo(
     () => reviewPlan({ weeks, goal, fitness, sessions: Object.values(sessionsByDate).flat(), feedback, today, maxRunDays: avail.maxRunDays }),
     [weeks, goal, fitness, sessionsByDate, feedback, today, avail.maxRunDays]
   );
-  const gp = goal.targetTimeMin ? goal.targetTimeMin / goal.distanceKm : undefined;
-  const raceplan = gp
-    ? goal.distanceKm >= 40
-      ? `Start op ${fmtPace(gp + 0.08)}/km en loop niet sneller dan ${fmtPace(gp)}/km tot km 30; blijf onder ongeveer 160 bpm tot dan. Versnel pas in de laatste 10 km als het goed voelt. Neem 60 g koolhydraten per uur.`
-      : `Start op ${fmtPace(gp + 0.05)}/km en bewaar de eerste helft; versnel in het laatste derde als het goed voelt.`
-    : 'Start rustig, bewaar de eerste helft en versnel pas in het laatste derde.';
+  const rules = rulesFor(goal, fitness);
+  const startWeeks = weeks.filter((w) => w.phase === 'start').length;
+  const segs = [
+    ...(startWeeks ? [{ label: 'Start to Run', weeks: startWeeks, why: track.segments.find((x) => x.kind === 'start')?.why ?? '' }] : []),
+    ...track.segments.filter((x) => x.kind !== 'start').map((x) => ({ label: x.label, weeks: x.weeks, why: x.why })),
+  ];
   const warnings = review.checks.filter((c) => !c.ok);
   const moveDays = moving ? Array.from({ length: 7 }, (_, i) => addDays(addDays(moving.date, -((new Date(moving.date + 'T00:00:00Z').getUTCDay() + 6) % 7)), i)) : [];
 
@@ -53,14 +54,32 @@ export default function Schema() {
         {isCareful(health) && (
           <Card style={{ marginTop: 10 }}>
             <Kicker color={colors.accent}>Aangepast aan jou</Kicker>
-            <Text style={{ color: colors.text, fontSize: 14, lineHeight: 19 }}>Dit is een voorzichtig schema ({carefulReasons(health).join(', ')}): langere opbouw, lager maximaal volume en geen harde intervallen. Pijn? Stop en overleg met een arts of fysio.</Text>
+            <Text style={{ color: colors.text, fontSize: 14, lineHeight: 19 }}>Dit is een voorzichtig schema ({carefulReasons(health).join(', ')}): langere opbouw, trager stijgend en lager maximaal volume, geen harde intervallen. Pijn? Stop en overleg met een arts of fysio.</Text>
           </Card>
         )}
 
         <Card style={{ marginTop: 14 }}>
+          <Kicker>Jouw traject · {weeks.length} weken</Kicker>
+          {segs.map((g, i) => (
+            <View key={g.label} style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <View style={[s.step, { backgroundColor: i === 0 ? colors.accent : colors.cardAlt }]}><Text style={{ color: i === 0 ? colors.onAccent : colors.text, fontWeight: '900' }}>{i + 1}</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.checkTitle}>{g.label} · {g.weeks} {g.weeks === 1 ? 'week' : 'weken'}</Text>
+                <Text style={s.muted}>{g.why}</Text>
+              </View>
+            </View>
+          ))}
+          {track.warnings.map((w) => <Text key={w} style={[s.muted, { color: colors.warn, marginTop: 8 }]}>{w}</Text>)}
+          <Pressable onPress={() => setSrcOpen((o) => !o)} accessibilityRole="button" style={{ marginTop: 12 }}>
+            <Text style={{ color: colors.accent, fontWeight: '800' }}>{srcOpen ? '▴ Verberg bronnen' : '▾ Waarop gebaseerd'}</Text>
+          </Pressable>
+          {srcOpen && sourcesFor(goal, weeks).map((x) => <Text key={x} style={s.src}>• {x}</Text>)}
+        </Card>
+
+        <Card style={{ marginTop: 14 }}>
           <Kicker style={{ marginBottom: 8 }}>Weekvolume tot de wedstrijd (km)</Kicker>
-          <Bars height={84} data={weeks.map((w, i) => ({ label: String(i + 1), value: w.targetKm, highlight: i === cur, dim: i < cur }))} />
-          <Text style={s.muted}>Elke 4e week is lichter om te herstellen. Piek {peak} km.</Text>
+          <Bars height={84} data={weeks.map((w, i) => ({ label: weeks.length <= 16 || i % 4 === 0 || i === cur ? String(i + 1) : '', value: w.targetKm, highlight: i === cur, dim: i < cur }))} />
+          <Text style={s.muted}>{startWeeks ? 'Start to Run-weken zijn geschat in km. ' : ''}Elke 4e week van de opbouw is lichter om te herstellen. Piek {peak} km.</Text>
         </Card>
 
         <Card style={{ marginTop: 14 }}>
@@ -95,13 +114,7 @@ export default function Schema() {
 
         <Card style={{ marginTop: 14 }}>
           <Kicker>Spelregels naast de trainingen</Kicker>
-          {[
-            ['Brandstof', 'Oefen op elke lange loop vanaf 20 km en op de wedstrijdtempo-lopen je wedstrijdbrandstof: ongeveer 60 g koolhydraten per uur (gel, drank, banaan). Probeer niets nieuws op wedstrijddag.'],
-            ['Gemiste training', '1 tot 3 dagen gemist: ga gewoon verder, niet inhalen. Een week gemist: hervat op het niveau van de week ervoor. Twee weken of meer: bouw bewust terug en bekijk je doel opnieuw.'],
-            ['Ziek of pijn', 'Bij koorts of ziekte geen training. Pas weer rustig starten na 1 tot 2 dagen zonder klachten. Aanhoudende pijn: rust en laat het nakijken.'],
-            ['Raceplan', raceplan],
-            ['Laatste dagen', 'De 2 dagen voor de wedstrijd mag je koolhydraatrijker eten (ongeveer 8 tot 10 g per kg lichaamsgewicht per dag), blijf drinken en probeer niets nieuws. Geen zware beenkracht de laatste 2 weken.'],
-          ].map(([t, d]) => (
+          {rules.map(([t, d]) => (
             <View key={t} style={{ marginTop: 10 }}>
               <Text style={s.checkTitle}>{t}</Text>
               <Text style={s.muted}>{d}</Text>
@@ -136,7 +149,7 @@ export default function Schema() {
                       <View style={s.dayBox}><Text style={s.dayName}>{weekdayShort((di + 1) % 7)}</Text><Text style={s.dayNum}>{d.slice(8)}</Text></View>
                       <Pressable style={{ flex: 1 }} onPress={() => router.push(`/training/${x.origDate}?type=${x.type}`)}>
                         <Text style={s.title}>{x.type === 'strength' ? 'Kracht' : TYPE_LABEL[x.type]}{done ? '  ✓' : ''}</Text>
-                        <Text style={s.muted}>{x.type === 'strength' ? x.note : `${x.km} km`}</Text>
+                        <Text style={s.muted}>{x.type === 'strength' ? x.note : amountText(x)}</Text>
                       </Pressable>
                       {x.type !== 'race' && <Pressable onPress={() => setMoving(x)} accessibilityRole="button"><Text style={s.move}>Verplaats</Text></Pressable>}
                     </View>
@@ -170,6 +183,7 @@ const s = StyleSheet.create({
   checkTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
   src: { color: colors.accentSoft, fontSize: 12, marginTop: 3, lineHeight: 16, fontStyle: 'italic' },
   chev: { color: colors.muted, fontSize: 18 },
+  step: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, padding: 10, marginTop: 8, borderWidth: 1, borderColor: colors.line },
   dayBox: { width: 44, height: 46, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
