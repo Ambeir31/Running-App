@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { buildPlan } from '@/domain/planner';
+import { isCareful } from '@/domain/health';
 import { Goal, RunLog, Session, Week } from '@/domain/types';
 import { todayIso } from '@/lib/dates';
 import { Feedback, MAIN_ID, neutralData, newId, normalize, parseImport, ProfileList, ProfileMeta, PROFILES_KEY, profileKey, Stored } from './profiles';
@@ -18,6 +19,10 @@ interface Ctx extends Stored {
   /** Replace the goal and restart the plan from today (old goal goes to history when `archive`). */
   setGoal: (g: Goal, archive?: boolean) => void;
   ready: boolean;
+  /** false at every app start until someone picks a profile (Netflix-style). */
+  picked: boolean;
+  pickProfile: (id: string) => void;
+  openPicker: () => void;
   /** Profiles on this device: every profile has its own goal, data and plan. */
   profiles: ProfileMeta[]; activeId: string;
   switchProfile: (id: string) => void;
@@ -35,6 +40,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   const [s, setS] = useState<Stored>(() => neutralData(todayIso()));
   const [meta, setMeta] = useState<ProfileList>({ active: MAIN_ID, list: [{ id: MAIN_ID, name: 'Mijn profiel' }] });
   const [ready, setReady] = useState(false);
+  const [picked, setPicked] = useState(false);
   /** Which profile the data in `s` belongs to: saving only ever happens to that profile. */
   const loadedId = useRef<string | null>(null);
 
@@ -59,8 +65,8 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (ready) AsyncStorage.setItem(PROFILES_KEY, JSON.stringify(meta)); }, [meta, ready]);
 
   const weeks = useMemo(
-    () => buildPlan(s.goal, { weeklyKm: s.weeklyKm, longestRunKm: s.longestRunKm, vdot: s.vdot, maxHr: s.maxHr }, s.avail, s.planStart),
-    [s.planStart, s.goal, s.avail, s.weeklyKm, s.longestRunKm, s.vdot, s.maxHr]
+    () => buildPlan(s.goal, { weeklyKm: s.weeklyKm, longestRunKm: s.longestRunKm, vdot: s.vdot, maxHr: s.maxHr, careful: isCareful(s.health) }, s.avail, s.planStart),
+    [s.planStart, s.goal, s.avail, s.weeklyKm, s.longestRunKm, s.vdot, s.maxHr, s.health]
   );
 
   const sessionsByDate = useMemo(() => {
@@ -94,6 +100,8 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     }
     setS(normalize(data, todayIso())); loadedId.current = id; setReady(true);
   }, []);
+  const pickProfile = useCallback((id: string) => { if (id !== meta.active) { setMeta((m) => ({ ...m, active: id })); loadProfile(id); } setPicked(true); }, [meta, loadProfile]);
+  const openPicker = useCallback(() => setPicked(false), []);
   const switchProfile = useCallback((id: string) => {
     if (id === meta.active || !meta.list.some((p) => p.id === id)) return;
     setMeta((m) => ({ ...m, active: id })); loadProfile(id);
@@ -101,7 +109,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   const newProfile = useCallback((name: string) => {
     const id = newId();
     setMeta((m) => ({ active: id, list: [...m.list, { id, name: name.trim() || 'Nieuw profiel' }] }));
-    loadProfile(id, neutralData(todayIso()));
+    loadProfile(id, neutralData(todayIso())); setPicked(true);
   }, [loadProfile]);
   const deleteProfile = useCallback((id: string) => {
     AsyncStorage.removeItem(profileKey(id));
@@ -109,9 +117,9 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     if (rest.length === 0) {
       // Last profile: start over with an empty, un-onboarded one.
       const fresh = { id: MAIN_ID, name: 'Mijn profiel' };
-      setMeta({ active: MAIN_ID, list: [fresh] }); loadProfile(MAIN_ID, neutralData(todayIso()));
+      setMeta({ active: MAIN_ID, list: [fresh] }); loadProfile(MAIN_ID, neutralData(todayIso())); setPicked(false);
     } else if (id === meta.active) {
-      setMeta({ active: rest[0].id, list: rest }); loadProfile(rest[0].id);
+      setMeta({ active: rest[0].id, list: rest }); loadProfile(rest[0].id); setPicked(false);
     } else setMeta({ ...meta, list: rest });
   }, [meta, loadProfile]);
   const renameProfile = useCallback((id: string, name: string) => setMeta((m) => ({ ...m, list: m.list.map((p) => (p.id === id ? { ...p, name: name.trim() || p.name } : p)) })), []);
@@ -123,7 +131,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <PlanContext.Provider value={{ ...s, weeks, sessionsByDate, update, moveSession, addFeedback, logRun, removeLog, setGoal, ready, profiles: meta.list, activeId: meta.active, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile }}>
+    <PlanContext.Provider value={{ ...s, weeks, sessionsByDate, update, moveSession, addFeedback, logRun, removeLog, setGoal, ready, picked, pickProfile, openPicker, profiles: meta.list, activeId: meta.active, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile }}>
       {children}
     </PlanContext.Provider>
   );

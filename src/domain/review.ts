@@ -75,7 +75,7 @@ export function reviewPlan(input: { weeks: Week[]; goal: Goal; fitness: Fitness;
   // 4. Long run: within the cap, and not more than ~45% of the week unless already proven.
   const longs = weeks.flatMap((w) => w.sessions.filter((s) => s.type === 'long').map((s) => ({ s, w })));
   const maxLong = Math.max(0, ...longs.map((x) => x.s.km));
-  const overShare = longs.some(({ s, w }) => s.km > w.targetKm * 0.47 && s.km > fitness.longestRunKm * 1.1);
+  const overShare = longs.some(({ s, w }) => s.km > w.targetKm * Math.max(0.47, profile.longShare + 0.02) && s.km > fitness.longestRunKm * 1.1);
   add('long', maxLong <= profile.longRunCap && !overShare, 'Lange duurloop in verhouding',
     maxLong <= profile.longRunCap && !overShare
       ? `De langste duurloop is ${maxLong} km (limiet voor deze afstand ${profile.longRunCap} km) en blijft onder ~45% van je week.`

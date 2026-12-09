@@ -1,7 +1,7 @@
 import { Availability, Fitness, Goal, Session, Week } from './types';
 import { fmtPace, predictTimeMin, trainingPaces } from './fitness';
 import { hrZones } from './hrzones';
-import { strengthRoutine } from './strength';
+import { routinesFor } from './strength';
 
 const DAY = 86400000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -19,17 +19,23 @@ function spread<T>(items: T[], n: number): T[] {
   return out;
 }
 
+/** Run days of a week: evenly spread; with only two, one mid-week and one at the end so the hard days are far apart. */
+function spreadRuns<T>(items: T[], n: number): T[] {
+  if (n === 2 && items.length > 2) return [items[Math.floor((items.length - 1) * 0.4)], items[items.length - 1]];
+  return spread(items, n);
+}
+
 export interface Profile { taperWeeks: number; longRunCap: number; peakKmCap: number; minWeeks: number; longShare: number }
 
 /** Training profile by race distance (km) and number of run days per week (fewer days = lower sensible peak). */
 export function profileFor(distanceKm: number, runDays = 7): Profile {
-  const f = runDays >= 6 ? 1 : runDays === 5 ? 0.85 : runDays === 4 ? 0.725 : 0.6;
+  const f = runDays >= 6 ? 1 : runDays === 5 ? 0.85 : runDays === 4 ? 0.725 : runDays === 3 ? 0.6 : 0.45;
   const base = distanceKm <= 7 ? { taperWeeks: 1, longRunCap: 14, peakKmCap: 45, minWeeks: 6 }
     : distanceKm <= 12 ? { taperWeeks: 1, longRunCap: 18, peakKmCap: 55, minWeeks: 8 }
     : distanceKm <= 25 ? { taperWeeks: 2, longRunCap: 24, peakKmCap: 65, minWeeks: 10 }
     : { taperWeeks: 3, longRunCap: 32, peakKmCap: 80, minWeeks: 12 };
   // With 5+ run days the long run takes a smaller share of the week (the fifth day is a short easy run).
-  return { ...base, longShare: runDays >= 5 ? 0.36 : 0.45, peakKmCap: Math.round(base.peakKmCap * f), longRunCap: distanceKm > 25 && runDays <= 4 ? 26 : base.longRunCap };
+  return { ...base, longShare: runDays >= 5 ? 0.36 : runDays <= 2 ? 0.6 : 0.45, peakKmCap: Math.round(base.peakKmCap * f), longRunCap: distanceKm > 25 && runDays <= 4 ? 26 : base.longRunCap };
 }
 
 /** Share of peak volume in a taper week; `weeksLeft` counts the race week as 1. */
@@ -38,7 +44,6 @@ function taperFactor(weeksLeft: number): number {
 }
 
 type Paces = ReturnType<typeof trainingPaces>;
-const LEG_ROUTINE = 0; // index of the leg-heavy routine in STRENGTH_ROUTINES
 
 export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, today: string): Week[] {
   const race = parse(goal.raceDate);
@@ -46,7 +51,9 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
   const start = parse(today);
   const totalWeeks = Math.max(1, Math.ceil((race.getTime() - first.getTime()) / (7 * DAY)));
   const profile = profileFor(goal.distanceKm, avail.maxRunDays ?? 5);
-  const peakKm = Math.max(fitness.weeklyKm, Math.min(profile.peakKmCap, fitness.weeklyKm * 1.8));
+  const careful = !!fitness.careful;
+  const foundation = careful ? 4 : 3;
+  const peakKm = Math.max(fitness.weeklyKm, Math.min(profile.peakKmCap * (careful ? 0.85 : 1), fitness.weeklyKm * 1.8));
   const buildWeeks = Math.max(1, totalWeeks - profile.taperWeeks - 1);
   const sideRaces = [...(goal.sideRaces ?? []), { date: goal.raceDate, name: goal.name ?? 'Doelwedstrijd', km: goal.distanceKm, priority: 'B' as const }];
   const sideSet = new Map(sideRaces.map((r) => [r.date, r]));
@@ -107,11 +114,11 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
     if (finalWeek) {
       sessions.push(...finalWeekRuns(runCandidates, race, trainKm, paces, hr, goalPace, avail.maxRunDays ?? 5));
     } else {
-      const runDays = spread(runCandidates, avail.maxRunDays ?? 5);
+      const runDays = spreadRuns(runCandidates, avail.maxRunDays ?? 5);
       const longBase = Math.max(fitness.longestRunKm, 0);
       sessions.push(...distribute({
         days: runDays, km: trainKm, phase, f: fitness, idx: i, weeksLeft, noQuality: raceInWeek || raceLastWeek, noLong: raceInWeek,
-        paces, hr, profile, progress: i / buildWeeks, recovery, returnWeek, goalPace, goalKm: goal.distanceKm, qIndex: qCount,
+        paces, hr, profile, progress: i / buildWeeks, careful, foundation, recovery, returnWeek, goalPace, goalKm: goal.distanceKm, qIndex: qCount,
         longCap: returnWeek ? Math.min(lastFullLong, longBase * 0.95 + 0.001) : phase === 'taper' ? peakLong * (weeksLeft >= 3 ? 0.72 : weeksLeft === 2 ? 0.52 : 0.4) : Infinity,
       }));
       if (sessions.some((x) => (x.type === 'tempo' || x.type === 'interval') && !x.note.startsWith('Test'))) qCount++;
@@ -127,16 +134,20 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
     const dayAfter = (d: Date) => iso(new Date(d.getTime() + DAY));
     const strengthOk = week.filter((d) => !hardDates.has(iso(d)) && !hardDates.has(dayAfter(d)) && !nearSide(d, 1, 0) && !(d.getTime() >= race.getTime() - 3 * DAY));
     const rest = strengthOk.filter((d) => !runDates.has(iso(d)));
-    const nStrength = phase === 'taper' ? Math.min(1, avail.strengthPerWeek ?? 2) : avail.strengthPerWeek ?? 2;
+    const perWeek = Math.max(0, avail.strengthPerWeek ?? 2);
+    const nStrength = phase === 'taper' ? Math.min(1, perWeek) : perWeek;
+    const routines = routinesFor(avail.strengthFocus);
     const pool = rest.length >= nStrength ? rest : [...strengthOk.filter((d) => runDates.has(iso(d)) && !rest.includes(d)), ...rest].sort((a, b) => a.getTime() - b.getTime());
-    spread(pool, nStrength).forEach((d) => {
+    (nStrength > 0 ? spread(pool, nStrength) : []).forEach((d) => {
       const at = (o: number) => iso(new Date(d.getTime() + o * DAY));
       const typesOn = (day: string) => sessions.filter((x) => x.date === day).map((x) => x.type);
       const hardSoon = [1, 2].some((o) => typesOn(at(o)).includes('long')) || typesOn(at(1)).some((t) => t === 'tempo' || t === 'interval' || t === 'race');
       const lightOnly = d.getTime() >= race.getTime() - 14 * DAY || nearSide(d, 3, 3) || hardSoon;
       let idx = strengthIdx++;
-      if (lightOnly && idx % 3 === LEG_ROUTINE) idx++;
-      const rt = strengthRoutine(idx);
+      // Light-only moments skip leg work: take the next routine without it (none left = no session).
+      if (lightOnly) { let t = 0; while (t++ < routines.length && routines[idx % routines.length].legs) idx++; }
+      const rt = routines[idx % routines.length];
+      if (lightOnly && rt.legs) return;
       sessions.push({ date: iso(d), type: 'strength', km: 0, note: rt.name, exercises: rt.exercises });
     });
 
@@ -171,7 +182,7 @@ function finalWeekRuns(cands: Date[], race: Date, km: number, paces: Paces | und
 interface Ctx {
   days: Date[]; km: number; phase: Week['phase']; f: Fitness; idx: number; weeksLeft: number; noQuality: boolean; noLong: boolean;
   paces: Paces | undefined; hr: ReturnType<typeof hrZones> | undefined; profile: Profile; progress: number; recovery: boolean;
-  returnWeek: boolean; goalPace: number | undefined; goalKm: number; longCap: number; qIndex: number;
+  returnWeek: boolean; goalPace: number | undefined; goalKm: number; longCap: number; qIndex: number; careful: boolean; foundation: number;
 }
 
 /** A defined quality session: warm-up, main set with pace and recovery, cool-down. */
@@ -202,15 +213,16 @@ function distribute(c: Ctx): Session[] {
   const longKm = c.noLong || days.length < 2 ? 0 : Math.min(profile.longRunCap, km * profile.longShare, rawLong, c.longCap);
   // Quality work starts after 3 foundation weeks (easy + strides) and continues, shorter, in the taper.
   const testWeek = c.goalKm >= 21 && c.weeksLeft === profile.taperWeeks + 6 && !c.recovery && !c.noQuality;
-  const quality = !c.noQuality && days.length >= 3 && idx >= 3;
-  const strides = !quality && !c.noQuality && idx < 3 && days.length >= 3 && phase !== 'taper';
+  // With only two run days, the short run is a quality run every other week.
+  const quality = !c.noQuality && days.length >= 2 && (days.length >= 3 || idx % 2 === 0) && idx >= c.foundation;
+  const strides = !quality && !c.noQuality && idx < c.foundation && days.length >= 2 && phase !== 'taper';
   const hasLong = longKm > 0;
   const last = days[days.length - 1];
   const n = hasLong ? days.length - 1 : days.length;
   const remaining = Math.max(0, km - longKm);
   const easyRange: [number, number] | undefined = paces ? [paces.easy, paces.easy * 1.1] : undefined;
   const easyHr = hr?.easyCeiling;
-  const qKind: 'tempo' | 'interval' | 'fartlek' = c.returnWeek ? 'fartlek' : phase === 'peak' || phase === 'taper' ? 'tempo' : c.qIndex % 2 === 1 ? 'interval' : 'tempo';
+  const qKind: 'tempo' | 'interval' | 'fartlek' = c.returnWeek || (c.careful && phase !== 'peak' && phase !== 'taper' && c.qIndex % 2 === 1) ? 'fartlek' : phase === 'peak' || phase === 'taper' ? 'tempo' : c.qIndex % 2 === 1 ? 'interval' : 'tempo';
 
   days.forEach((d, k) => {
     if (hasLong && d === last) {
@@ -228,7 +240,7 @@ function distribute(c: Ctx): Session[] {
       const q = qualitySession(qKind, Math.round(remaining / n), paces, c.progress, hr ? `${Math.round(hr.z5[1] * 0.84)}-${Math.round(hr.z5[1] * 0.88)}` : undefined);
       sessions.push({ date: iso(d), type: q.type, km: Math.round(remaining / n), note: q.note, paceRange: q.pace });
     } else {
-      const withStrides = (strides && k === Math.floor(n / 2)) || (!strides && idx >= 3 && !c.noQuality && k === 0 && days.length >= 3 && phase !== 'taper');
+      const withStrides = (strides && k === Math.floor(n / 2)) || (!strides && idx >= c.foundation && !c.noQuality && k === 0 && days.length >= 3 && phase !== 'taper');
       sessions.push({ date: iso(d), type: 'easy', km: Math.round(remaining / n), note: withStrides ? (idx === 1 ? 'Rustige duurloop op een glooiend parcours + 6× 10 s heuvelsprint (steil, krachtig, wandel terug): bouwt kuit- en peeskracht en excentrische tolerantie op voor de latere lange lopen' : 'Rustige duurloop + 4-6 steigerungen (20 s vlot, volledig herstel)') : 'Rustige duurloop', paceRange: easyRange, hrCeiling: easyHr });
     }
   });

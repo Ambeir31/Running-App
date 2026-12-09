@@ -4,6 +4,8 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { feasibility, fmtGoalTime, parseTime, realisticTimeMin, vdotFromRace } from '@/domain/fitness';
 import { profileFor } from '@/domain/planner';
+import { carefulReasons, COMPLAINTS, focusFor, isCareful, LEVELS, Level } from '@/domain/health';
+import { STRENGTH_FOCUS, StrengthFocus } from '@/domain/strength';
 import { Goal, GOAL_PRESETS, GoalKind } from '@/domain/types';
 import { daysUntil, todayIso } from '@/lib/dates';
 import { usePlan } from '@/state/PlanContext';
@@ -26,6 +28,15 @@ export default function Welcome() {
   const [rKm, setRKm] = useState<number | null>(null); const [rTime, setRTime] = useState('');
   const [kind, setKind] = useState<GoalKind>('10k'); const [name, setName] = useState('10 km'); const [km, setKm] = useState('10');
   const [date, setDate] = useState(''); const [time, setTime] = useState('');
+  const [level, setLevel] = useState<Level>('recreational'); const [complaints, setComplaints] = useState<string[]>([]); const [medical, setMedical] = useState(false);
+  const [sPer, setSPer] = useState(2); const [focus, setFocus] = useState<StrengthFocus[]>(['legs', 'core', 'ankle']); const [focusTouched, setFocusTouched] = useState(false);
+  const toggleComplaint = (id: string) => {
+    const next = complaints.includes(id) ? complaints.filter((x) => x !== id) : [...complaints, id];
+    setComplaints(next);
+    if (!focusTouched) setFocus(focusFor(next));
+  };
+  const toggleFocus = (id: StrengthFocus) => { setFocusTouched(true); setFocus(focus.includes(id) ? focus.filter((x) => x !== id) : [...focus, id]); };
+  const health = { age: num(age) || undefined, level, complaints, medical };
 
   const weeklyKm = num(wk); const longest = num(lr); const dist = num(km);
   const raceMin = rKm && rTime ? parseTime(rTime, rKm) : undefined;
@@ -45,7 +56,8 @@ export default function Welcome() {
     rTime && !rKm ? 'Kies de afstand van je recente wedstrijd.' :
     !dist || dist < 1 || dist > 120 ? 'Kies een afstand tussen 1 en 120 km.' :
     !date || date <= today ? 'Kies een wedstrijddatum in de toekomst.' :
-    time && !tMin ? 'Streeftijd niet begrepen (bv. 3:45 of 45:00).' : '';
+    time && !tMin ? 'Streeftijd niet begrepen (bv. 3:45 of 45:00).' :
+    sPer > 0 && focus.length === 0 ? 'Kies minstens één krachtfocus of zet kracht op 0.' : '';
 
   const choose = (k: GoalKind) => {
     const p = GOAL_PRESETS.find((x) => x.kind === k)!;
@@ -57,8 +69,8 @@ export default function Welcome() {
     update({
       goal, goalHistory: [], moves: {}, feedback: [], logs: {}, planStart: today,
       maxHr, weeklyKm, longestRunKm: longest, vdot,
-      avail: { runDays: [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: days, strengthPerWeek: 2 },
-      onboarded: true,
+      avail: { runDays: [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: days, strengthPerWeek: sPer, strengthFocus: focus },
+      health, onboarded: true,
     });
     router.replace('/');
   };
@@ -81,14 +93,35 @@ export default function Welcome() {
         </View>
         <Text style={s.muted}>Gebruikt voor je hartslagzones: {maxHr} bpm{hr ? '' : ' (schatting)'}.</Text>
         <Label>Loopdagen per week</Label>
-        <View style={s.wrap}>{[3, 4, 5].map((n) => <Pill key={n} label={`${n}×`} active={days === n} onPress={() => setDays(n)} />)}</View>
+        <View style={s.wrap}>{[2, 3, 4, 5].map((n) => <Pill key={n} label={`${n}×`} active={days === n} onPress={() => setDays(n)} />)}</View>
+        {days <= 2 && dist >= 21 ? <Text style={[s.muted, { color: colors.warn }]}>Met 2 loopdagen is een afstand vanaf een halve marathon erg ambitieus. Het schema blijft veilig, maar kies liever 3 of meer dagen.</Text> : null}
 
-        <Heading size={28}>2 · Recente wedstrijd</Heading>
+        <Heading size={28}>2 · Gezondheid en niveau</Heading>
+        <Text style={s.muted}>Het schema past zich hieraan aan: voorzichtiger bij beginners, klachten of een hogere leeftijd.</Text>
+        <Label>Loopervaring</Label>
+        <View style={s.wrap}>{LEVELS.map((l) => <Pill key={l.id} label={l.label} active={level === l.id} onPress={() => setLevel(l.id)} />)}</View>
+        <Text style={s.muted}>{LEVELS.find((l) => l.id === level)?.hint}</Text>
+        <Label>Huidige of terugkerende klachten</Label>
+        <View style={s.wrap}>{COMPLAINTS.map((c) => <Pill key={c.id} label={c.label} active={complaints.includes(c.id)} onPress={() => toggleComplaint(c.id)} style={{ paddingHorizontal: 12, paddingVertical: 8 }} />)}</View>
+        <Label>Gezondheidsvraag</Label>
+        <Text style={s.muted}>Heeft een arts je ooit hart- of bloeddrukproblemen genoemd, of krijg je pijn op de borst of duizeligheid bij inspanning?</Text>
+        <View style={s.wrap}><Pill label="Nee" active={!medical} onPress={() => setMedical(false)} /><Pill label="Ja of onzeker" active={medical} onPress={() => setMedical(true)} /></View>
+        {medical ? <Text style={[s.muted, { color: colors.warn }]}>Overleg eerst met je huisarts voor je met dit schema begint. De app maakt het voorzichtig, maar vervangt geen medisch advies.</Text> : null}
+        {isCareful(health) ? <Text style={s.muted}>Voorzichtig schema door: {carefulReasons(health).join(', ')}. Dat betekent een langere opbouw, iets lager maximaal volume en geen harde intervallen.</Text> : null}
+
+        <Heading size={28}>3 · Krachttraining</Heading>
+        <View style={s.wrap}>{[0, 1, 2, 3].map((n) => <Pill key={n} label={n === 0 ? 'Geen' : `${n}× per week`} active={sPer === n} onPress={() => setSPer(n)} />)}</View>
+        {sPer > 0 && <>
+          <Label>Waarop wil je focussen?</Label>
+          <View style={s.wrap}>{STRENGTH_FOCUS.map((f) => <Pill key={f.id} label={f.label} active={focus.includes(f.id)} onPress={() => toggleFocus(f.id)} style={{ paddingHorizontal: 12, paddingVertical: 8 }} />)}</View>
+        </>}
+
+        <Heading size={28}>4 · Recente wedstrijd</Heading>
         <Text style={s.muted}>Optioneel maar nauwkeuriger: een recente wedstrijd of harde proef bepaalt je tempo&apos;s. Zonder resultaat maakt de app een voorzichtige schatting.</Text>
         <View style={s.wrap}>{RACES.map((r) => <Pill key={r.label} label={r.label} active={rKm === r.km} onPress={() => setRKm(rKm === r.km ? null : r.km)} style={{ paddingHorizontal: 14, paddingVertical: 10 }} />)}</View>
         <TextInput value={rTime} onChangeText={setRTime} placeholder="Tijd, bv. 25:30 of 1:45:00" placeholderTextColor={colors.muted} style={s.input} />
 
-        <Heading size={28}>3 · Jouw doel</Heading>
+        <Heading size={28}>5 · Jouw doel</Heading>
         <View style={s.wrap}>{GOAL_PRESETS.map((p) => <Pill key={p.kind} label={p.label} active={kind === p.kind} onPress={() => choose(p.kind)} style={{ paddingHorizontal: 14, paddingVertical: 10 }} />)}</View>
         <Label>Naam</Label>
         <TextInput value={name} onChangeText={setName} placeholder="bv. Stadsloop" placeholderTextColor={colors.muted} style={s.input} />

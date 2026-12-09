@@ -1,3 +1,4 @@
+import { carefulReasons, isCareful } from '@/domain/health';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -18,7 +19,7 @@ const addDays = (d: string, n: number) => new Date(new Date(d + 'T00:00:00Z').ge
 const fmtShort = (d: string) => prettyDate(d).split(' ').slice(1).join(' ');
 
 export default function Schema() {
-  const { weeks, sessionsByDate, moveSession, goal, feedback, weeklyKm, longestRunKm, vdot, maxHr, logs, avail } = usePlan();
+  const { weeks, sessionsByDate, moveSession, goal, feedback, weeklyKm, longestRunKm, vdot, maxHr, logs, avail, health } = usePlan();
   const [moving, setMoving] = useState<Placed | null>(null);
   const [open, setOpen] = useState(false);
   const [extra, setExtra] = useState(0);
@@ -49,6 +50,12 @@ export default function Schema() {
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <Kicker>{goal.name} · {weeks.length} weken</Kicker>
         <Heading size={46}>Schema</Heading>
+        {isCareful(health) && (
+          <Card style={{ marginTop: 10 }}>
+            <Kicker color={colors.accent}>Aangepast aan jou</Kicker>
+            <Text style={{ color: colors.text, fontSize: 14, lineHeight: 19 }}>Dit is een voorzichtig schema ({carefulReasons(health).join(', ')}): langere opbouw, lager maximaal volume en geen harde intervallen. Pijn? Stop en overleg met een arts of fysio.</Text>
+          </Card>
+        )}
 
         <Card style={{ marginTop: 14 }}>
           <Kicker style={{ marginBottom: 8 }}>Weekvolume tot de wedstrijd (km)</Kicker>

@@ -153,3 +153,42 @@ test('the real plan with the trail race passes the whole coach check', () => {
   const r = reviewPlan({ weeks, goal, fitness: fit, maxRunDays: 4 });
   expect(r.checks.filter((c) => !c.ok).map((c) => `${c.id}: ${c.detail}`)).toEqual([]);
 });
+
+describe.each([
+  ['2 run days', { ...avail, maxRunDays: 2 }, false],
+  ['3 run days', { ...avail, maxRunDays: 3 }, false],
+  ['careful (complaints, beginner)', avail, true],
+])('plan with %s', (_n, a, careful) => {
+  describe.each([['10 km', 10, '2027-03-07'], ['half', 21.0975, '2027-03-21']])('%s', (_g, km, date) => {
+    const goal = mk(km, date);
+    const f = { ...fit, careful };
+    const weeks = buildPlan(goal, f, a, START);
+    const rev = reviewPlan({ weeks, goal, fitness: f, maxRunDays: a.maxRunDays });
+    test('respects every coaching rule', () => {
+      expect(rev.checks.filter((c) => !c.ok).map((c) => `${c.id}: ${c.detail}`)).toEqual([]);
+    });
+    test('never more run days than chosen', () => {
+      weeks.forEach((w) => expect(new Set(w.sessions.filter((s) => s.km > 0 && s.type !== 'race').map((s) => s.date)).size).toBeLessThanOrEqual(a.maxRunDays));
+    });
+    if (careful) test('no hard intervals', () => {
+      expect(weeks.flatMap((w) => w.sessions).some((s) => s.type === 'interval')).toBe(false);
+    });
+  });
+});
+
+describe('strength settings', () => {
+  const goal = mk(10, '2027-03-07');
+  const all = (a: object) => buildPlan(goal, fit, { ...avail, ...a }, START).flatMap((w) => w.sessions);
+  test('0 per week means no strength sessions', () => {
+    expect(all({ strengthPerWeek: 0 }).some((s) => s.type === 'strength')).toBe(false);
+  });
+  test('only the chosen focus is planned', () => {
+    const s = all({ strengthPerWeek: 2, strengthFocus: ['upper'] }).filter((x) => x.type === 'strength');
+    expect(s.length).toBeGreaterThan(0);
+    expect(s.every((x) => x.note.startsWith('Bovenlichaam'))).toBe(true);
+  });
+  test('legs-only focus is skipped when leg work would be too close to hard runs', () => {
+    const rev = reviewPlan({ weeks: buildPlan(goal, fit, { ...avail, strengthFocus: ['legs'] }, START), goal, fitness: fit, maxRunDays: 4 });
+    expect(rev.checks.find((c) => c.id === 'legstrength')!.ok).toBe(true);
+  });
+});

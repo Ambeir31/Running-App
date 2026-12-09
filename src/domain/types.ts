@@ -9,6 +9,8 @@ export interface Availability {
   maxRunDays?: number;
   /** Strength sessions per week (default 2, 2-3 recommended). */
   strengthPerWeek?: number;
+  /** What the strength sessions focus on (default: legs, core, ankle). With strengthPerWeek 0 there are none. */
+  strengthFocus?: import('./strength').StrengthFocus[];
 }
 
 export interface SideRace {
@@ -43,6 +45,8 @@ export interface Fitness {
   longestRunKm: number;
   vdot?: number;
   maxHr?: number;
+  /** Careful plan (beginner, complaints, age 55+, medical): longer base, lower peak, no hard intervals. */
+  careful?: boolean;
 }
 
 export interface Session {

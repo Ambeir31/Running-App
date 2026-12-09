@@ -3,6 +3,7 @@ import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { feasibility, fmtGoalTime, parseTime, predictTimeMin, realisticTimeMin } from '@/domain/fitness';
 import { profileFor } from '@/domain/planner';
+import { DEFAULT_FOCUS, STRENGTH_FOCUS } from '@/domain/strength';
 import { Goal, GOAL_PRESETS, GoalKind, SideRace } from '@/domain/types';
 import { daysUntil, todayIso, weekdayShort } from '@/lib/dates';
 import { reviewPlan } from '@/domain/review';
@@ -144,13 +145,27 @@ function GoalInner() {
           {ORDER.map((d) => <Pill key={d} label={weekdayShort(d)} active={avail.runDays.includes(d)} onPress={() => toggleDay(d)} style={{ paddingHorizontal: 14, paddingVertical: 10 }} />)}
         </View>
         <View style={s.wrap}>
-          {[3, 4, 5].map((n) => <Pill key={n} label={`${n}× per week`} active={avail.maxRunDays === n} onPress={() => update({ avail: { ...avail, maxRunDays: n } })} />)}
+          {[2, 3, 4, 5].map((n) => <Pill key={n} label={`${n}× per week`} active={avail.maxRunDays === n} onPress={() => update({ avail: { ...avail, maxRunDays: n } })} />)}
         </View>
 
+        {(avail.maxRunDays ?? 5) <= 2 && goal.distanceKm >= 21 ? <Text style={[s.muted, { color: colors.warn }]}>Met 2 loopdagen is {goal.name || 'dit doel'} erg ambitieus. Het schema blijft veilig, maar overweeg 3 of meer dagen.</Text> : null}
+
         <View style={{ marginTop: 26 }}><Heading size={28}>Krachttraining</Heading></View>
+        <Text style={s.muted}>Kies hoe vaak je krachttraining wil doen, of geen.</Text>
         <View style={s.wrap}>
-          {[2, 3].map((n) => <Pill key={n} label={`${n}× per week`} active={avail.strengthPerWeek === n} onPress={() => update({ avail: { ...avail, strengthPerWeek: n } })} />)}
+          {[0, 1, 2, 3].map((n) => <Pill key={n} label={n === 0 ? 'Geen' : `${n}× per week`} active={(avail.strengthPerWeek ?? 2) === n} onPress={() => update({ avail: { ...avail, strengthPerWeek: n } })} />)}
         </View>
+        {(avail.strengthPerWeek ?? 2) > 0 && <>
+          <Label>Focus</Label>
+          <View style={s.wrap}>
+            {STRENGTH_FOCUS.map((f) => {
+              const cur = avail.strengthFocus ?? DEFAULT_FOCUS;
+              const on = cur.includes(f.id);
+              return <Pill key={f.id} label={f.label} active={on} style={{ paddingHorizontal: 12, paddingVertical: 8 }}
+                onPress={() => { if (on && cur.length <= 1) return; update({ avail: { ...avail, strengthFocus: on ? cur.filter((x) => x !== f.id) : [...cur, f.id] } }); }} />;
+            })}
+          </View>
+        </>}
 
         <View style={{ marginTop: 26 }}><Heading size={28}>Vrij / vakantie</Heading></View>
         <Text style={s.muted}>Geen training in deze periodes (ook Kerst en Nieuwjaar).</Text>

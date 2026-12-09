@@ -1,4 +1,5 @@
 import { vdotFromRace } from '../domain/fitness';
+import { Health, defaultHealth } from '../domain/health';
 import { Availability, Goal, RunLog } from '../domain/types';
 
 export interface Feedback { date: string; rpe: number; fatigue: number; pain: string[]; note: string }
@@ -7,6 +8,8 @@ export interface Stored {
   moves: Record<string, string>; feedback: Feedback[]; planStart: string; logs: Record<string, RunLog>; goalHistory: Goal[];
   /** false until the person has entered their own data in the welcome screen. */
   onboarded: boolean;
+  /** Level, age and complaints: they shape how careful the plan is. */
+  health: Health;
 }
 export interface ProfileMeta { id: string; name: string }
 export interface ProfileList { active: string; list: ProfileMeta[] }
@@ -27,7 +30,7 @@ export function neutralData(today: string): Stored {
     goal: { raceDate: addDays(today, 16 * 7), distanceKm: 10, kind: '10k', name: '10 km' },
     avail: { runDays: [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: 4, strengthPerWeek: 2 },
     maxHr: 190, weeklyKm: 20, longestRunKm: 8, vdot: vdotFromRace(5000, 27),
-    moves: {}, feedback: [], planStart: today, logs: {}, goalHistory: [], onboarded: false,
+    moves: {}, feedback: [], planStart: today, logs: {}, goalHistory: [], onboarded: false, health: defaultHealth(),
   };
 }
 
@@ -36,7 +39,7 @@ export function normalize(raw: unknown, today: string): Stored {
   const base = neutralData(today);
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<Stored>;
-  return { ...base, ...r, onboarded: r.onboarded ?? true };
+  return { ...base, ...r, onboarded: r.onboarded ?? true, health: { ...base.health, ...(r.health ?? {}) } };
 }
 
 /** Parse an exported profile; returns undefined when it is not a usable profile. */

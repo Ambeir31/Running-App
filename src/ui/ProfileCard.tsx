@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { carefulReasons, COMPLAINTS, isCareful, LEVELS } from '@/domain/health';
 import { hrZones } from '@/domain/hrzones';
 import { parseTime, vdotFromRace } from '@/domain/fitness';
 import { copyText } from '@/routes/share';
@@ -12,7 +13,7 @@ const RACES = [{ label: '5 km', km: 5 }, { label: '10 km', km: 10 }, { label: 'H
 
 /** "Mijn gegevens" (fitness inputs) and the profiles on this device, incl. export/import. */
 export function ProfileCard() {
-  const { maxHr, weeklyKm, longestRunKm, vdot, update, profiles, activeId, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile } = usePlan();
+  const { health, openPicker, maxHr, weeklyKm, longestRunKm, vdot, update, profiles, activeId, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile } = usePlan();
   const [hr, setHr] = useState(String(maxHr)); const [wk, setWk] = useState(String(weeklyKm)); const [lr, setLr] = useState(String(longestRunKm));
   const [rKm, setRKm] = useState<number | null>(null); const [rTime, setRTime] = useState('');
   const [msg, setMsg] = useState(''); const [pName, setPName] = useState(''); const [rename, setRename] = useState('');
@@ -46,7 +47,19 @@ export function ProfileCard() {
         <Pill solid label="Gegevens opslaan" style={{ marginTop: 12 }} onPress={saveData} />
       </Card>
 
+      <View style={{ marginTop: 26 }}><Heading size={28}>Gezondheid en niveau</Heading></View>
+      <Text style={s.muted}>Het schema past zich hieraan aan en wordt direct herberekend.</Text>
+      <View style={s.wrap}>{LEVELS.map((l) => <Pill key={l.id} label={l.label} active={health.level === l.id} onPress={() => update({ health: { ...health, level: l.id } })} />)}</View>
+      <Text style={s.label}>Klachten</Text>
+      <View style={s.wrap}>
+        {COMPLAINTS.map((c) => <Pill key={c.id} label={c.label} active={health.complaints.includes(c.id)} style={{ paddingHorizontal: 12, paddingVertical: 8 }}
+          onPress={() => update({ health: { ...health, complaints: health.complaints.includes(c.id) ? health.complaints.filter((x) => x !== c.id) : [...health.complaints, c.id] } })} />)}
+      </View>
+      <View style={s.wrap}><Pill label={health.medical ? 'Medische aandacht: ja' : 'Medische aandacht: nee'} active={health.medical} onPress={() => update({ health: { ...health, medical: !health.medical } })} /></View>
+      {isCareful(health) ? <Text style={s.muted}>Voorzichtig schema door: {carefulReasons(health).join(', ')} (langere opbouw, lager maximaal volume, geen harde intervallen).</Text> : null}
+
       <View style={{ marginTop: 26 }}><Heading size={28}>Profielen op dit toestel</Heading></View>
+      <Pill solid label="Wissel van profiel" style={{ marginTop: 10 }} onPress={openPicker} />
       <Text style={s.muted}>Elk profiel heeft een eigen doel, schema en logboek. Een ander profiel wijzigt jouw doel nooit.</Text>
       <View style={s.wrap}>
         {profiles.map((p) => <Pill key={p.id} label={p.name} active={p.id === activeId} onPress={() => { setConfirmDel(false); switchProfile(p.id); }} />)}
