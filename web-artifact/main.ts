@@ -1,13 +1,18 @@
 import { buildPlan } from '../src/domain/planner';
-import { feasibility, fmtGoalTime, parseTime, predictTimeMin, realisticTimeMin, vdotFromRace } from '../src/domain/fitness';
+import { fmtGoalTime, parseTime, predictTimeMin, realisticTimeMin } from '../src/domain/fitness';
 import { hrZones } from '../src/domain/hrzones';
 import { carefulReasons, COMPLAINTS, focusFor, isCareful, LEVELS } from '../src/domain/health';
+import { analyzeIntake, bmiOf, CONTINUOUS, defaultIntake, EXPERIENCE, Intake, intakeToProfile, PARQ, SLEEP, SPORTS, stepProblem, STRESS } from '../src/domain/intake';
+import { planTrack } from '../src/domain/programs';
+import { stageText } from '../src/domain/startToRun';
+import { PHASE_LABEL } from '../src/lib/coachText';
+import { rulesFor, sourcesFor } from '../src/lib/goalTexts';
 import { DEFAULT_FOCUS, STRENGTH_FOCUS } from '../src/domain/strength';
 import { Availability, Goal, GOAL_PRESETS, Session } from '../src/domain/types';
 import { daysUntil, prettyDate, toIso, todayIso, weekdayShort } from '../src/lib/dates';
-import { hrText, paceText, TYPE_LABEL } from '../src/lib/describe';
-import { dataSummary, goalSummary, healthSummary, runDaysSummary, strengthSummary } from '../src/lib/goalSummary';
-import { neutralData, newId, normalize, ProfileList, Stored } from '../src/state/profiles';
+import { amountText, hrText, paceText, TYPE_LABEL } from '../src/lib/describe';
+import { dataSummary, goalSummary, healthSummary, intakeSummary, runDaysSummary, strengthSummary } from '../src/lib/goalSummary';
+import { fitnessOf, neutralData, newId, normalize, ProfileList, Stored } from '../src/state/profiles';
 
 interface Feedback { date: string; type: string; rpe: number; fatigue: number; pain: string[]; note: string }
 type Placed = Session & { origDate: string };
@@ -47,7 +52,7 @@ let moving: Placed | null = null;
 let fb = { rpe: 5, fatigue: 3, pain: [] as string[] };
 
 function plan() {
-  const weeks = buildPlan(state.goal, { weeklyKm: state.weeklyKm, longestRunKm: state.longestRunKm, vdot: state.vdot, maxHr: state.maxHr, careful: isCareful(state.health) }, state.avail, todayIso());
+  const weeks = buildPlan(state.goal, fitnessOf(state), state.avail, state.planStart || todayIso());
   const byDate: Record<string, Placed[]> = {};
   weeks.flatMap((w) => w.sessions).forEach((x) => {
     const date = state.moves[`${x.date}|${x.type}`] ?? x.date;
@@ -64,7 +69,8 @@ function statTile(label: string, value: string, dark = false) {
 }
 const pill = (label: string, attrs: string, cls = '') => `<button class="pill ${cls}" ${attrs}>${esc(label)}</button>`;
 
-function sessionTitle(x: Placed) { return x.type === 'strength' ? x.note : x.km ? `${x.km} km` : x.note; }
+function sessionTitle(x: Placed) { return x.type === 'strength' ? x.note : x.km ? amountText(x) : x.note; }
+const maxHrNow = () => fitnessOf(state).maxHr;
 
 function viewToday(): string {
   const { weeks, byDate } = plan();
@@ -76,16 +82,16 @@ function viewToday(): string {
   if (!todays.length) h += `<div class="card"><h2>Rustdag</h2><div class="muted">Geen training gepland. Herstel is ook training.</div></div>`;
   todays.forEach((x) => {
     h += `<div class="card dark"><div class="kicker light">${esc(TYPE_LABEL[x.type])}</div><div class="big">${esc(sessionTitle(x))}</div>`;
-    if (x.type !== 'strength') h += `<div class="row">${statTile('Tempo (indicatief)', paceText(x), true)}${statTile('Hartslag', hrText(x), true)}</div>`;
+    if (x.type !== 'strength') h += `<div class="row">${statTile('Tempo (indicatief)', paceText(x), true)}${statTile('Hartslag', hrText(x, maxHrNow()), true)}</div>${x.intervals ? `<div class="light" style="margin-top:10px">${esc(stageText(x.intervals))}</div>` : ''}`;
     if (x.exercises) h += `<div class="light" style="margin-top:12px">${x.exercises.length} oefeningen</div>`;
     h += `<div class="stack"><a class="pill light-btn" href="${link(typeKey(x))}">Bekijk training</a>`;
-    if (x.type !== 'strength') h += `<button class="pill on-dark" disabled>Route maken (binnenkort)</button>`;
     h += `</div></div>`;
   });
   if (run) h += `<a class="pill" style="margin-top:16px" href="${link(`feedback-${today}-${run.type}`)}">Hoe ging het? Feedback geven</a>`;
-  if (weeks[0]) h += `<div class="kicker" style="margin-top:28px">Deze week · doel ${weeks[0].targetKm} km</div>`;
+  const cw = weeks.find((w) => w.start <= today && today < toIso(new Date(new Date(w.start + 'T00:00:00Z').getTime() + 7 * 86400000))) ?? weeks[0];
+  if (cw) h += `<div class="kicker" style="margin-top:28px">Deze week · ${esc(PHASE_LABEL[cw.phase])} · ±${cw.targetKm} km</div>`;
   upcoming.forEach((d) => {
-    h += `<div class="card small"><div class="day">${esc(prettyDate(d))}</div><div class="muted">${esc(byDate[d].map((x) => (x.type === 'strength' ? 'Kracht' : `${TYPE_LABEL[x.type]} ${x.km} km`)).join(' + '))}</div></div>`;
+    h += `<div class="card small"><div class="day">${esc(prettyDate(d))}</div><div class="muted">${esc(byDate[d].map((x) => (x.type === 'strength' ? 'Kracht' : `${TYPE_LABEL[x.type]} ${amountText(x)}`)).join(' + '))}</div></div>`;
   });
   return h;
 }
@@ -95,21 +101,37 @@ function viewWeek(): string {
   const today = todayIso();
   const week = weeks.find((w) => w.start <= today && today < toIso(new Date(new Date(w.start + 'T00:00:00Z').getTime() + 7 * 86400000))) ?? weeks[0];
   const days = Array.from({ length: 7 }, (_, i) => new Date(new Date(week.start + 'T00:00:00Z').getTime() + i * 86400000).toISOString().slice(0, 10));
-  let h = `<h1>Week</h1><div class="muted">${esc(week.phase)} · doel ${week.targetKm} km</div>`;
+  let h = `<h1>Week</h1><div class="muted">Week ${weeks.indexOf(week) + 1} van ${weeks.length} · ${esc(PHASE_LABEL[week.phase])} · ±${week.targetKm} km</div>`;
   days.forEach((d) => {
     h += `<div class="card small"><div class="day">${esc(prettyDate(d))}</div>`;
     const list = byDate[d] ?? [];
     if (!list.length) h += `<div class="muted">Rust</div>`;
     list.forEach((x, i) => {
-      h += `<div class="item"><a href="${link(typeKey(x))}">${esc(x.type === 'strength' ? x.note : `${TYPE_LABEL[x.type]} · ${x.km} km`)}</a>`;
+      h += `<div class="item"><a href="${link(typeKey(x))}">${esc(x.type === 'strength' ? x.note : `${TYPE_LABEL[x.type]} · ${amountText(x)}`)}</a>`;
       if (x.type !== 'race') h += `<button class="link" data-move="${esc(d)}|${i}">Verplaats</button>`;
       h += `</div>`;
     });
     h += `</div>`;
   });
+  h += trackCard(weeks);
   if (moving) {
     h += `<div class="sheetwrap"><div class="sheet"><h2>Verplaats naar</h2>${days.map((d) => pill(prettyDate(d), `data-moveto="${d}"`)).join('')}${pill('Annuleren', 'data-cancel-move', 'muted-pill')}</div></div>`;
   }
+  return h;
+}
+
+/** The route to the goal, the rules that fit it and the research behind it. */
+function trackCard(weeks: { phase: string }[]): string {
+  const f = fitnessOf(state);
+  const tr = planTrack(state.goal, f, state.avail.maxRunDays ?? 5, weeks.length);
+  const start = weeks.filter((w) => w.phase === 'start').length;
+  const segs = [...(start ? [{ label: 'Start to Run', weeks: start, why: tr.segments.find((x) => x.kind === 'start')?.why ?? '' }] : []), ...tr.segments.filter((x) => x.kind !== 'start')];
+  let h = `<div class="card"><div class="kicker">Jouw traject · ${weeks.length} weken</div>`;
+  segs.forEach((g, i) => { h += `<div style="margin-top:10px"><b>${i + 1}. ${esc(g.label)} · ${g.weeks} ${g.weeks === 1 ? 'week' : 'weken'}</b><div class="muted">${esc(g.why)}</div></div>`; });
+  tr.warnings.forEach((w) => { h += `<div class="muted warn">${esc(w)}</div>`; });
+  if (isCareful(state.health)) h += `<div class="muted">Voorzichtige opbouw door: ${esc(carefulReasons(state.health).join(', '))}.</div>`;
+  h += `<details style="margin-top:10px"><summary>Waarop gebaseerd</summary>${sourcesFor(state.goal, weeks as never).map((x) => `<div class="muted">• ${esc(x)}</div>`).join('')}</details></div>`;
+  h += `<div class="card"><div class="kicker">Spelregels</div>${rulesFor(state.goal, f).map(([t, d]) => `<div style="margin-top:8px"><b>${esc(t)}</b><div class="muted">${esc(d)}</div></div>`).join('')}</div>`;
   return h;
 }
 
@@ -117,7 +139,6 @@ function viewWeek(): string {
 const num = (t: unknown) => { const n = parseFloat(String(t ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 type Form = Record<string, string> & { kind?: string; rkm?: string };
 let form: Form = {};
-let ftoggle = { days: 4, level: 'recreational', complaints: [] as string[], medical: false, sPer: 2, focus: ['legs', 'core', 'ankle'] as string[], focusTouched: false };
 let formMsg = '';
 function snap() { document.querySelectorAll<HTMLInputElement>('[data-f]').forEach((el) => { form[el.dataset.f!] = el.value; }); }
 function restore() { document.querySelectorAll<HTMLInputElement>('[data-f]').forEach((el) => { const v = form[el.dataset.f!]; if (v !== undefined) el.value = v; }); }
@@ -171,41 +192,133 @@ let adding = false;
 let menuOpen = false;
 let delConfirm = false;
 
-// ---- welcome: a new person enters their own data first ----
-function viewWelcome(): string {
-  const t = ftoggle;
-  let h = `<div class="kicker">Welkom · ${esc(meta.list.find((p) => p.id === meta.active)?.name ?? '')}</div><h1>Jouw schema</h1><div class="muted">Vul in wie je nu bent en wat je wil bereiken. Alles blijft op dit toestel.</div>`;
-  h += `<h2>1 · Jij nu</h2><div class="row">${inp('wk', 'Km per week', 'bv. 25')}${inp('lr', 'Langste loop (km)', 'bv. 10')}</div><div class="row">${inp('hr', 'Max. hartslag (optioneel)', 'gemeten')}${inp('age', 'Of leeftijd', 'schat 220 − leeftijd')}</div>`;
-  h += `<div class="label">Loopdagen per week</div><div class="wrap">${[2, 3, 4, 5].map((n) => pill(`${n}×`, `data-wdays="${n}"`, t.days === n ? 'active' : '')).join('')}</div>`;
-  h += `<h2>2 · Gezondheid en niveau</h2><div class="muted">Het schema past zich hieraan aan.</div>` + healthBlock({ level: t.level, complaints: t.complaints, medical: t.medical }, { level: 'wlevel', compl: 'wcompl', med: 'wmed' });
-  h += `<h2>3 · Krachttraining</h2><div class="wrap">${[0, 1, 2, 3].map((n) => pill(n === 0 ? 'Geen' : `${n}× per week`, `data-wstr="${n}"`, t.sPer === n ? 'active' : '')).join('')}</div>`;
-  if (t.sPer > 0) h += `<div class="label">Waarop wil je focussen?</div>${toggles(STRENGTH_FOCUS, (id) => t.focus.includes(id), 'wfocus', true)}`;
-  h += `<h2>4 · Recente wedstrijd</h2><div class="muted">Optioneel maar nauwkeuriger. Zonder resultaat maakt de app een voorzichtige schatting.</div><div class="wrap">${[['5', '5 km'], ['10', '10 km'], ['21.0975', 'Halve'], ['42.195', 'Marathon']].map(([k, l]) => pill(l, `data-wrace="${k}"`, form.rkm === k ? 'active small' : 'small')).join('')}</div>${inp('rtime', 'Tijd', 'bv. 25:30 of 1:45:00')}`;
-  h += `<h2>5 · Jouw doel</h2>${goalFields()}`;
-  if (formMsg) h += `<div class="muted warn">${esc(formMsg)}</div>`;
-  h += `${pill('Bouw mijn schema', 'data-startplan', 'active')}<div class="muted" style="margin-top:12px">Dit is een regelgebaseerd schema, geen vervanging van een coach of arts.</div>`;
+// ---- intake quiz: who is this person, what do they want and how ----
+const QSTEPS = [['you', 'Over jou'], ['health', 'Gezondheid'], ['running', 'Loopervaring'], ['sport', 'Andere sport'], ['goal', 'Jouw doel'], ['plan', 'Planning'], ['recovery', 'Herstel'], ['summary', 'Jouw schema']] as const;
+let iq: Intake = defaultIntake();
+let qstep = 0;
+let qFocusTouched = false;
+const qPills = <T extends string | number>(field: string, items: { id: T; label: string }[], cur: (id: T) => boolean) =>
+  `<div class="wrap">${items.map((x) => pill(x.label, `data-qset="${field}" data-v='${esc(JSON.stringify(x.id))}'`, `small ${cur(x.id) ? 'active' : ''}`)).join('')}</div>`;
+const qTog = (field: string, items: { id: string | number; label: string }[], list: (string | number)[]) =>
+  `<div class="wrap">${items.map((x) => pill(x.label, `data-qtog="${field}" data-v='${esc(JSON.stringify(x.id))}'`, `small ${list.includes(x.id) ? 'active' : ''}`)).join('')}</div>`;
+const yesNo = (field: string, val: boolean, yes = 'Ja', no = 'Nee') => qPills(field, [{ id: 'no', label: no }, { id: 'yes', label: yes }], (id) => (id === 'yes') === val);
+const qInp = (k: string, label: string, ph = '', type = 'text') => `<label class="field">${esc(label)}<input data-f="${k}" type="${type}" placeholder="${esc(ph)}"></label>`;
+
+/** Text inputs of the quiz → answers. */
+function readQuiz() {
+  const v = (k: string) => (form[k] ?? '').trim();
+  const n = (k: string) => (v(k) ? num(v(k)) : undefined);
+  iq = { ...iq, age: n('qage'), heightCm: n('qheight'), weightKg: n('qweight'), weeklyKm: n('qkm') ?? 0, longestKm: n('qlong') ?? 0, raceTime: v('qrtime') || undefined,
+    distanceKm: iq.goalKind === 'custom' || iq.goalKind === 'trail' ? n('qdist') ?? 0 : iq.distanceKm, elevationM: n('qelev'), goalName: v('qgname') || undefined,
+    date: v('qdate') || undefined, targetTime: v('qtime') || undefined, maxHr: n('qhr') };
+}
+function quizForm(i: Intake) {
+  form = { qage: i.age ? String(i.age) : '', qheight: i.heightCm ? String(i.heightCm) : '', qweight: i.weightKg ? String(i.weightKg) : '', qkm: i.weeklyKm ? String(i.weeklyKm) : '', qlong: i.longestKm ? String(i.longestKm) : '',
+    qrtime: i.raceTime ?? '', qdist: String(i.distanceKm), qelev: i.elevationM ? String(i.elevationM) : '', qgname: i.goalName ?? '', qdate: i.date ?? '', qtime: i.targetTime ?? '', qhr: i.maxHr ? String(i.maxHr) : '' };
+}
+
+function viewQuiz(): string {
+  readQuiz();
+  const today = todayIso();
+  const [id, title] = QSTEPS[qstep];
+  const a = analyzeIntake(iq, today);
+  const who = meta.list.length > 1 ? `${meta.list.find((p) => p.id === meta.active)?.name ?? ''} · ` : '';
+  let h = `<div class="kicker">${esc(who)}Stap ${qstep + 1} van ${QSTEPS.length}</div><div class="bar"><i style="width:${((qstep + 1) / QSTEPS.length) * 100}%"></i></div><h1>${esc(title)}</h1>`;
+  if (id === 'you') {
+    h += `<div class="muted">Een paar vragen om een schema te maken dat bij jou past: wie je bent, wat je wil en hoe je er wil geraken. Alles blijft op dit toestel.</div>`;
+    h += qInp('qage', 'Leeftijd', 'bv. 34') + `<div class="row">${qInp('qheight', 'Lengte (cm, optioneel)', 'bv. 175')}${qInp('qweight', 'Gewicht (kg, optioneel)', 'bv. 70')}</div>`;
+    const bmi = bmiOf(iq);
+    h += `<div class="muted">Enkel om je opbouw veilig te houden: bij een BMI boven 30 is een tragere start verstandig (DANO-RUN).${bmi ? ` Jouw BMI: ${bmi.toFixed(1)}.` : ''}</div>`;
+  } else if (id === 'health') {
+    h += `<div class="muted">De PAR-Q+, de internationale gezondheidscheck. Een “ja” betekent niet dat je niet mag lopen, wel dat je eerst even met je arts praat.</div>`;
+    PARQ.forEach((q, k) => { h += `<div class="card small"><b>${esc(q)}</b>${qPills('parq' + k, [{ id: 'no', label: 'Nee' }, { id: 'yes', label: 'Ja' }], (x) => (x === 'yes') === iq.parq[k])}</div>`; });
+    if (a.parqYes) h += `<div class="muted warn">Overleg eerst met je huisarts voor je start.</div>`;
+    h += `<div class="label">Blessures in de voorbije 12 maanden</div>${qTog('injuries', COMPLAINTS, iq.injuries)}`;
+    if (iq.injuries.length) h += `<div class="label">Heb je daar nu nog last van?</div>${qTog('injuryNow', COMPLAINTS.filter((c) => iq.injuries.includes(c.id)), iq.injuryNow)}`;
+  } else if (id === 'running') {
+    h += `<div class="label">Hoe lang loop je al?</div>${qPills('experience', EXPERIENCE, (x) => iq.experience === x)}`;
+    h += `<div class="label">Hoe lang kan je nu aan één stuk lopen?</div>${qPills('continuous', CONTINUOUS.map((c) => ({ id: c.min, label: c.label })), (x) => iq.continuous === x)}`;
+    h += `<div class="muted">${iq.continuous < 30 ? 'Dan start je met Start to Run: afwisselend lopen en wandelen tot je 30 minuten aan één stuk loopt.' : 'Mooi, dan bouwen we verder op wat je al doet.'}</div>`;
+    if (iq.continuous >= 30) {
+      h += `<div class="label">Hoe vaak loop je nu per week?</div>${qPills('sessions', [1, 2, 3, 4, 5, 6].map((k) => ({ id: k, label: `${k}×` })), (x) => iq.sessions === x)}`;
+      h += `<div class="row">${qInp('qkm', 'Km per week (laatste 4 wk)', 'bv. 20')}${qInp('qlong', 'Langste loop (km)', 'bv. 8')}</div>`;
+      h += `<div class="label">Recente wedstrijd of test (optioneel)</div>${qPills('raceKm', [{ id: 5, label: '5 km' }, { id: 10, label: '10 km' }, { id: 21.0975, label: 'Halve' }, { id: 42.195, label: 'Marathon' }], (x) => iq.raceKm === x)}${qInp('qrtime', 'Tijd', 'bv. 27:30 of 1:55:00')}`;
+    }
+  } else if (id === 'sport') {
+    h += `<div class="muted">Andere sporten geven je al een conditiebasis.</div><div class="label">Wat doe je nog?</div>${qTog('otherSport', SPORTS, iq.otherSport)}`;
+    if (iq.otherSport.length) h += `<div class="label">Hoeveel uur per week samen?</div>${qPills('otherHours', [1, 2, 3, 5, 8].map((x) => ({ id: x, label: x === 8 ? '8+ u' : `${x} u` })), (x) => iq.otherHours === x)}`;
+  } else if (id === 'goal') {
+    h += `<div class="label">Wat wil je bereiken?</div>${qPills('goalKind', GOAL_PRESETS.map((p) => ({ id: p.kind, label: p.label })), (x) => iq.goalKind === x)}`;
+    if (iq.goalKind === 'custom' || iq.goalKind === 'trail') h += `<div class="row">${qInp('qdist', 'Afstand (km)')}${iq.goalKind === 'trail' ? qInp('qelev', 'Hoogtemeters (D+)', 'bv. 500') : ''}</div>`;
+    h += qInp('qgname', 'Naam (optioneel)', GOAL_PRESETS.find((p) => p.kind === iq.goalKind)?.label ?? '');
+    h += `<div class="label">Wanneer?</div>${qPills('dateMode', [{ id: 'auto', label: 'Kies voor mij' }, ...(iq.goalKind !== 'start' ? [{ id: 'date', label: 'Ik heb een datum' }] : [])], (x) => iq.dateMode === x)}`;
+    if (iq.dateMode === 'date') h += qInp('qdate', 'Datum', '', 'date');
+    if (iq.goalKind !== 'start') {
+      h += `<div class="label">Wat is je ambitie?</div>${qPills('ambition', [{ id: 'finish', label: 'Uitlopen' }, { id: 'time', label: 'Een bepaalde tijd' }, { id: 'fast', label: 'Zo snel mogelijk' }], (x) => iq.ambition === x)}`;
+      if (iq.ambition === 'time') h += qInp('qtime', 'Streeftijd', iq.distanceKm >= 15 ? 'u:mm, bv. 1:59' : 'mm:ss, bv. 55:00');
+    }
+  } else if (id === 'plan') {
+    h += `<div class="label">Hoeveel keer per week wil je lopen?</div>${qPills('runDays', [2, 3, 4, 5, 6].map((k) => ({ id: k, label: `${k}×` })), (x) => iq.runDays === x)}`;
+    if (iq.continuous < 30 && iq.runDays > 3) h += `<div class="muted">Tijdens Start to Run loop je 3× per week; daarna gebruikt het schema je ${iq.runDays} dagen.</div>`;
+    h += `<div class="label">Op welke dagen kan je lopen?</div>${qTog('weekdays', ORDER.map((d) => ({ id: d, label: weekdayShort(d) })), iq.weekdays)}<div class="muted">De lange loop valt op je laatste loopdag van de week.</div>`;
+    h += `<div class="label">Krachttraining</div>${qPills('strengthPerWeek', [0, 1, 2, 3].map((k) => ({ id: k, label: k === 0 ? 'Geen' : `${k}× per week` })), (x) => iq.strengthPerWeek === x)}`;
+    if (iq.strengthPerWeek > 0) h += `<div class="label">Waarop wil je focussen?</div>${qTog('focus', STRENGTH_FOCUS, iq.focus)}`;
+  } else if (id === 'recovery') {
+    h += `<div class="muted">Wie weinig slaapt of veel stress heeft, bouwt beter iets trager op.</div>`;
+    h += `<div class="label">Hoeveel slaap je gemiddeld?</div>${qPills('sleep', [...SLEEP], (x) => iq.sleep === x)}<div class="label">Stress (werk, thuis)</div>${qPills('stress', [...STRESS], (x) => iq.stress === x)}`;
+    h += `<div class="label">Fysiek zwaar werk?</div>${yesNo('physicalJob', iq.physicalJob)}<div class="label">Loop je met een hartslagmeter of sporthorloge?</div>${yesNo('hrWatch', iq.hrWatch)}`;
+    h += `<div class="muted">${iq.hrWatch ? 'Dan sturen we rustige lopen op hartslag.' : 'Geen probleem: je loopt op gevoel (praattempo, pittig, hard).'}</div>`;
+    if (iq.hrWatch) h += qInp('qhr', 'Max. hartslag (optioneel, indien gemeten)', `schatting ${a.maxHr}`);
+  } else {
+    h += `<div class="card dark"><div class="kicker light">Dit ben jij</div><div class="huge">${esc(a.levelLabel)}</div><div class="light">${iq.age ? `${iq.age} jaar · ` : ''}${iq.continuous < 30 ? 'start met lopen en wandelen' : `${iq.weeklyKm} km per week · langste ${iq.longestKm} km`}</div>`;
+    h += `<div class="light" style="margin-top:8px">Doel: ${esc(a.goal.name ?? '')} · ${esc(prettyDate(a.goal.raceDate))}${a.goal.targetTimeMin ? ` · ${fmtGoalTime(a.goal.targetTimeMin, a.goal.distanceKm)}` : ''}</div></div>`;
+    h += `<div class="kicker" style="margin-top:14px">Jouw traject · ${a.track.segments.reduce((x, g) => x + g.weeks, 0)} weken</div>`;
+    a.track.segments.forEach((g, k) => { h += `<div class="card small"><b>${k + 1}. ${esc(g.label)} · ${g.weeks} ${g.weeks === 1 ? 'week' : 'weken'}</b><div class="muted">${esc(g.why)}</div></div>`; });
+    a.track.warnings.forEach((w) => { h += `<div class="muted warn">${esc(w)}</div>`; });
+    if (a.careful) h += `<div class="card small"><b>Voorzichtige opbouw</b><div class="muted">Door ${esc(a.reasons.join(', '))} stijgt je volume trager, blijft de piek lager en zijn er geen harde intervallen.</div></div>`;
+    if (a.parqYes) h += `<div class="muted warn">Je beantwoordde een gezondheidsvraag met ja: praat eerst met je huisarts voor je start.</div>`;
+    h += pill('Bouw mijn schema', 'data-qfinish', 'active') + `<div class="muted" style="margin-top:10px">Een schema volgens gangbare trainingsplannen, geen vervanging van een coach of arts.</div>`;
+  }
+  const problem = stepProblem(id, iq, today);
+  if (problem && formMsg) h += `<div class="muted warn">${esc(problem)}</div>`;
+  h += `<div class="row" style="margin-top:16px">${qstep > 0 ? pill('‹ Terug', 'data-qback', '') : ''}${id !== 'summary' ? pill('Volgende ›', 'data-qnext', 'active') : ''}</div>`;
+  if (state.onboarded && qstep === 0) h += `<a class="pill muted-pill" href="${link('doel')}">Annuleren</a>`;
   return h;
 }
-function startPlan() {
-  snap();
-  const wk = num(form.wk), lr = num(form.lr), t = ftoggle;
-  const rkm = num(form.rkm), rmin = form.rtime?.trim() ? parseTime(form.rtime, rkm) : undefined;
-  const g = readGoal();
-  const err = wk <= 0 || wk > 200 ? 'Vul in hoeveel kilometer je nu per week loopt.' : lr <= 0 || lr > 100 ? 'Vul je langste recente loop in.'
-    : form.hr && (num(form.hr) < 120 || num(form.hr) > 230) ? 'Max. hartslag lijkt onwaarschijnlijk (120–230).'
-    : form.rtime?.trim() && (!rkm || !rmin) ? 'Kies de afstand en een tijd zoals 25:30 voor je recente wedstrijd.'
-    : g.error ?? (t.sPer > 0 && t.focus.length === 0 ? 'Kies minstens één krachtfocus of zet kracht op Geen.' : '');
-  if (err || !g.goal) { formMsg = err; snap(); render(); return; }
-  formMsg = '';
-  state = {
-    ...state, goal: g.goal, goalHistory: [], moves: {}, feedback: [], logs: {}, planStart: todayIso(),
-    maxHr: num(form.hr) || (num(form.age) ? 220 - num(form.age) : 190), weeklyKm: wk, longestRunKm: lr,
-    vdot: rmin && rkm ? vdotFromRace(rkm * 1000, rmin) : Math.max(30, Math.min(46, 30 + wk * 0.2)),
-    avail: { runDays: [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: t.days, strengthPerWeek: t.sPer, strengthFocus: t.focus as never },
-    health: { age: num(form.age) || undefined, level: t.level as never, complaints: t.complaints, medical: t.medical }, onboarded: true,
-  };
-  save(); form = {}; location.hash = 'vandaag'; render();
+
+function quizClick(d: DOMStringMap): boolean {
+  const val = () => JSON.parse(d.v ?? 'null');
+  if (d.qset) {
+    const f = d.qset; let v = val();
+    if (f.startsWith('parq')) { const k = Number(f.slice(4)); iq = { ...iq, parq: iq.parq.map((x, j) => (j === k ? v === 'yes' : x)) }; }
+    else {
+      if (f === 'physicalJob' || f === 'hrWatch') v = v === 'yes';
+      if (f === 'raceKm' && iq.raceKm === v) v = undefined;
+      iq = { ...iq, [f]: v };
+      if (f === 'goalKind') { const p = GOAL_PRESETS.find((x) => x.kind === v)!; iq = { ...iq, distanceKm: p.km, ...(v === 'start' ? { dateMode: 'auto', ambition: 'finish' } : {}) }; form.qdist = String(p.km); }
+    }
+    render(); return true;
+  }
+  if (d.qtog) {
+    const f = d.qtog as 'injuries' | 'injuryNow' | 'otherSport' | 'weekdays' | 'focus'; const v = val();
+    const list = iq[f] as (string | number)[];
+    iq = { ...iq, [f]: list.includes(v) ? list.filter((x) => x !== v) : [...list, v] };
+    if (f === 'injuries') iq.injuryNow = iq.injuryNow.filter((x) => iq.injuries.includes(x));
+    if (f === 'otherSport' && iq.otherSport.length && !iq.otherHours) iq.otherHours = 2;
+    if (f === 'focus') qFocusTouched = true;
+    if ((f === 'injuries' || f === 'injuryNow') && !qFocusTouched) iq.focus = focusFor(iq.injuryNow.length ? iq.injuryNow : iq.injuries);
+    render(); return true;
+  }
+  if (d.qnext !== undefined) { readQuiz(); if (stepProblem(QSTEPS[qstep][0], iq, todayIso())) { formMsg = 'x'; } else { formMsg = ''; qstep++; } render(); return true; }
+  if (d.qback !== undefined) { formMsg = ''; qstep = Math.max(0, qstep - 1); render(); return true; }
+  if (d.qfinish !== undefined) {
+    readQuiz();
+    state = { ...state, ...intakeToProfile(iq, todayIso()) } as Stored;
+    save(); form = {}; formMsg = ''; qstep = 0; location.hash = 'vandaag'; render(); return true;
+  }
+  return false;
 }
+function startQuiz() { iq = state.intake ? { ...state.intake } : defaultIntake(); qstep = 0; qFocusTouched = !!state.intake; quizForm(iq); formMsg = ''; }
 
 const SECTIONS: Record<string, string> = { doel: 'Doel', loopdagen: 'Loopdagen', kracht: 'Krachttraining', gezondheid: 'Gezondheid', gegevens: 'Mijn gegevens', profiel: 'Profiel' };
 const row = (id: string, title: string, value: string) => `<a class="srow" href="${link('doel-' + id)}"><span><span class="stitle">${esc(title)}</span><span class="sval">${esc(value)}</span></span><span class="chev">›</span></a>`;
@@ -214,11 +327,13 @@ const row = (id: string, title: string, value: string) => `<a class="srow" href=
 function viewGoal(): string {
   const { avail, goal } = state;
   const real = realisticTimeMin(state.vdot, goal.distanceKm, state.weeklyKm, state.longestRunKm);
-  let h = `<div class="kicker pr">Jouw doel</div><h1>Doel</h1><div class="card dark"><div class="light">${esc(goal.name ?? '')}</div><div class="huge">${goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, goal.distanceKm) : '—'}</div>`;
-  h += `<div class="light">${Math.round(goal.distanceKm * 10) / 10} km · ${esc(goal.raceDate)} · nog ${Math.max(0, daysUntil(goal.raceDate))} dagen</div>`;
-  h += `<div class="light">Berekend potentieel: ${fmtGoalTime(real, goal.distanceKm)} (zuiver ${fmtGoalTime(predictTimeMin(state.vdot, goal.distanceKm * 1000), goal.distanceKm)})</div></div>`;
+  const big = goal.kind === 'start' ? '30 min lopen' : goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, goal.distanceKm) : goal.ambition === 'finish' ? 'Uitlopen' : '—';
+  let h = `<div class="kicker pr">Jouw doel</div><h1>Doel</h1><div class="card dark"><div class="light">${esc(goal.name ?? '')}</div><div class="huge">${esc(big)}</div>`;
+  h += `<div class="light">${Math.round(goal.distanceKm * 10) / 10} km · ${esc(prettyDate(goal.raceDate))} · nog ${Math.max(0, daysUntil(goal.raceDate))} dagen</div>`;
+  if (goal.kind !== 'start' && (state.health.continuousMin ?? 60) >= 30) h += `<div class="light">Berekend potentieel: ${fmtGoalTime(real, goal.distanceKm)} (zuiver ${fmtGoalTime(predictTimeMin(state.vdot, goal.distanceKm * 1000), goal.distanceKm)})</div>`;
+  h += `</div><a class="srow" href="${link('intake')}"><span><span class="stitle">Mijn intake</span><span class="sval">${esc(intakeSummary(!!state.intake, plan().weeks))}</span></span><span class="chev">›</span></a>`;
   h += row('doel', 'Doel', goalSummary(goal)) + row('loopdagen', 'Loopdagen', runDaysSummary(avail)) + row('kracht', 'Krachttraining', strengthSummary(avail));
-  h += row('gezondheid', 'Gezondheid en niveau', healthSummary(state.health)) + row('gegevens', 'Mijn gegevens', dataSummary(state.maxHr, state.weeklyKm, state.longestRunKm));
+  h += row('gezondheid', 'Gezondheid en niveau', healthSummary(state.health)) + row('gegevens', 'Mijn gegevens', dataSummary(state.hrWatch === false ? undefined : state.maxHr, state.weeklyKm, state.longestRunKm));
   h += row('profiel', 'Profiel', meta.list.find((p) => p.id === meta.active)?.name ?? '');
   return h;
 }
@@ -265,8 +380,8 @@ function viewTraining(h: string): string {
   if (!x) return out + '<h1>Training niet gevonden</h1>';
   out += `<div class="kicker">${esc(prettyDate(x.date))}</div><h1>${esc(x.type === 'strength' ? x.note : TYPE_LABEL[x.type])}</h1>`;
   if (x.type !== 'strength') {
-    out += `<div class="row wrap-row">${statTile('Afstand', `${x.km} km`)}${statTile('Tempo (indicatief)', paceText(x))}${statTile('Hartslag', hrText(x))}${statTile('Soort', TYPE_LABEL[x.type])}</div><p>${esc(x.note)}</p>`;
-    if (x.type === 'easy' || x.type === 'long') out += `<p>Hartslag gaat voor tempo: voel je dat je boven het plafond komt, loop dan trager.</p>`;
+    out += `<div class="row wrap-row">${statTile(x.type === 'runwalk' ? 'Duur' : 'Afstand', amountText(x))}${statTile('Tempo (indicatief)', paceText(x))}${statTile('Hartslag', hrText(x, maxHrNow()))}${statTile('Soort', TYPE_LABEL[x.type])}</div><p>${esc(x.note)}</p>`;
+    if ((x.type === 'easy' || x.type === 'long') && maxHrNow()) out += `<p>Hartslag gaat voor tempo: voel je dat je boven het plafond komt, loop dan trager.</p>`;
   }
   if (x.exercises) out += `<div class="card">${x.exercises.map((e) => `<div>• ${esc(e)}</div>`).join('')}</div>`;
   const prev = fbs().find((f) => f.date === x.date && f.type === x.type);
@@ -290,7 +405,7 @@ function render() {
   const h = location.hash.replace(/^#/, '') || 'vandaag';
   const app = document.getElementById('app')!;
   if (!picked) { app.innerHTML = `<main>${viewProfiles()}</main>`; restore(); return; }
-  if (!state.onboarded) { app.innerHTML = `<main>${viewWelcome()}</main>`; restore(); return; }
+  if (!state.onboarded || h === 'intake') { app.innerHTML = `<main>${viewQuiz()}</main>`; restore(); window.scrollTo(0, 0); return; }
   let body: string;
   if (h.startsWith('training-')) body = viewTraining(h);
   else if (h.startsWith('feedback-')) body = viewFeedback(h);
@@ -324,9 +439,10 @@ document.addEventListener('click', (e) => {
   snap();
   const tog = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const hs = (patch: Partial<Stored['health']>) => { state.health = { ...state.health, ...patch }; save(); render(); };
+  if (quizClick(d)) return;
   if (d.pick) {
     if (d.pick !== meta.active) loadProfile(d.pick);
-    picked = true; form = {}; formMsg = ''; ftoggle = { ...ftoggle, days: 4, level: 'recreational', complaints: [], medical: false, sPer: 2, focus: ['legs', 'core', 'ankle'], focusTouched: false };
+    picked = true; form = {}; formMsg = ''; if (!state.onboarded) startQuiz();
     if (location.hash) location.hash = 'vandaag'; render();
   }
   else if (d.addprofile !== undefined) { adding = true; render(); }
@@ -335,7 +451,7 @@ document.addEventListener('click', (e) => {
     const id = newId();
     meta = { ...meta, list: [...meta.list, { id, name: (form.pname ?? '').trim() || 'Nieuw profiel' }] };
     loadProfile(id, neutralData(todayIso()));
-    adding = false; picked = true; form = {}; formMsg = ''; location.hash = 'vandaag'; render();
+    adding = false; picked = true; form = {}; formMsg = ''; startQuiz(); location.hash = 'vandaag'; render();
   }
   else if (d.menu !== undefined) { menuOpen = true; render(); }
   else if (d.closemenu !== undefined) { menuOpen = false; render(); }
@@ -349,15 +465,7 @@ document.addEventListener('click', (e) => {
     loadProfile(meta.list[0].id, rest.length ? undefined : neutralData(todayIso()));
     delConfirm = false; picked = false; render();
   }
-  else if (d.wdays) { ftoggle.days = Number(d.wdays); render(); }
-  else if (d.wlevel) { ftoggle.level = d.wlevel; render(); }
-  else if (d.wcompl) { ftoggle.complaints = tog(ftoggle.complaints, d.wcompl); if (!ftoggle.focusTouched) ftoggle.focus = focusFor(ftoggle.complaints); render(); }
-  else if (d.wmed !== undefined) { ftoggle.medical = d.wmed === '1'; render(); }
-  else if (d.wstr) { ftoggle.sPer = Number(d.wstr); render(); }
-  else if (d.wfocus) { ftoggle.focusTouched = true; ftoggle.focus = tog(ftoggle.focus, d.wfocus); render(); }
-  else if (d.wrace) { form.rkm = form.rkm === d.wrace ? '' : d.wrace; render(); }
   else if (d.kind) { choosePreset(d.kind); render(); }
-  else if (d.startplan !== undefined) startPlan();
   else if (d.savegoal !== undefined) {
     const g = readGoal();
     if (!g.goal) { formMsg = g.error ?? ''; render(); return; }
@@ -365,7 +473,7 @@ document.addEventListener('click', (e) => {
     state = { ...state, goal: g.goal, goalHistory: [state.goal, ...state.goalHistory].slice(0, 10), moves: {}, planStart: todayIso() }; save(); location.hash = 'doel';
   }
   else if (d.savedata !== undefined) {
-    if (num(form.dhr) < 120 || num(form.dhr) > 230 || num(form.dwk) <= 0 || num(form.dlr) <= 0) { formMsg = 'Controleer hartslag (120–230), weekkilometers en langste loop.'; render(); return; }
+    if (num(form.dhr) < 120 || num(form.dhr) > 230 || num(form.dwk) < 0 || num(form.dlr) < 0) { formMsg = 'Controleer hartslag (120–230), weekkilometers en langste loop.'; render(); return; }
     formMsg = ''; state = { ...state, maxHr: Math.round(num(form.dhr)), weeklyKm: num(form.dwk), longestRunKm: num(form.dlr) }; save(); location.hash = 'doel';
   }
   else if (d.hlevel) hs({ level: d.hlevel as never });
@@ -406,5 +514,10 @@ function keepNote() {
   render(); const n = document.getElementById('fb-note') as HTMLTextAreaElement | null; if (n) n.value = v;
 }
 
-window.addEventListener('hashchange', () => { moving = null; if (!/^(training|feedback)-/.test(location.hash.slice(1))) form = {}; render(); });
+window.addEventListener('hashchange', () => {
+  moving = null;
+  if (location.hash.slice(1) === 'intake') startQuiz();
+  else if (!/^(training|feedback)-/.test(location.hash.slice(1))) form = {};
+  render();
+});
 render();
