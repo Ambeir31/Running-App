@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { reviewPlan } from '@/domain/review';
 import { PHASE_LABEL } from '@/lib/coachText';
 import { prettyDate, todayIso, weekdayShort } from '@/lib/dates';
 import { TYPE_LABEL } from '@/lib/describe';
 import { planSummary } from '@/lib/planShare';
-import { shareText } from '@/routes/share';
+import { reviewPrompt } from '@/lib/reviewPrompt';
+import { copyText, shareText } from '@/routes/share';
 import { Placed, usePlan } from '@/state/PlanContext';
 import { Bars } from '@/ui/charts';
 import { Bar, Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
@@ -75,7 +76,8 @@ export default function Schema() {
               <Text style={[s.muted, { marginTop: 4 }]}>Dit is een automatische toets aan gangbare trainingsrichtlijnen, geen vervanging van een erkende coach of arts. Laat het schema zeker bekijken bij blessures of gezondheidsklachten.</Text>
             </View>
           )}
-          <Pill label="Deel schema met coach / fysio" style={{ marginTop: 14 }} onPress={() => shareText('Trainingsschema', planSummary(goal, weeks, review, maxHr, weeklyKm, longestRunKm))} />
+          <Pill label="Laat door AI nakijken (kopieer vraag)" style={{ marginTop: 14 }} onPress={() => { void copyText('Schema-controle', reviewPrompt(goal, weeks, review, maxHr, weeklyKm, longestRunKm)); Linking.openURL('https://claude.ai/new'); }} />
+          <Pill label="Deel schema met coach / fysio" style={{ marginTop: 10 }} onPress={() => shareText('Trainingsschema', planSummary(goal, weeks, review, maxHr, weeklyKm, longestRunKm))} />
         </Card>
 
         {cur > 0 && <Pill label={showPast ? 'Verberg eerdere weken' : `Toon ${cur} eerdere week${cur > 1 ? 'en' : ''}`} style={{ marginTop: 14 }} onPress={() => setShowPast((v) => !v)} />}

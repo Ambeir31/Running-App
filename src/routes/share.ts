@@ -27,3 +27,12 @@ export async function shareText(name: string, text: string) {
   }
   await Share.share({ title: name, message: text });
 }
+
+/** Copy text to the clipboard (web); falls back to the share sheet / download. */
+export async function copyText(name: string, text: string): Promise<boolean> {
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  }
+  await shareText(name, text);
+  return false;
+}

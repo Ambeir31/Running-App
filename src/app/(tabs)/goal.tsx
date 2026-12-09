@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { feasibility, fmtGoalTime, parseTime, predictTimeMin, realisticTimeMin } from '@/domain/fitness';
 import { hrZones } from '@/domain/hrzones';
 import { profileFor } from '@/domain/planner';
 import { Goal, GOAL_PRESETS, GoalKind, SideRace } from '@/domain/types';
 import { daysUntil, todayIso, weekdayShort } from '@/lib/dates';
+import { reviewPlan } from '@/domain/review';
+import { reviewPrompt } from '@/lib/reviewPrompt';
+import { copyText } from '@/routes/share';
 import { usePlan } from '@/state/PlanContext';
 import { Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
 import { DateField } from '@/ui/DateField';
@@ -16,7 +19,9 @@ const FEAS = { safe: ['Ruim haalbaar', 'ok'], realistic: ['Realistisch', 'ok'], 
 const num = (t: string) => { const n = parseFloat(t.replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
 export default function GoalScreen() {
-  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, update, setGoal, goalHistory } = usePlan();
+  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, update, setGoal, goalHistory, weeks, feedback } = usePlan();
+  const [askReview, setAskReview] = useState(false);
+  const [copied, setCopied] = useState('');
   const [kind, setKind] = useState<GoalKind>(goal.kind ?? (Math.abs(goal.distanceKm - 42.195) < 0.5 ? 'marathon' : 'custom'));
   const [name, setName] = useState(goal.name ?? '');
   const [km, setKm] = useState(String(Math.round(goal.distanceKm * 1000) / 1000));
@@ -47,6 +52,7 @@ export default function GoalScreen() {
     const next: Goal = { raceDate: date, distanceKm: dist, kind, name: name.trim() || GOAL_PRESETS.find((x) => x.kind === kind)!.label, targetTimeMin: tMin, sideRaces: side };
     const restart = date !== goal.raceDate || Math.abs(dist - goal.distanceKm) > 0.01 || kind !== goal.kind;
     if (restart) setGoal(next, true); else update({ goal: next });
+    setAskReview(true); setCopied('');
     setSaved(restart ? 'Nieuw doel opgeslagen: je schema is opnieuw opgebouwd vanaf vandaag.' : 'Doel bijgewerkt.');
   };
   const addSide = () => {
@@ -112,6 +118,19 @@ export default function GoalScreen() {
         {problem ? <Text style={[s.muted, { color: colors.danger, marginTop: 12 }]}>{problem}</Text> : null}
         <Pill solid label="Doel opslaan en schema bouwen" disabled={!!problem} style={{ marginTop: 14 }} onPress={save} />
         {saved ? <Text style={[s.muted, { color: colors.ok, fontWeight: '700' }]}>{saved}</Text> : null}
+        {askReview && (
+          <Card style={{ marginTop: 14, borderColor: colors.accent, borderWidth: 2 }}>
+            <Kicker color={colors.accent}>Onafhankelijke controle</Kicker>
+            <Text style={[s.muted, { color: colors.text }]}>Je schema is aangepast. Laat het nu door een onafhankelijke AI (of coach) nakijken: de vraag, mét je nieuwe schema, staat klaar.</Text>
+            <Pill solid label="Kopieer vraag en open Claude" style={{ marginTop: 12 }} onPress={() => {
+              const text = reviewPrompt(goal, weeks, reviewPlan({ weeks, goal, fitness: { weeklyKm, longestRunKm, vdot, maxHr }, feedback, today }), maxHr, weeklyKm, longestRunKm);
+              const copy = copyText('Schema-controle', text);
+              Linking.openURL('https://claude.ai/new');
+              copy.then((ok) => setCopied(ok ? 'Vraag gekopieerd: plak ze in Claude.' : 'Vraag gedeeld/gedownload: plak ze in Claude.'));
+            }} />
+            {copied ? <Text style={[s.muted, { color: colors.ok, fontWeight: '700' }]}>{copied}</Text> : null}
+          </Card>
+        )}
         {goalHistory.length > 0 && <Text style={s.muted}>Eerdere doelen: {goalHistory.map((g) => g.name).join(', ')}</Text>}
 
         <View style={{ marginTop: 26 }}><Heading size={28}>Loopdagen</Heading></View>
