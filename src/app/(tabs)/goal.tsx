@@ -123,7 +123,7 @@ export default function GoalScreen() {
             <Kicker color={colors.accent}>Onafhankelijke controle</Kicker>
             <Text style={[s.muted, { color: colors.text }]}>Je schema is aangepast. Laat het nu door een onafhankelijke AI (of coach) nakijken: de vraag, mét je nieuwe schema, staat klaar.</Text>
             <Pill solid label="Kopieer vraag en open Claude" style={{ marginTop: 12 }} onPress={() => {
-              const text = reviewPrompt(goal, weeks, reviewPlan({ weeks, goal, fitness: { weeklyKm, longestRunKm, vdot, maxHr }, feedback, today }), maxHr, weeklyKm, longestRunKm);
+              const text = reviewPrompt(goal, weeks, reviewPlan({ weeks, goal, fitness: { weeklyKm, longestRunKm, vdot, maxHr }, feedback, today, maxRunDays: avail.maxRunDays }), maxHr, weeklyKm, longestRunKm);
               const copy = copyText('Schema-controle', text);
               Linking.openURL('https://claude.ai/new');
               copy.then((ok) => setCopied(ok ? 'Vraag gekopieerd: plak ze in Claude.' : 'Vraag gedeeld/gedownload: plak ze in Claude.'));

@@ -17,30 +17,30 @@ describe.each([
 ])('plan for %s', (_n, km, date) => {
   const goal = mk(km, date);
   const weeks = buildPlan(goal, fit, avail, START);
-  const rev = reviewPlan({ weeks, goal, fitness: fit });
+  const rev = reviewPlan({ weeks, goal, fitness: fit, maxRunDays: 4 });
   test('respects every coaching rule', () => {
     const failed = rev.checks.filter((c) => !c.ok).map((c) => `${c.id}: ${c.detail}`);
     expect(failed).toEqual([]);
   });
   test('taper length follows distance', () => {
-    expect(weeks.filter((w) => w.phase === 'taper').length).toBe(profileFor(km).taperWeeks);
+    expect(weeks.filter((w) => w.phase === 'taper').length).toBe(profileFor(km, 4).taperWeeks);
   });
   test('long run stays below the cap', () => {
     const max = Math.max(...weeks.flatMap((w) => w.sessions.filter((s) => s.type === 'long').map((s) => s.km)));
-    expect(max).toBeLessThanOrEqual(profileFor(km).longRunCap);
+    expect(max).toBeLessThanOrEqual(profileFor(km, 4).longRunCap);
   });
 });
 
 test('too short a runway is flagged', () => {
   const goal = mk(42.195, '2027-01-10');
   const weeks = buildPlan(goal, fit, avail, START);
-  expect(reviewPlan({ weeks, goal, fitness: fit }).checks.find((c) => c.id === 'horizon')!.ok).toBe(false);
+  expect(reviewPlan({ weeks, goal, fitness: fit, maxRunDays: 4 }).checks.find((c) => c.id === 'horizon')!.ok).toBe(false);
 });
 
 test('an unrealistic target time is flagged', () => {
   const goal = { ...mk(42.195, '2027-03-21'), targetTimeMin: 170 };
   const weeks = buildPlan(goal, fit, avail, START);
-  expect(reviewPlan({ weeks, goal, fitness: fit }).checks.find((c) => c.id === 'target')!.ok).toBe(false);
+  expect(reviewPlan({ weeks, goal, fitness: fit, maxRunDays: 4 }).checks.find((c) => c.id === 'target')!.ok).toBe(false);
 });
 
 test('repeated pain complaints raise a warning', () => {
@@ -69,4 +69,46 @@ test('foundation weeks are easy, quality continues (shorter) in the taper', () =
   const taper = weeks.filter((w) => w.phase === 'taper');
   expect(taper[0].sessions.some((s) => s.type === 'tempo' || s.type === 'interval')).toBe(true);
   expect(weeks[weeks.length - 1].sessions.some((s) => s.type === 'tempo' || s.type === 'interval')).toBe(false);
+});
+
+describe('marathon plan after the independent review', () => {
+  const goal: Goal = { raceDate: '2027-03-21', distanceKm: 42.195, name: 'Marathon Gent', targetTimeMin: 225, sideRaces: [{ date: '2026-12-27', name: 'Trail', km: 18, priority: 'B' }] };
+  const weeks = buildPlan(goal, fit, avail, START);
+  const all = weeks.flatMap((w) => w.sessions);
+  test('peak volume and long run suit four run days', () => {
+    expect(Math.max(...weeks.map((w) => w.targetKm))).toBeLessThanOrEqual(62);
+    expect(Math.max(...all.filter((s) => s.type === 'long').map((s) => s.km))).toBeLessThanOrEqual(26);
+  });
+  test('long runs include goal-pace work at 5:20/km', () => {
+    expect(all.filter((s) => s.type === 'long' && s.note.includes('5:20')).length).toBeGreaterThanOrEqual(3);
+  });
+  test('quality sessions are defined (warm-up, reps, pace)', () => {
+    all.filter((s) => s.type === 'tempo' || s.type === 'interval').filter((s) => !s.note.startsWith('Test')).forEach((s) => expect(s.note).toMatch(/inlopen/));
+  });
+  test('weekly target equals the sum of its runs, side race included, A-race excluded', () => {
+    weeks.forEach((w) => {
+      const sum = w.sessions.filter((s) => s.type !== 'strength' && s.date !== goal.raceDate).reduce((a, s) => a + s.km, 0);
+      expect(w.targetKm).toBe(Math.round(sum));
+    });
+    expect(weeks[2].sessions.some((s) => s.type === 'race')).toBe(true);
+    expect(weeks[2].sessions.some((s) => s.type === 'long')).toBe(false);
+  });
+  test('week after the trail has no leg strength within 3 days and no intervals on return', () => {
+    expect(all.filter((s) => s.type === 'strength' && s.date >= '2026-12-26' && s.date <= '2026-12-30').every((s) => !s.note.includes('benen'))).toBe(true);
+    expect(weeks[4].sessions.some((s) => s.type === 'interval')).toBe(false);
+    expect(weeks[4].targetKm).toBeLessThanOrEqual(36);
+  });
+  test('race week: no long run, shakeout the day before, no strength in the last 3 days, goal race is the A-race', () => {
+    const last = weeks[weeks.length - 1];
+    expect(last.sessions.some((s) => s.type === 'long')).toBe(false);
+    expect(last.sessions.find((s) => s.date === '2027-03-20')?.note).toMatch(/Shakeout/);
+    expect(last.sessions.some((s) => s.type === 'strength' && s.date >= '2027-03-18')).toBe(false);
+    expect(last.sessions.find((s) => s.type === 'race')?.note).toMatch(/A-wedstrijd/);
+  });
+  test('no leg strength in the last 14 days before the race', () => {
+    expect(all.filter((s) => s.type === 'strength' && s.date >= '2027-03-07').every((s) => !s.note.includes('benen'))).toBe(true);
+  });
+  test('a test race/time trial sits in early February', () => {
+    expect(all.some((s) => s.note.startsWith('Test') && s.date >= '2027-02-01' && s.date <= '2027-02-14')).toBe(true);
+  });
 });

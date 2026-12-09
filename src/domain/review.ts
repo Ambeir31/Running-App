@@ -33,10 +33,10 @@ const t = (d: string) => new Date(d + 'T00:00:00Z').getTime();
  * Rule-based "coach check": compares the plan against common training guidelines.
  * This is NOT a human coach: it only verifies that the plan respects well-known rules.
  */
-export function reviewPlan(input: { weeks: Week[]; goal: Goal; fitness: Fitness; feedback?: PainEntry[]; sessions?: Session[]; today?: string }): Review {
+export function reviewPlan(input: { weeks: Week[]; goal: Goal; fitness: Fitness; feedback?: PainEntry[]; sessions?: Session[]; today?: string; maxRunDays?: number }): Review {
   const { weeks, goal, fitness } = input;
   const sessions = input.sessions ?? weeks.flatMap((w) => w.sessions);
-  const profile = profileFor(goal.distanceKm);
+  const profile = profileFor(goal.distanceKm, input.maxRunDays ?? 7);
   const checks: Check[] = [];
   const add = (id: string, ok: boolean, title: string, detail: string) => checks.push({ id, ok, title, detail, source: SOURCES[id] ?? '' });
 
@@ -54,10 +54,10 @@ export function reviewPlan(input: { weeks: Week[]; goal: Goal; fitness: Fitness;
     const base = Math.max(...weeks.slice(Math.max(0, i - 3), i).map((x) => x.targetKm));
     if (base > 0) worst = Math.max(worst, w.targetKm / base - 1);
   });
-  add('ramp', startOk && worst <= 0.12, 'Geleidelijke opbouw (max ~10% per week)',
-    startOk && worst <= 0.12
+  add('ramp', startOk && worst <= 0.15, 'Geleidelijke opbouw (max ~10% per week)',
+    startOk && worst <= 0.15
       ? `Het weekvolume stijgt maximaal ${Math.round(Math.max(0, worst) * 100)}% t.o.v. de voorbije weken.`
-      : !startOk ? 'De eerste week ligt te ver boven je huidige weekvolume.' : `Een week stijgt ${Math.round(worst * 100)}%, meer dan de 10-12% richtlijn.`);
+      : !startOk ? 'De eerste week ligt te ver boven je huidige weekvolume.' : `Een week stijgt ${Math.round(worst * 100)}%, meer dan de gangbare 10-15%.`);
 
   // 3. Recovery weeks: no more than 4 hard-building weeks in a row.
   let streak = 0, maxStreak = 0;

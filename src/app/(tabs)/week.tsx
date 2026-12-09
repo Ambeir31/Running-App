@@ -18,7 +18,7 @@ const addDays = (d: string, n: number) => new Date(new Date(d + 'T00:00:00Z').ge
 const fmtShort = (d: string) => prettyDate(d).split(' ').slice(1).join(' ');
 
 export default function Schema() {
-  const { weeks, sessionsByDate, moveSession, goal, feedback, weeklyKm, longestRunKm, vdot, maxHr, logs } = usePlan();
+  const { weeks, sessionsByDate, moveSession, goal, feedback, weeklyKm, longestRunKm, vdot, maxHr, logs, avail } = usePlan();
   const [moving, setMoving] = useState<Placed | null>(null);
   const [open, setOpen] = useState(false);
   const [extra, setExtra] = useState(0);
@@ -32,8 +32,8 @@ export default function Schema() {
 
   const fitness = useMemo(() => ({ weeklyKm, longestRunKm, vdot, maxHr }), [weeklyKm, longestRunKm, vdot, maxHr]);
   const review = useMemo(
-    () => reviewPlan({ weeks, goal, fitness, sessions: Object.values(sessionsByDate).flat(), feedback, today }),
-    [weeks, goal, fitness, sessionsByDate, feedback, today]
+    () => reviewPlan({ weeks, goal, fitness, sessions: Object.values(sessionsByDate).flat(), feedback, today, maxRunDays: avail.maxRunDays }),
+    [weeks, goal, fitness, sessionsByDate, feedback, today, avail.maxRunDays]
   );
   const warnings = review.checks.filter((c) => !c.ok);
   const moveDays = moving ? Array.from({ length: 7 }, (_, i) => addDays(addDays(moving.date, -((new Date(moving.date + 'T00:00:00Z').getUTCDay() + 6) % 7)), i)) : [];
@@ -78,6 +78,23 @@ export default function Schema() {
           )}
           <Pill label="Laat door AI nakijken (kopieer vraag)" style={{ marginTop: 14 }} onPress={() => { void copyText('Schema-controle', reviewPrompt(goal, weeks, review, maxHr, weeklyKm, longestRunKm)); Linking.openURL('https://claude.ai/new'); }} />
           <Pill label="Deel schema met coach / fysio" style={{ marginTop: 10 }} onPress={() => shareText('Trainingsschema', planSummary(goal, weeks, review, maxHr, weeklyKm, longestRunKm))} />
+        </Card>
+
+        <Card style={{ marginTop: 14 }}>
+          <Kicker>Spelregels naast de trainingen</Kicker>
+          {[
+            ['Brandstof', 'Oefen op elke lange loop vanaf 20 km en op de wedstrijdtempo-lopen je wedstrijdbrandstof: ongeveer 60 g koolhydraten per uur (gel, drank, banaan). Probeer niets nieuws op wedstrijddag.'],
+            ['Gemiste training', '1 tot 3 dagen gemist: ga gewoon verder, niet inhalen. Een week gemist: hervat op het niveau van de week ervoor. Twee weken of meer: bouw bewust terug en bekijk je doel opnieuw.'],
+            ['Ziek of pijn', 'Bij koorts of ziekte geen training. Pas weer rustig starten na 1 tot 2 dagen zonder klachten. Aanhoudende pijn: rust en laat het nakijken.'],
+            ['Tempo op wedstrijddag', `Start de eerste 5 km iets trager dan je doeltempo en versnel pas in de tweede helft. De testloop in het schema helpt je doeltempo te bevestigen.`],
+            ['Laatste dagen', 'Drie dagen voor de wedstrijd mag je koolhydraatrijker eten en blijven drinken. Geen zware beenkracht de laatste 2 weken.'],
+          ].map(([t, d]) => (
+            <View key={t} style={{ marginTop: 10 }}>
+              <Text style={s.checkTitle}>{t}</Text>
+              <Text style={s.muted}>{d}</Text>
+            </View>
+          ))}
+          <Text style={[s.muted, { marginTop: 10, fontStyle: 'italic' }]}>Algemene richtlijnen, geen persoonlijk medisch of voedingsadvies.</Text>
         </Card>
 
         {cur > 0 && <Pill label={showPast ? 'Verberg eerdere weken' : `Toon ${cur} eerdere week${cur > 1 ? 'en' : ''}`} style={{ marginTop: 14 }} onPress={() => setShowPast((v) => !v)} />}
