@@ -2,10 +2,29 @@ import { feasibility, realisticTimeMin } from './fitness';
 import { profileFor } from './planner';
 import { Fitness, Goal, Session, Week } from './types';
 
-export interface Check { id: string; ok: boolean; title: string; detail: string }
+export interface Check { id: string; ok: boolean; title: string; detail: string; source: string }
 export interface Review { checks: Check[]; passed: number; total: number }
 export interface PainEntry { date: string; pain: string[] }
 
+/** Where each rule comes from (short, shown in the app). */
+export const SOURCES: Record<string, string> = {
+  horizon: 'Gangbare marathonschema\'s duren 12-20 weken (o.a. Hal Higdon: 18 weken voor novice).',
+  ramp: 'Conventie ~10%/week. Onderzoek (Groningen 2008; Damsted 2018 review) vindt geen harde grens, wel risico bij plotse sprongen.',
+  recovery: 'Herstelweek om de 3-4 weken (algemene praktijk, o.a. TrainingPeaks-planbeschrijvingen).',
+  long: 'Lange loop ≤ 3 uur (TrainingPeaks-plannen); Daniels: 25-30% van de week of 150 min bij hoog volume, Higdon-novice gebruikt ~40-50%.',
+  longjump: 'Lange loop groeit 1-2 mijl per week (Higdon-stijl); sprongen > ~10% op één sessie verhogen blessurerisico (Malisoux/Nielsen-cohort).',
+  longtime: 'Lange loop ≤ 3 uur: daarboven weegt blessurerisico zwaarder dan het aerobe voordeel (TrainingPeaks).',
+  specific: 'Piek lange loop 20 mijl (32 km) in de meeste Higdon-schema\'s.',
+  polar: 'Ongeveer 80% rustig / 20% hard bij duursporters (Seiler & Tønnessen 2009; Stöggl & Sperlich 2014/2015).',
+  hr: 'Rustig = zone 2, ~60-75% van je maximale hartslag (Garmin/ACSM-zones).',
+  base: 'Eerst enkele weken rustig volume + steigerungen voor je snelle sessies start (algemene praktijk; Daniels fase I).',
+  spacing: 'Zware dagen scheiden met herstel (Daniels, Pfitzinger).',
+  strength: 'Krachttraining niet op/voor een zware loopdag (algemene praktijk).',
+  taper: 'Afbouw ≤ 21 dagen met 41-60% minder volume, intensiteit en frequentie behouden (Bosquet 2007; meta-analyse 2023).',
+  taperkeep: 'Tijdens de afbouw intensiteit en loopfrequentie behouden (Bosquet 2007).',
+  target: 'Voorspelling via VDOT (Daniels/Gilbert) met afslag bij weinig volume.',
+  pain: 'Aanhoudende pijn: rust en laat het nakijken (sportarts/fysio).',
+};
 const HARD = ['long', 'tempo', 'interval', 'race'];
 const DAY = 86400000;
 const t = (d: string) => new Date(d + 'T00:00:00Z').getTime();
@@ -19,7 +38,7 @@ export function reviewPlan(input: { weeks: Week[]; goal: Goal; fitness: Fitness;
   const sessions = input.sessions ?? weeks.flatMap((w) => w.sessions);
   const profile = profileFor(goal.distanceKm);
   const checks: Check[] = [];
-  const add = (id: string, ok: boolean, title: string, detail: string) => checks.push({ id, ok, title, detail });
+  const add = (id: string, ok: boolean, title: string, detail: string) => checks.push({ id, ok, title, detail, source: SOURCES[id] ?? '' });
 
   // 1. Enough preparation time.
   add('horizon', weeks.length >= profile.minWeeks, 'Voldoende voorbereidingstijd',
@@ -59,6 +78,21 @@ export function reviewPlan(input: { weeks: Week[]; goal: Goal; fitness: Fitness;
       ? `De langste duurloop is ${maxLong} km (limiet voor deze afstand ${profile.longRunCap} km) en blijft onder ~45% van je week.`
       : 'Een lange duurloop is te lang voor deze afstand of neemt te veel van de week in.');
 
+  // 4b. Long run: duration ≤ 3 h and no sudden jumps (≤ ~3 km above the longest run of the previous 4 weeks).
+  const lng = longs.map((x) => ({ ...x, min: x.s.km * (x.s.paceRange ? (x.s.paceRange[0] + x.s.paceRange[1]) / 2 : 6) }));
+  const maxMin = Math.max(0, ...lng.map((x) => x.min));
+  add('longtime', maxMin <= 180, 'Lange loop hoogstens 3 uur', maxMin <= 180 ? `De langste loop duurt ongeveer ${Math.round(maxMin)} min (max 180).` : `De langste loop duurt ongeveer ${Math.round(maxMin)} min; boven 3 uur weegt het risico zwaarder dan het voordeel.`);
+  let worstJump = 0;
+  longs.forEach((x, i) => {
+    const prev = [fitness.longestRunKm, ...longs.slice(Math.max(0, i - 4), i).map((y) => y.s.km)];
+    worstJump = Math.max(worstJump, x.s.km - Math.max(...prev));
+  });
+  add('longjump', worstJump <= 3, 'Lange loop groeit geleidelijk', worstJump <= 3 ? `Een lange loop is hoogstens ${Math.max(0, Math.round(worstJump))} km langer dan de langste van de voorbije weken.` : `Een lange loop is ${Math.round(worstJump)} km langer dan de voorbije weken: te grote sprong.`);
+
+  // 4c. Foundation weeks without quality sessions.
+  const earlyQuality = weeks.slice(0, 3).some((w) => w.sessions.some((x) => x.type === 'tempo' || x.type === 'interval'));
+  add('base', !earlyQuality || weeks.length < 6, 'Eerst een basis, dan snelle sessies', earlyQuality ? 'Er staan al tempo/intervallen in de eerste 3 weken.' : 'De eerste 3 weken zijn rustig volume met steigerungen; snelle sessies volgen daarna.');
+
   // 5. Specific preparation for half and marathon: long run reaches ≥ 60% of race distance.
   if (goal.distanceKm >= 20) {
     const need = Math.min(profile.longRunCap * 0.8, goal.distanceKm * 0.6);
@@ -94,6 +128,15 @@ export function reviewPlan(input: { weeks: Week[]; goal: Goal; fitness: Fitness;
   const lastKm = weeks.length ? weeks[weeks.length - 1].targetKm : 0;
   const taperOk = weeks.length < profile.minWeeks || (taperWeeks.length >= profile.taperWeeks && lastKm <= peak * 0.65);
   add('taper', taperOk, 'Afbouw voor de wedstrijd', taperOk ? `${profile.taperWeeks} week${profile.taperWeeks > 1 ? 'en' : ''} afbouw; laatste week ${lastKm} km (piek ${peak} km).` : 'De afbouw voor de wedstrijd is te kort of te zwaar.');
+
+  // 9b. Taper keeps frequency (run days) like the weeks before.
+  if (taperWeeks.length > 1 && weeks.length >= profile.minWeeks) {
+    const cnt = (w: Week) => w.sessions.filter((x) => x.km > 0 && x.type !== 'strength' && x.type !== 'race').length;
+    const before = weeks.filter((w) => w.phase !== 'taper').slice(-2).map(cnt);
+    const inTaper = taperWeeks.slice(0, -1).map(cnt);
+    const ok = inTaper.every((c) => c >= Math.min(...before) - 0);
+    add('taperkeep', ok, 'Loopfrequentie blijft in de afbouw', ok ? 'In de afbouw loop je even vaak, maar korter.' : 'In de afbouw vallen loopdagen weg; behoud de frequentie en verkort de sessies.');
+  }
 
   // 10. Feasibility of the target time.
   if (goal.targetTimeMin && fitness.vdot) {

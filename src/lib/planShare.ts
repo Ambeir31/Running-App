@@ -14,7 +14,7 @@ export function planSummary(goal: Goal, weeks: Week[], review: Review, maxHr: nu
   lines.push(`Startniveau: ${weeklyKm} km/week, langste loop ${longestRunKm} km, max. hartslag ${maxHr} bpm`);
   lines.push('');
   lines.push(`Automatische controle: ${review.passed}/${review.total} in orde`);
-  review.checks.forEach((c) => lines.push(`${c.ok ? '[ok]  ' : '[let op]'} ${c.title}: ${c.detail}`));
+  review.checks.forEach((c) => lines.push(`${c.ok ? '[ok]  ' : '[let op]'} ${c.title}: ${c.detail} (bron: ${c.source})`));
   lines.push('');
   weeks.forEach((w, i) => {
     lines.push(`Week ${i + 1} (${w.start}) · ${PHASE_LABEL[w.phase]} · ${w.targetKm} km`);

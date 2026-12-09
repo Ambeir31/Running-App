@@ -61,3 +61,12 @@ test('progress counts logged runs and improves the prediction with volume', () =
   expect(p.nowPredMin).toBeLessThanOrEqual(p.startPredMin);
   expect(p.weekly[0].done).toBeGreaterThan(0);
 });
+
+test('foundation weeks are easy, quality continues (shorter) in the taper', () => {
+  const goal = mk(42.195, '2027-03-21');
+  const weeks = buildPlan(goal, fit, avail, START);
+  expect(weeks.slice(0, 3).some((w) => w.sessions.some((s) => s.type === 'tempo' || s.type === 'interval'))).toBe(false);
+  const taper = weeks.filter((w) => w.phase === 'taper');
+  expect(taper[0].sessions.some((s) => s.type === 'tempo' || s.type === 'interval')).toBe(true);
+  expect(weeks[weeks.length - 1].sessions.some((s) => s.type === 'tempo' || s.type === 'interval')).toBe(false);
+});

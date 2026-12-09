@@ -58,3 +58,12 @@ De kaart vult het hele scherm (3D-kaart via MapLibre met OpenFreeMap; wisselen t
 - **Schema**: huidige week + 3 volgende weken (meer weken met één tik), volumegrafiek van het hele plan, **Coachcontrole** (automatische toets aan trainingsrichtlijnen: opbouw ≤ 10%/week, herstelweken, lange loop, 80/20, afbouw, kracht, haalbaarheid streeftijd) en een knop om het schema te delen met een coach/fysio. De controle vervangt geen erkende coach of arts.
 - **Voortgang**: % van de weg, voorspelde eindtijd (start / nu / doel), volume gepland vs gedaan, langste loop, mijlpalen. Vult zich met wat je logt.
 - **Doel**: kies 5 km, 10 km, halve marathon, marathon, trail of eigen afstand, met datum en streeftijd; het schema wordt opnieuw opgebouwd.
+
+### Waarop het schema steunt
+Het schema volgt algemeen bekende richtlijnen; de app toont per controle de bron. Belangrijkste:
+- Tempo's en voorspellingen: VDOT-model van Daniels/Gilbert (*Daniels' Running Formula*).
+- Ongeveer 80% rustig / 20% hard: Seiler & Tønnessen (2009), Stöggl & Sperlich (2014, 2015).
+- Afbouw (taper): 41-60% minder volume over ≤ 21 dagen, intensiteit en frequentie behouden: Bosquet e.a. (2007), meta-analyse 2023.
+- Lange loop ≤ 3 uur, geleidelijk +1-2 mijl per week, piek ~20 mijl: o.a. Hal Higdon en TrainingPeaks-plannen; Daniels geeft 25-30% van de week / 150 min bij hoog volume (bronnen verschillen).
+- 10%-regel: een conventie; onderzoek (Groningen 2008, Damsted 2018) vindt geen harde grens, wel risico bij plotse sprongen per sessie.
+Dit blijft een automatische toets, geen vervanging van een coach, sportarts of fysio.

@@ -68,6 +68,7 @@ export default function Schema() {
                   <View style={{ flex: 1 }}>
                     <Text style={s.checkTitle}>{c.title}</Text>
                     <Text style={s.muted}>{c.detail}</Text>
+                    {c.source ? <Text style={s.src}>Bron: {c.source}</Text> : null}
                   </View>
                 </View>
               ))}
@@ -135,6 +136,7 @@ const s = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 },
   cardTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
   checkTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  src: { color: colors.accentSoft, fontSize: 12, marginTop: 3, lineHeight: 16, fontStyle: 'italic' },
   chev: { color: colors.muted, fontSize: 18 },
   badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, padding: 10, marginTop: 8, borderWidth: 1, borderColor: colors.line },

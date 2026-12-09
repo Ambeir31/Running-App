@@ -88,7 +88,7 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
     const raceDays = new Set(sessions.map((s) => s.date));
     const runCandidates = week.filter((d) => avail.runDays.includes(d.getUTCDay()) && !raceDays.has(iso(d)) && !isBlockedForRun(d));
     const runDays = spread(runCandidates, avail.maxRunDays ?? 5);
-    sessions.push(...distribute(runDays, weekKm, phase, fitness, i, raceInWeek || raceLastWeek, paces, hr, profile, i / buildWeeks, recovery));
+    sessions.push(...distribute(runDays, weekKm, phase, fitness, i, raceInWeek || raceLastWeek, paces, hr, profile, i / buildWeeks, recovery, weeksLeft === 1));
 
     // Strength: 2-3x/week, never on race day, never the day before a hard run, not on a hard day.
     const hardDates = new Set(sessions.filter((s) => ['long', 'tempo', 'interval', 'race'].includes(s.type)).map((s) => s.date));
@@ -115,7 +115,7 @@ export function buildPlan(goal: Goal, fitness: Fitness, avail: Availability, tod
 function distribute(
   days: Date[], km: number, phase: Week['phase'], f: Fitness, idx: number, noQuality: boolean,
   paces: ReturnType<typeof trainingPaces> | undefined, hr: ReturnType<typeof hrZones> | undefined,
-  profile: Profile, progress: number, recovery: boolean
+  profile: Profile, progress: number, recovery: boolean, finalWeek: boolean
 ): Session[] {
   if (days.length === 0) return [];
   const sessions: Session[] = [];
@@ -123,7 +123,10 @@ function distribute(
   const longTarget = f.longestRunKm + (profile.longRunCap * 0.9 - f.longestRunKm) * Math.min(1, progress);
   const rawLong = Math.max(f.longestRunKm, km * 0.35, longTarget) * (recovery ? 0.75 : 1);
   const longKm = noQuality && days.length < 3 ? 0 : Math.min(profile.longRunCap, km * 0.45, rawLong);
-  const quality = !noQuality && days.length >= 3 && phase !== 'taper';
+  // Quality work starts after 3 foundation weeks (easy running + strides) and continues, shorter, during the taper
+  // (taper research: cut volume, keep intensity and frequency). Never in the race week itself.
+  const quality = !noQuality && days.length >= 3 && idx >= 3 && !finalWeek;
+  const strides = !quality && !noQuality && idx < 3 && days.length >= 3 && phase !== 'taper';
   const last = days[days.length - 1];
   const hasLong = longKm > 0;
   const n = hasLong ? days.length - 1 : days.length;
@@ -142,7 +145,8 @@ function distribute(
         paceRange: paces ? (interval ? [paces.interval, paces.interval * 1.03] : [paces.tempo, paces.tempo * 1.03]) : undefined,
       });
     } else {
-      sessions.push({ date: iso(d), type: 'easy', km: Math.round(remaining / n), note: 'Rustige duurloop', paceRange: easyRange, hrCeiling: easyHr });
+      const withStrides = strides && k === Math.floor(n / 2);
+      sessions.push({ date: iso(d), type: 'easy', km: Math.round(remaining / n), note: withStrides ? 'Rustige duurloop + 4-6 steigerungen (20 s vlot, volledig herstel)' : 'Rustige duurloop', paceRange: easyRange, hrCeiling: easyHr });
     }
   });
   return sessions;
