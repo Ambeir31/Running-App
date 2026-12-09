@@ -108,8 +108,8 @@ describe('marathon plan after the independent review', () => {
   test('no leg strength in the last 14 days before the race', () => {
     expect(all.filter((s) => s.type === 'strength' && s.date >= '2027-03-07').every((s) => !s.note.includes('benen'))).toBe(true);
   });
-  test('a test race/time trial sits in early February', () => {
-    expect(all.some((s) => s.note.startsWith('Test') && s.date >= '2027-02-01' && s.date <= '2027-02-14')).toBe(true);
+  test('a test race/time trial sits in January (week 7, before the MP blocks)', () => {
+    expect(all.some((s) => s.note.startsWith('Test') && s.date >= '2027-01-04' && s.date <= '2027-01-31')).toBe(true);
   });
 });
 

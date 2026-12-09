@@ -175,7 +175,7 @@ interface Ctx {
 }
 
 /** A defined quality session: warm-up, main set with pace and recovery, cool-down. */
-function qualitySession(kind: 'tempo' | 'interval' | 'fartlek', km: number, paces: Paces | undefined): { note: string; pace?: [number, number]; type: 'tempo' | 'interval' } {
+function qualitySession(kind: 'tempo' | 'interval' | 'fartlek', km: number, paces: Paces | undefined, progress = 0, hrRange = '166-174'): { note: string; pace?: [number, number]; type: 'tempo' | 'interval' } {
   const wc = km >= 11 ? 2 : 1.5;
   const main = Math.max(2, km - 2 * wc);
   const fmt = (m?: number) => (m ? `${fmtPace(m)}/km` : 'tempo naar gevoel');
@@ -186,9 +186,10 @@ function qualitySession(kind: 'tempo' | 'interval' | 'fartlek', km: number, pace
   if (kind === 'fartlek') {
     return { type: 'tempo', pace: paces ? [paces.tempo, paces.tempo * 1.04] : undefined, note: `${wc} km inlopen · 6× 2 min vlot (${fmt(paces?.tempo)}) / 2 min rustig · ${wc} km uitlopen (speels, geen piste nodig)` };
   }
-  const blocks = main >= 6 ? 2 : 1;
+  // Progression: 2 blocks first, 3 shorter-rest blocks later in the build (e.g. 3×3 km -> 3×4 km as the session grows).
+  const blocks = main >= 7.5 && progress >= 0.45 ? 3 : main >= 6 ? 2 : 1;
   const b = Math.round((main / blocks) * 2) / 2;
-  return { type: 'tempo', pace: paces ? [paces.tempo, paces.tempo * 1.03] : undefined, note: `${wc} km inlopen · ${blocks}× ${b} km op ${fmt(paces?.tempo)} (hartslag op gevoel)${blocks > 1 ? ', 2 min rustig tussen de blokken' : ''} · ${wc} km uitlopen` };
+  return { type: 'tempo', pace: paces ? [paces.tempo, paces.tempo * 1.03] : undefined, note: `${wc} km inlopen · ${blocks}× ${b} km op ${fmt(paces?.tempo)} (hartslag ±${hrRange} bpm, op gevoel)${blocks > 1 ? ', 2 min rustig tussen de blokken' : ''} · ${wc} km uitlopen` };
 }
 
 function distribute(c: Ctx): Session[] {
@@ -200,7 +201,7 @@ function distribute(c: Ctx): Session[] {
   const rawLong = Math.max(f.longestRunKm, km * 0.35, longTarget) * (c.recovery ? 0.75 : 1);
   const longKm = c.noLong || days.length < 2 ? 0 : Math.min(profile.longRunCap, km * profile.longShare, rawLong, c.longCap);
   // Quality work starts after 3 foundation weeks (easy + strides) and continues, shorter, in the taper.
-  const testWeek = c.goalKm >= 21 && c.weeksLeft === profile.taperWeeks + 4 && !c.recovery && !c.noQuality;
+  const testWeek = c.goalKm >= 21 && c.weeksLeft === profile.taperWeeks + 6 && !c.recovery && !c.noQuality;
   const quality = !c.noQuality && days.length >= 3 && idx >= 3;
   const strides = !quality && !c.noQuality && idx < 3 && days.length >= 3 && phase !== 'taper';
   const hasLong = longKm > 0;
@@ -213,7 +214,7 @@ function distribute(c: Ctx): Session[] {
 
   days.forEach((d, k) => {
     if (hasLong && d === last) {
-      const mpWindow = c.goalKm >= 21 && c.goalPace && c.weeksLeft > profile.taperWeeks && c.weeksLeft <= profile.taperWeeks + 7 && longKm >= 16 && !c.returnWeek;
+      const mpWindow = !testWeek && c.goalKm >= 21 && c.goalPace && c.weeksLeft > profile.taperWeeks && c.weeksLeft <= profile.taperWeeks + 7 && longKm >= 16 && !c.returnWeek;
       const mp = mpWindow ? Math.min(c.recovery ? 8 : 14, Math.max(6, Math.round(longKm * 0.4))) : 0;
       let note = mp ? `Lange duurloop: rustig, de laatste ${mp} km op wedstrijdtempo (${fmtPace(c.goalPace as number)}/km; hartslag 150-165 bpm is daar normaal, de limiet van ${easyHr ?? 149} geldt voor het rustige deel)` : 'Rustige lange duurloop';
       if (longKm >= 18 && easyHr && !mp) note += `. Hartslag mag in het laatste derde licht oplopen (tot ~${easyHr + 6} bpm, cardiale drift)`;
@@ -224,11 +225,11 @@ function distribute(c: Ctx): Session[] {
         sessions.push({ date: iso(d), type: 'tempo', km: 9, note: 'Test: 5 km-tijdrit (2 km inlopen, 5 km vol maar gecontroleerd, 2 km uitlopen). Richtlijn (Daniels/Riegel): marathontempo ≈ je 5 km-tempo + 30 tot 40 s/km (bv. 22:00 op 5 km = 4:24/km → ±4:55-5:05/km voor een goed getrainde loper; met weinig volume eerder het trage einde). Ligt dat ver van je doeltempo, pas je doeltempo aan.', paceRange: paces ? [paces.tempo, paces.tempo * 1.03] : undefined });
         return;
       }
-      const q = qualitySession(qKind, Math.round(remaining / n), paces);
+      const q = qualitySession(qKind, Math.round(remaining / n), paces, c.progress, hr ? `${Math.round(hr.z5[1] * 0.84)}-${Math.round(hr.z5[1] * 0.88)}` : undefined);
       sessions.push({ date: iso(d), type: q.type, km: Math.round(remaining / n), note: q.note, paceRange: q.pace });
     } else {
       const withStrides = (strides && k === Math.floor(n / 2)) || (!strides && idx >= 3 && !c.noQuality && k === 0 && days.length >= 3 && phase !== 'taper');
-      sessions.push({ date: iso(d), type: 'easy', km: Math.round(remaining / n), note: withStrides ? 'Rustige duurloop + 4-6 steigerungen (20 s vlot, volledig herstel)' : 'Rustige duurloop', paceRange: easyRange, hrCeiling: easyHr });
+      sessions.push({ date: iso(d), type: 'easy', km: Math.round(remaining / n), note: withStrides ? (idx === 1 ? 'Rustige duurloop op een glooiend parcours + 6× 10 s heuvelsprint (steil, krachtig, wandel terug): bouwt kuit- en peeskracht en excentrische tolerantie op voor de latere lange lopen' : 'Rustige duurloop + 4-6 steigerungen (20 s vlot, volledig herstel)') : 'Rustige duurloop', paceRange: easyRange, hrCeiling: easyHr });
     }
   });
   return sessions;
