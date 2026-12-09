@@ -1,45 +1,52 @@
 import { buildPlan } from '../src/domain/planner';
-import { fmtTime, predictTimeMin, realisticMarathonMin, vdotFromRace } from '../src/domain/fitness';
+import { feasibility, fmtGoalTime, parseTime, predictTimeMin, realisticTimeMin, vdotFromRace } from '../src/domain/fitness';
 import { hrZones } from '../src/domain/hrzones';
-import { Availability, Goal, Session } from '../src/domain/types';
+import { carefulReasons, COMPLAINTS, focusFor, isCareful, LEVELS } from '../src/domain/health';
+import { DEFAULT_FOCUS, STRENGTH_FOCUS } from '../src/domain/strength';
+import { Availability, Goal, GOAL_PRESETS, Session } from '../src/domain/types';
 import { daysUntil, prettyDate, toIso, todayIso, weekdayShort } from '../src/lib/dates';
 import { hrText, paceText, TYPE_LABEL } from '../src/lib/describe';
+import { neutralData, newId, normalize, ProfileList, Stored } from '../src/state/profiles';
 
 interface Feedback { date: string; type: string; rpe: number; fatigue: number; pain: string[]; note: string }
-interface Stored { goal: Goal; avail: Availability; maxHr: number; weeklyKm: number; longestRunKm: number; vdot: number; moves: Record<string, string>; feedback: Feedback[] }
 type Placed = Session & { origDate: string };
 
-const KEY = 'running-coach/v1';
-const DEFAULTS: Stored = {
-  goal: { raceDate: '2027-03-21', distanceKm: 42.195, name: 'Marathon Gent', targetTimeMin: 225, sideRaces: [{ date: '2026-12-27', name: 'Trailrun Bastenaken', km: 18, priority: 'B' }] },
-  avail: { runDays: [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: 4, strengthPerWeek: 2 },
-  maxHr: 198, weeklyKm: 35, longestRunKm: 17, vdot: vdotFromRace(8360, 35.5), moves: {}, feedback: [],
-};
+// The first profile keeps the original key, so data saved before profiles existed stays untouched.
+const META_KEY = 'running-coach/profiles';
+const keyOf = (id: string) => (id === 'main' ? 'running-coach/v1' : `running-coach/profile/${id}`);
 
 // localStorage may be missing or throw in a sandboxed frame: fall back to memory.
-let memory: string | null = null;
-function load(): Stored {
-  try {
-    const raw = localStorage.getItem(KEY) ?? memory;
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
-  } catch { /* ignore */ }
-  return { ...DEFAULTS };
-}
-let state: Stored = load();
-function save() {
-  const raw = JSON.stringify(state);
-  memory = raw;
-  try { localStorage.setItem(KEY, raw); } catch { /* ignore */ }
+const memory = new Map<string, string>();
+const store = {
+  get(k: string): string | null { try { return localStorage.getItem(k) ?? memory.get(k) ?? null; } catch { return memory.get(k) ?? null; } },
+  set(k: string, v: string) { memory.set(k, v); try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+  del(k: string) { memory.delete(k); try { localStorage.removeItem(k); } catch { /* ignore */ } },
+};
+const parse = (raw: string | null): unknown => { try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
+
+let meta: ProfileList = (() => {
+  const m = parse(store.get(META_KEY)) as ProfileList | null;
+  return m?.list?.length ? m : { active: 'main', list: [{ id: 'main', name: 'Mijn profiel' }] };
+})();
+let state: Stored = normalize(parse(store.get(keyOf(meta.active))), todayIso());
+let picked = false; // every start begins with the profile picker
+const saveMeta = () => store.set(META_KEY, JSON.stringify(meta));
+function save() { store.set(keyOf(meta.active), JSON.stringify(state)); }
+function loadProfile(id: string, fresh?: Stored) {
+  meta = { ...meta, active: id }; saveMeta();
+  state = fresh ?? normalize(parse(store.get(keyOf(id))), todayIso());
+  if (fresh) save();
 }
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 const PARTS = ['Kuit', 'Scheen', 'Enkel', 'Knie', 'Heup', 'Rug', 'Voet'];
+const fbs = () => state.feedback as unknown as Feedback[];
 let moving: Placed | null = null;
 let fb = { rpe: 5, fatigue: 3, pain: [] as string[] };
 
 function plan() {
-  const weeks = buildPlan(state.goal, { weeklyKm: state.weeklyKm, longestRunKm: state.longestRunKm, vdot: state.vdot, maxHr: state.maxHr }, state.avail, todayIso());
+  const weeks = buildPlan(state.goal, { weeklyKm: state.weeklyKm, longestRunKm: state.longestRunKm, vdot: state.vdot, maxHr: state.maxHr, careful: isCareful(state.health) }, state.avail, todayIso());
   const byDate: Record<string, Placed[]> = {};
   weeks.flatMap((w) => w.sessions).forEach((x) => {
     const date = state.moves[`${x.date}|${x.type}`] ?? x.date;
@@ -105,20 +112,124 @@ function viewWeek(): string {
   return h;
 }
 
+// ---- form state (survives re-renders; text inputs are read back before every render) ----
+const num = (t: unknown) => { const n = parseFloat(String(t ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+type Form = Record<string, string> & { kind?: string; rkm?: string };
+let form: Form = {};
+let ftoggle = { days: 4, level: 'recreational', complaints: [] as string[], medical: false, sPer: 2, focus: ['legs', 'core', 'ankle'] as string[], focusTouched: false };
+let formMsg = '';
+function snap() { document.querySelectorAll<HTMLInputElement>('[data-f]').forEach((el) => { form[el.dataset.f!] = el.value; }); }
+function restore() { document.querySelectorAll<HTMLInputElement>('[data-f]').forEach((el) => { const v = form[el.dataset.f!]; if (v !== undefined) el.value = v; }); }
+const inp = (k: string, label: string, ph = '', type = 'text') => `<label class="field">${esc(label)}<input data-f="${k}" type="${type}" placeholder="${esc(ph)}" inputmode="${type === 'text' ? 'decimal' : 'text'}"></label>`;
+const toggles = (items: { id: string; label: string }[], on: (id: string) => boolean, attr: string, small = false) =>
+  `<div class="wrap">${items.map((i) => pill(i.label, `data-${attr}="${esc(i.id)}"`, `${on(i.id) ? 'active' : ''} ${small ? 'small' : ''}`)).join('')}</div>`;
+
+const healthBlock = (health: { level: string; complaints: string[]; medical: boolean; age?: number }, a: { level: string; compl: string; med: string }) => {
+  let h = `<div class="label">Loopervaring</div>${toggles(LEVELS, (id) => health.level === id, a.level)}<div class="muted">${esc(LEVELS.find((l) => l.id === health.level)?.hint ?? '')}</div>`;
+  h += `<div class="label">Klachten</div>${toggles(COMPLAINTS, (id) => health.complaints.includes(id), a.compl, true)}`;
+  h += `<div class="label">Heeft een arts je ooit hart- of bloeddrukproblemen genoemd, of krijg je pijn op de borst of duizeligheid bij inspanning?</div><div class="wrap">${pill('Nee', `data-${a.med}="0"`, health.medical ? '' : 'active')}${pill('Ja of onzeker', `data-${a.med}="1"`, health.medical ? 'active' : '')}</div>`;
+  if (health.medical) h += `<div class="muted warn">Overleg eerst met je huisarts voor je met dit schema begint. De app maakt het voorzichtig, maar vervangt geen medisch advies.</div>`;
+  if (isCareful(health as never)) h += `<div class="muted">Voorzichtig schema door: ${esc(carefulReasons(health as never).join(', '))}: langere opbouw, iets lager maximaal volume en geen harde intervallen.</div>`;
+  return h;
+};
+
+function goalFields(): string {
+  const kind = form.kind ?? 'custom';
+  let h = `<div class="label">Doel</div>${toggles(GOAL_PRESETS.map((p) => ({ id: p.kind, label: p.label })), (id) => kind === id, 'kind', true)}`;
+  h += inp('gname', 'Naam', 'bv. Stadsloop') + `<div class="row">${inp('gkm', 'Afstand (km)')}${inp('gdate', 'Wedstrijddatum', '', 'date')}</div>` + inp('gtime', 'Streeftijd (optioneel)', 'u:mm of mm:ss');
+  return h;
+}
+function readGoal(): { goal?: Goal; error?: string } {
+  snap();
+  const dist = num(form.gkm), date = form.gdate ?? '', today = todayIso();
+  const t = form.gtime?.trim() ? parseTime(form.gtime, dist) : undefined;
+  if (!dist || dist < 1 || dist > 120) return { error: 'Kies een afstand tussen 1 en 120 km.' };
+  if (!date || date <= today) return { error: 'Kies een wedstrijddatum in de toekomst.' };
+  if (form.gtime?.trim() && !t) return { error: 'Streeftijd niet begrepen (bv. 3:45 of 45:00).' };
+  const preset = GOAL_PRESETS.find((p) => p.kind === form.kind);
+  return { goal: { raceDate: date, distanceKm: dist, kind: (form.kind as Goal['kind']) ?? 'custom', name: form.gname?.trim() || preset?.label || 'Mijn doel', targetTimeMin: t, sideRaces: [] } };
+}
+function choosePreset(kind: string) {
+  snap(); const p = GOAL_PRESETS.find((x) => x.kind === kind)!;
+  form.kind = kind; form.gkm = String(Math.round(p.km * 1000) / 1000); form.gtime = '';
+  if (!form.gname || GOAL_PRESETS.some((x) => x.label === form.gname)) form.gname = p.label;
+}
+
+// ---- profile picker (Netflix style) ----
+const TINTS = ['#2F4A3A', '#4F7A5E', '#B8A27A', '#7A6F63', '#9A3B2E', '#3E5C76'];
+function viewProfiles(): string {
+  let h = `<div class="center"><div class="kicker">Running coach</div><h1>Wie loopt er?</h1><div class="muted">Elk profiel heeft een eigen schema, doel en gegevens.</div></div><div class="grid">`;
+  meta.list.forEach((p, i) => {
+    h += `<button class="tile" data-pick="${esc(p.id)}"><span class="avatar${p.id === meta.active ? ' cur' : ''}" style="background:${TINTS[i % TINTS.length]}">${esc((p.name.trim()[0] ?? '?').toUpperCase())}</span><span class="tname">${esc(p.name)}</span></button>`;
+  });
+  h += `<button class="tile" data-addprofile><span class="avatar add">+</span><span class="tname">Profiel toevoegen</span></button></div>`;
+  if (adding) h += `<label class="field">Naam<input data-f="pname" placeholder="bv. Sam"></label>${pill('Maak profiel', 'data-createprofile', 'active')}${pill('Annuleren', 'data-canceladd', 'muted-pill')}`;
+  return h;
+}
+let adding = false;
+let delConfirm = false;
+
+// ---- welcome: a new person enters their own data first ----
+function viewWelcome(): string {
+  const t = ftoggle;
+  let h = `<div class="kicker">Welkom · ${esc(meta.list.find((p) => p.id === meta.active)?.name ?? '')}</div><h1>Jouw schema</h1><div class="muted">Vul in wie je nu bent en wat je wil bereiken. Alles blijft op dit toestel.</div>`;
+  h += `<h2>1 · Jij nu</h2><div class="row">${inp('wk', 'Km per week', 'bv. 25')}${inp('lr', 'Langste loop (km)', 'bv. 10')}</div><div class="row">${inp('hr', 'Max. hartslag (optioneel)', 'gemeten')}${inp('age', 'Of leeftijd', 'schat 220 − leeftijd')}</div>`;
+  h += `<div class="label">Loopdagen per week</div><div class="wrap">${[2, 3, 4, 5].map((n) => pill(`${n}×`, `data-wdays="${n}"`, t.days === n ? 'active' : '')).join('')}</div>`;
+  h += `<h2>2 · Gezondheid en niveau</h2><div class="muted">Het schema past zich hieraan aan.</div>` + healthBlock({ level: t.level, complaints: t.complaints, medical: t.medical }, { level: 'wlevel', compl: 'wcompl', med: 'wmed' });
+  h += `<h2>3 · Krachttraining</h2><div class="wrap">${[0, 1, 2, 3].map((n) => pill(n === 0 ? 'Geen' : `${n}× per week`, `data-wstr="${n}"`, t.sPer === n ? 'active' : '')).join('')}</div>`;
+  if (t.sPer > 0) h += `<div class="label">Waarop wil je focussen?</div>${toggles(STRENGTH_FOCUS, (id) => t.focus.includes(id), 'wfocus', true)}`;
+  h += `<h2>4 · Recente wedstrijd</h2><div class="muted">Optioneel maar nauwkeuriger. Zonder resultaat maakt de app een voorzichtige schatting.</div><div class="wrap">${[['5', '5 km'], ['10', '10 km'], ['21.0975', 'Halve'], ['42.195', 'Marathon']].map(([k, l]) => pill(l, `data-wrace="${k}"`, form.rkm === k ? 'active small' : 'small')).join('')}</div>${inp('rtime', 'Tijd', 'bv. 25:30 of 1:45:00')}`;
+  h += `<h2>5 · Jouw doel</h2>${goalFields()}`;
+  if (formMsg) h += `<div class="muted warn">${esc(formMsg)}</div>`;
+  h += `${pill('Bouw mijn schema', 'data-startplan', 'active')}<div class="muted" style="margin-top:12px">Dit is een regelgebaseerd schema, geen vervanging van een coach of arts.</div>`;
+  return h;
+}
+function startPlan() {
+  snap();
+  const wk = num(form.wk), lr = num(form.lr), t = ftoggle;
+  const rkm = num(form.rkm), rmin = form.rtime?.trim() ? parseTime(form.rtime, rkm) : undefined;
+  const g = readGoal();
+  const err = wk <= 0 || wk > 200 ? 'Vul in hoeveel kilometer je nu per week loopt.' : lr <= 0 || lr > 100 ? 'Vul je langste recente loop in.'
+    : form.hr && (num(form.hr) < 120 || num(form.hr) > 230) ? 'Max. hartslag lijkt onwaarschijnlijk (120–230).'
+    : form.rtime?.trim() && (!rkm || !rmin) ? 'Kies de afstand en een tijd zoals 25:30 voor je recente wedstrijd.'
+    : g.error ?? (t.sPer > 0 && t.focus.length === 0 ? 'Kies minstens één krachtfocus of zet kracht op Geen.' : '');
+  if (err || !g.goal) { formMsg = err; snap(); render(); return; }
+  formMsg = '';
+  state = {
+    ...state, goal: g.goal, goalHistory: [], moves: {}, feedback: [], logs: {}, planStart: todayIso(),
+    maxHr: num(form.hr) || (num(form.age) ? 220 - num(form.age) : 190), weeklyKm: wk, longestRunKm: lr,
+    vdot: rmin && rkm ? vdotFromRace(rkm * 1000, rmin) : Math.max(30, Math.min(46, 30 + wk * 0.2)),
+    avail: { runDays: [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: t.days, strengthPerWeek: t.sPer, strengthFocus: t.focus as never },
+    health: { age: num(form.age) || undefined, level: t.level as never, complaints: t.complaints, medical: t.medical }, onboarded: true,
+  };
+  save(); form = {}; location.hash = 'vandaag'; render();
+}
+
 function viewGoal(): string {
   const { avail, goal } = state;
   const z = hrZones(state.maxHr);
-  let h = `<h1>Doel</h1><div class="card dark"><div class="light">${esc(goal.name)}</div><div class="huge">${goal.targetTimeMin ? fmtTime(goal.targetTimeMin) : '—'}</div>`;
-  h += `<div class="light">Berekend potentieel: ${fmtTime(realisticMarathonMin(state.vdot, state.weeklyKm, state.longestRunKm))} (zuiver ${fmtTime(predictTimeMin(state.vdot, 42195))})</div>`;
-  h += `<div class="row">${pill('−5 min', 'data-target="-5"', 'on-dark')}${pill('+5 min', 'data-target="5"', 'on-dark')}</div></div>`;
+  const real = realisticTimeMin(state.vdot, goal.distanceKm, state.weeklyKm, state.longestRunKm);
+  let h = `<h1>Doel</h1><div class="card dark"><div class="light">${esc(goal.name ?? '')}</div><div class="huge">${goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, goal.distanceKm) : '—'}</div>`;
+  h += `<div class="light">${Math.round(goal.distanceKm * 10) / 10} km · ${esc(goal.raceDate)} · nog ${Math.max(0, daysUntil(goal.raceDate))} dagen</div>`;
+  h += `<div class="light">Berekend potentieel: ${fmtGoalTime(real, goal.distanceKm)} (zuiver ${fmtGoalTime(predictTimeMin(state.vdot, goal.distanceKm * 1000), goal.distanceKm)})</div></div>`;
+  h += `<h2>Doel aanpassen</h2><div class="muted">Het schema wordt opnieuw opgebouwd rond dit doel.</div>${goalFields()}`;
+  if (formMsg) h += `<div class="muted warn">${esc(formMsg)}</div>`;
+  h += pill('Doel opslaan en schema bouwen', 'data-savegoal', 'active');
   h += `<h2>Loopdagen</h2><div class="muted">Tik de dagen aan waarop je kan lopen. Het schema kiest er maximaal ${avail.maxRunDays}.</div><div class="wrap">`;
   h += ORDER.map((d) => pill(weekdayShort(d), `data-day="${d}"`, avail.runDays.includes(d) ? 'active' : '')).join('') + `</div><div class="wrap">`;
-  h += [3, 4, 5].map((n) => pill(`${n}× per week`, `data-maxrun="${n}"`, avail.maxRunDays === n ? 'active' : '')).join('') + `</div>`;
-  h += `<h2>Krachttraining</h2><div class="wrap">${[2, 3].map((n) => pill(`${n}× per week`, `data-strength="${n}"`, avail.strengthPerWeek === n ? 'active' : '')).join('')}</div>`;
+  h += [2, 3, 4, 5].map((n) => pill(`${n}× per week`, `data-maxrun="${n}"`, avail.maxRunDays === n ? 'active' : '')).join('') + `</div>`;
+  if ((avail.maxRunDays ?? 5) <= 2 && goal.distanceKm >= 21) h += `<div class="muted warn">Met 2 loopdagen is dit doel erg ambitieus. Het schema blijft veilig, maar overweeg 3 of meer dagen.</div>`;
+  const sp = avail.strengthPerWeek ?? 2, cur = (avail.strengthFocus ?? DEFAULT_FOCUS) as string[];
+  h += `<h2>Krachttraining</h2><div class="wrap">${[0, 1, 2, 3].map((n) => pill(n === 0 ? 'Geen' : `${n}× per week`, `data-strength="${n}"`, sp === n ? 'active' : '')).join('')}</div>`;
+  if (sp > 0) h += `<div class="label">Focus</div>${toggles(STRENGTH_FOCUS, (id) => cur.includes(id), 'sfocus', true)}`;
   h += `<h2>Vrij / vakantie</h2><div class="muted">Geen training in deze periodes (ook Kerst en Nieuwjaar).</div>`;
   avail.unavailable.forEach((r, i) => { h += `<div class="card small split"><span>${esc(r.from)} → ${esc(r.to)}</span><button class="link danger" data-delvac="${i}">Verwijder</button></div>`; });
   h += `<div class="row"><label class="field">Van<input type="date" id="vac-from"></label><label class="field">Tot<input type="date" id="vac-to"></label></div>${pill('Periode toevoegen', 'data-addvac', '')}`;
-  h += `<h2>Conditie</h2><div class="card"><div>Conditiescore (VDOT): ${state.vdot.toFixed(1)}</div><div>Max. hartslag: ${state.maxHr} bpm</div><div>Rustig = zone 2: ${z.z2[0]}–${z.z2[1]} bpm</div><div>Weekvolume nu: ${state.weeklyKm} km · langste loop ${state.longestRunKm} km</div></div>`;
+  h += `<h2>Gezondheid en niveau</h2>` + healthBlock(state.health, { level: 'hlevel', compl: 'hcompl', med: 'hmed' });
+  h += `<h2>Mijn gegevens</h2><div class="card"><div>Conditiescore (VDOT): ${state.vdot.toFixed(1)}</div><div>Rustig = zone 2: ${z.z2[0]}–${z.z2[1]} bpm</div></div>`;
+  h += `<div class="row">${inp('dhr', 'Max. hartslag')}${inp('dwk', 'Km per week')}${inp('dlr', 'Langste loop')}</div>${pill('Gegevens opslaan', 'data-savedata', '')}`;
+  if (formMsg) h += `<div class="muted warn">${esc(formMsg)}</div>`;
+  h += `<h2>Profiel</h2>${pill('Wissel van profiel', 'data-openpicker', 'active')}${delConfirm ? pill('Ja, wis dit profiel definitief', 'data-delprofile2', 'muted-pill') : pill('Wis dit profiel', 'data-delprofile', 'muted-pill')}`;
   return h;
 }
 
@@ -138,7 +249,7 @@ function viewTraining(h: string): string {
     if (x.type === 'easy' || x.type === 'long') out += `<p>Hartslag gaat voor tempo: voel je dat je boven het plafond komt, loop dan trager.</p>`;
   }
   if (x.exercises) out += `<div class="card">${x.exercises.map((e) => `<div>• ${esc(e)}</div>`).join('')}</div>`;
-  const prev = state.feedback.find((f) => f.date === x.date && f.type === x.type);
+  const prev = fbs().find((f) => f.date === x.date && f.type === x.type);
   if (prev) out += `<div class="card small muted">Feedback: inspanning ${prev.rpe}/10, vermoeidheid ${prev.fatigue}/5${prev.pain.length ? ', pijn: ' + esc(prev.pain.join(', ')) : ''}</div>`;
   out += `<a class="pill active" style="margin-top:20px" href="${link(`feedback-${x.origDate}-${x.type}`)}">Feedback na de training</a>`;
   return out;
@@ -157,6 +268,9 @@ function viewFeedback(h: string): string {
 
 function render() {
   const h = location.hash.replace(/^#/, '') || 'vandaag';
+  const app = document.getElementById('app')!;
+  if (!picked) { app.innerHTML = `<main>${viewProfiles()}</main>`; restore(); return; }
+  if (!state.onboarded) { app.innerHTML = `<main>${viewWelcome()}</main>`; restore(); return; }
   let body: string;
   if (h.startsWith('training-')) body = viewTraining(h);
   else if (h.startsWith('feedback-')) body = viewFeedback(h);
@@ -165,17 +279,74 @@ function render() {
   else body = viewToday();
   const tab = h === 'week' ? 'week' : h === 'doel' ? 'doel' : 'vandaag';
   const tabs = ['vandaag', 'week', 'doel'].map((t) => `<a href="${link(t)}" class="${tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</a>`).join('');
-  document.getElementById('app')!.innerHTML = `<main>${body}</main><nav>${tabs}</nav>`;
+  app.innerHTML = `<main>${body}</main><nav>${tabs}</nav>`;
+  restore();
+  if (h === 'doel' && form.gname === undefined) { initGoalForm(); restore(); }
   window.scrollTo(0, 0);
 }
 
+function initGoalForm() {
+  const g = state.goal;
+  form = { kind: g.kind ?? 'custom', gname: g.name ?? '', gkm: String(Math.round(g.distanceKm * 1000) / 1000), gdate: g.raceDate, gtime: g.targetTimeMin ? fmtGoalTime(g.targetTimeMin, g.distanceKm) : '', dhr: String(state.maxHr), dwk: String(state.weeklyKm), dlr: String(state.longestRunKm) };
+}
 function setAvail(patch: Partial<Availability>) { state.avail = { ...state.avail, ...patch }; save(); render(); }
 
 document.addEventListener('click', (e) => {
   const t = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!t) return;
   const d = t.dataset;
-  if (d.target) { state.goal = { ...state.goal, targetTimeMin: (state.goal.targetTimeMin ?? 225) + Number(d.target) }; save(); render(); }
+  snap();
+  const tog = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+  const hs = (patch: Partial<Stored['health']>) => { state.health = { ...state.health, ...patch }; save(); render(); };
+  if (d.pick) {
+    if (d.pick !== meta.active) loadProfile(d.pick);
+    picked = true; form = {}; formMsg = ''; ftoggle = { ...ftoggle, days: 4, level: 'recreational', complaints: [], medical: false, sPer: 2, focus: ['legs', 'core', 'ankle'], focusTouched: false };
+    if (location.hash) location.hash = 'vandaag'; render();
+  }
+  else if (d.addprofile !== undefined) { adding = true; render(); }
+  else if (d.canceladd !== undefined) { adding = false; render(); }
+  else if (d.createprofile !== undefined) {
+    const id = newId();
+    meta = { ...meta, list: [...meta.list, { id, name: (form.pname ?? '').trim() || 'Nieuw profiel' }] };
+    loadProfile(id, neutralData(todayIso()));
+    adding = false; picked = true; form = {}; formMsg = ''; location.hash = 'vandaag'; render();
+  }
+  else if (d.openpicker !== undefined) { picked = false; delConfirm = false; render(); }
+  else if (d.delprofile !== undefined) { delConfirm = true; render(); }
+  else if (d.delprofile2 !== undefined) {
+    store.del(keyOf(meta.active));
+    const rest = meta.list.filter((p) => p.id !== meta.active);
+    meta = { ...meta, list: rest.length ? rest : [{ id: 'main', name: 'Mijn profiel' }] };
+    loadProfile(meta.list[0].id, rest.length ? undefined : neutralData(todayIso()));
+    delConfirm = false; picked = false; render();
+  }
+  else if (d.wdays) { ftoggle.days = Number(d.wdays); render(); }
+  else if (d.wlevel) { ftoggle.level = d.wlevel; render(); }
+  else if (d.wcompl) { ftoggle.complaints = tog(ftoggle.complaints, d.wcompl); if (!ftoggle.focusTouched) ftoggle.focus = focusFor(ftoggle.complaints); render(); }
+  else if (d.wmed !== undefined) { ftoggle.medical = d.wmed === '1'; render(); }
+  else if (d.wstr) { ftoggle.sPer = Number(d.wstr); render(); }
+  else if (d.wfocus) { ftoggle.focusTouched = true; ftoggle.focus = tog(ftoggle.focus, d.wfocus); render(); }
+  else if (d.wrace) { form.rkm = form.rkm === d.wrace ? '' : d.wrace; render(); }
+  else if (d.kind) { choosePreset(d.kind); render(); }
+  else if (d.startplan !== undefined) startPlan();
+  else if (d.savegoal !== undefined) {
+    const g = readGoal();
+    if (!g.goal) { formMsg = g.error ?? ''; render(); return; }
+    formMsg = '';
+    state = { ...state, goal: g.goal, goalHistory: [state.goal, ...state.goalHistory].slice(0, 10), moves: {}, planStart: todayIso() }; save(); render();
+  }
+  else if (d.savedata !== undefined) {
+    if (num(form.dhr) < 120 || num(form.dhr) > 230 || num(form.dwk) <= 0 || num(form.dlr) <= 0) { formMsg = 'Controleer hartslag (120–230), weekkilometers en langste loop.'; render(); return; }
+    formMsg = ''; state = { ...state, maxHr: Math.round(num(form.dhr)), weeklyKm: num(form.dwk), longestRunKm: num(form.dlr) }; save(); render();
+  }
+  else if (d.hlevel) hs({ level: d.hlevel as never });
+  else if (d.hcompl) hs({ complaints: tog(state.health.complaints, d.hcompl) });
+  else if (d.hmed !== undefined) hs({ medical: d.hmed === '1' });
+  else if (d.sfocus) {
+    const cur = (state.avail.strengthFocus ?? DEFAULT_FOCUS) as string[];
+    if (cur.includes(d.sfocus) && cur.length <= 1) return;
+    setAvail({ strengthFocus: tog(cur, d.sfocus) as never });
+  }
   else if (d.day !== undefined) {
     const day = Number(d.day); const has = state.avail.runDays.includes(day);
     if (has && state.avail.runDays.length <= 1) return;
@@ -197,7 +368,7 @@ document.addEventListener('click', (e) => {
   else if (d.savefb) {
     const [date, type] = d.savefb.split('|');
     const note = (document.getElementById('fb-note') as HTMLTextAreaElement)?.value ?? '';
-    state.feedback = [...state.feedback.filter((f) => !(f.date === date && f.type === type)), { date, type, ...fb, note }];
+    state.feedback = [...fbs().filter((f) => !(f.date === date && f.type === type)), { date, type, ...fb, note }] as unknown as Stored['feedback'];
     fb = { rpe: 5, fatigue: 3, pain: [] }; save(); location.hash = `training-${date}-${type}`;
   }
 });
@@ -206,5 +377,5 @@ function keepNote() {
   render(); const n = document.getElementById('fb-note') as HTMLTextAreaElement | null; if (n) n.value = v;
 }
 
-window.addEventListener('hashchange', () => { moving = null; render(); });
+window.addEventListener('hashchange', () => { moving = null; if (!/^(training|feedback)-/.test(location.hash.slice(1))) form = {}; render(); });
 render();
