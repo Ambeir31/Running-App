@@ -171,3 +171,27 @@ test('probe tries candidate addresses in order, skips 404/410 and remembers the 
   expect(r.lines.join('')).not.toContain('a'.repeat(40));
   setPreferredBase(null);
 });
+
+import { detourPoint, planVariants } from './planRoute';
+test('variants of a loop use different seeds; of a point-to-point route different detours', async () => {
+  const seen: string[] = [];
+  const f: Fetcher = async (u) => { seen.push(u); const w = waypointsOf(u); return { ok: true, status: 200, json: async () => valhallaJson(w.length ? 10 : 0) }; };
+  const loops = await planVariants(f, '', { start, distanceKm: 10, prefs: DEFAULT_PREFS });
+  expect(loops).toHaveLength(3);
+  const firsts = seen.map((u) => JSON.stringify(waypointsOf(u)[1]));
+  expect(new Set(firsts).size).toBeGreaterThan(2);
+  seen.length = 0;
+  const end = { lat: 51.1, lon: 3.8 };
+  const p2p = await planVariants(f, '', { start, end, distanceKm: 8, prefs: DEFAULT_PREFS }, 3, 0);
+  expect(p2p).toHaveLength(3);
+  const counts = seen.map((u) => waypointsOf(u).length).sort();
+  expect(counts).toEqual([2, 3, 3]); // direct + two detours
+  expect(detourPoint(start, end, 0.3)).not.toEqual(detourPoint(start, end, -0.3));
+});
+test('variants tolerate failures but throw when all fail', async () => {
+  let n = 0;
+  const half: Fetcher = async () => { n++; if (n % 2) throw new TypeError('x'); return { ok: true, status: 200, json: async () => ({ routes: [{ distance: 10000, geometry: { coordinates: [[3.7, 51.05], [3.71, 51.06]] } }] }) }; };
+  expect((await planVariants(half, '', { start, distanceKm: 10, prefs: DEFAULT_PREFS })).length).toBeGreaterThan(0);
+  const dead: Fetcher = async () => { throw new TypeError('x'); };
+  await expect(planVariants(dead, '', { start, distanceKm: 10, prefs: DEFAULT_PREFS })).rejects.toBeTruthy();
+});

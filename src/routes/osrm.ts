@@ -22,7 +22,7 @@ export function osrmUrl(points: LatLon[]): string {
 }
 
 export async function fetchOsrm(fetcher: Fetcher, req: RouteRequest, lengthM: number): Promise<Omit<RouteResult, 'onTarget'>> {
-  const pts = req.end ? [req.start, req.end] : loopWaypoints(req.start, lengthM, req.seed);
+  const pts = req.end ? (req.via ? [req.start, req.via, req.end] : [req.start, req.end]) : loopWaypoints(req.start, lengthM, req.seed);
   let res: Awaited<ReturnType<Fetcher>>;
   try { res = await fetcher(osrmUrl(pts), { method: 'GET', headers: {} }); } catch { throw new NetworkError('Geen verbinding met de routedienst.'); }
   const json = await res.json().catch(() => ({}));

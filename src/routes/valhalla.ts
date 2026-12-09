@@ -38,7 +38,7 @@ export function decodePolyline6(str: string): LatLon[] {
 }
 
 export async function fetchValhalla(fetcher: Fetcher, req: RouteRequest, lengthM: number): Promise<Omit<RouteResult, 'onTarget'>> {
-  const pts = req.end ? [req.start, req.end] : loopWaypoints(req.start, lengthM, req.seed);
+  const pts = req.end ? (req.via ? [req.start, req.via, req.end] : [req.start, req.end]) : loopWaypoints(req.start, lengthM, req.seed);
   const url = `${VALHALLA_BASE}/route?json=${encodeURIComponent(JSON.stringify(buildValhallaBody(pts, req.prefs)))}`;
   let res: Awaited<ReturnType<Fetcher>>;
   try { res = await fetcher(url, { method: 'GET', headers: {} }); } catch { throw new NetworkError('Geen verbinding met de routedienst.'); }

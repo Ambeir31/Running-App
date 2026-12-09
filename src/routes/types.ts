@@ -21,6 +21,8 @@ export interface RouteRequest {
   prefs: RoutePrefs;
   /** Variation: a different seed gives a different loop. */
   seed?: number;
+  /** Optional detour point between start and end (used to make alternative A-to-B routes). */
+  via?: LatLon;
 }
 
 export interface RouteResult {
