@@ -40,7 +40,7 @@ export function computeProgress(args: { weeks: Week[]; logs: Record<string, RunL
 
   const plannedKmToDate = due.reduce((a, s) => a + s.km, 0);
   const doneKmToDate = logList.filter((l) => l.date <= today).reduce((a, l) => a + l.km, 0);
-  const longestDone = Math.max(0, ...logList.filter((l) => l.date <= today).map((l) => l.km));
+  const longestDone = Math.max(0, ...logList.filter((l) => l.date <= today && l.key.endsWith('|long')).map((l) => l.km));
   const longTarget = Math.max(0, ...all.filter((s) => s.type === 'long').map((s) => s.km));
 
   // Prediction now: volume/long-run from the last 4 weeks of logs (never below the starting level once a few runs exist),

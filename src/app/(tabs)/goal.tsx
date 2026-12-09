@@ -39,8 +39,8 @@ export default function GoalScreen() {
 
   const choose = (k: GoalKind) => {
     const p = GOAL_PRESETS.find((x) => x.kind === k)!;
-    setKind(k); setKm(String(Math.round(p.km * 1000) / 1000));
-    if (!name || GOAL_PRESETS.some((x) => x.label === name)) setName(p.label);
+    setKind(k); setTime(''); setKm(String(Math.round(p.km * 1000) / 1000));
+    if (!name || name === goal.name || GOAL_PRESETS.some((x) => x.label === name)) setName(p.label);
   };
   const save = () => {
     if (problem) return;
@@ -105,10 +105,8 @@ export default function GoalScreen() {
           </Card>
         ))}
         <TextInput value={sName} onChangeText={setSName} placeholder="Naam bijwedstrijd" placeholderTextColor={colors.muted} style={[s.input, { marginTop: 8 }]} />
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          <View style={{ flex: 1.3 }}><DateField value={sDate} onChange={setSDate} min={today} /></View>
-          <TextInput value={sKm} onChangeText={setSKm} keyboardType="decimal-pad" placeholder="km" placeholderTextColor={colors.muted} style={[s.input, { flex: 0.7, marginTop: 0 }]} />
-        </View>
+        <View style={{ marginTop: 8 }}><DateField value={sDate} onChange={setSDate} min={today} /></View>
+        <TextInput value={sKm} onChangeText={setSKm} keyboardType="decimal-pad" placeholder="Afstand (km)" placeholderTextColor={colors.muted} style={[s.input, { marginTop: 8 }]} />
         <Pill label="Bijwedstrijd toevoegen" style={{ marginTop: 10 }} onPress={addSide} />
 
         {problem ? <Text style={[s.muted, { color: colors.danger, marginTop: 12 }]}>{problem}</Text> : null}
@@ -116,7 +114,7 @@ export default function GoalScreen() {
         {saved ? <Text style={[s.muted, { color: colors.ok, fontWeight: '700' }]}>{saved}</Text> : null}
         {goalHistory.length > 0 && <Text style={s.muted}>Eerdere doelen: {goalHistory.map((g) => g.name).join(', ')}</Text>}
 
-        <Heading size={28}>Loopdagen</Heading>
+        <View style={{ marginTop: 26 }}><Heading size={28}>Loopdagen</Heading></View>
         <Text style={s.muted}>Tik de dagen aan waarop je kan lopen. Het schema kiest er maximaal {avail.maxRunDays}.</Text>
         <View style={s.wrap}>
           {ORDER.map((d) => <Pill key={d} label={weekdayShort(d)} active={avail.runDays.includes(d)} onPress={() => toggleDay(d)} style={{ paddingHorizontal: 14, paddingVertical: 10 }} />)}
@@ -125,12 +123,12 @@ export default function GoalScreen() {
           {[3, 4, 5].map((n) => <Pill key={n} label={`${n}× per week`} active={avail.maxRunDays === n} onPress={() => update({ avail: { ...avail, maxRunDays: n } })} />)}
         </View>
 
-        <Heading size={28}>Krachttraining</Heading>
+        <View style={{ marginTop: 26 }}><Heading size={28}>Krachttraining</Heading></View>
         <View style={s.wrap}>
           {[2, 3].map((n) => <Pill key={n} label={`${n}× per week`} active={avail.strengthPerWeek === n} onPress={() => update({ avail: { ...avail, strengthPerWeek: n } })} />)}
         </View>
 
-        <Heading size={28}>Vrij / vakantie</Heading>
+        <View style={{ marginTop: 26 }}><Heading size={28}>Vrij / vakantie</Heading></View>
         <Text style={s.muted}>Geen training in deze periodes (ook Kerst en Nieuwjaar).</Text>
         {avail.unavailable.map((r, i) => (
           <Card key={i} style={s.listRow}>
@@ -144,7 +142,7 @@ export default function GoalScreen() {
         </View>
         <Pill label="Periode toevoegen" style={{ marginTop: 10 }} onPress={addVacation} />
 
-        <Heading size={28}>Conditie</Heading>
+        <View style={{ marginTop: 26 }}><Heading size={28}>Conditie</Heading></View>
         <Card style={{ marginTop: 8 }}>
           <Text style={s.line}>Conditiescore (VDOT): {vdot.toFixed(1)}</Text>
           <Text style={s.line}>Max. hartslag: {maxHr} bpm</Text>
