@@ -1,9 +1,27 @@
 import { BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold_Italic, useFonts } from '@expo-google-fonts/barlow-condensed';
-import { Stack } from 'expo-router';
+import { Redirect, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Platform, View } from 'react-native';
-import { PlanProvider } from '@/state/PlanContext';
+import { Platform, StyleSheet, View } from 'react-native';
+import { PlanProvider, usePlan } from '@/state/PlanContext';
 import { colors } from '@/ui/theme';
+
+/** New people first fill in their own data; nothing of another profile is shown meanwhile. */
+function Shell() {
+  const { ready, onboarded } = usePlan();
+  const seg = useSegments();
+  return (
+    <>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="welcome" />
+      <Stack.Screen name="training/[date]" options={{ presentation: 'card' }} />
+      <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="route" />
+    </Stack>
+    {!ready ? <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, backgroundColor: colors.bg }} /></View> : !onboarded && seg[0] !== 'welcome' ? <Redirect href="/welcome" /> : null}
+    </>
+  );
+}
 
 export default function RootLayout() {
   const [loaded] = useFonts({ BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold_Italic });
@@ -12,12 +30,7 @@ export default function RootLayout() {
     <PlanProvider>
       <StatusBar style="dark" />
       <View style={{ flex: 1, width: '100%', maxWidth: Platform.OS === 'web' ? 480 : undefined, alignSelf: 'center', backgroundColor: colors.bg }}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="training/[date]" options={{ presentation: 'card' }} />
-        <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="route" />
-      </Stack>
+      <Shell />
       </View>
     </PlanProvider>
   );

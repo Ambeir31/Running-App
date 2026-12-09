@@ -67,3 +67,6 @@ Het schema volgt algemeen bekende richtlijnen; de app toont per controle de bron
 - Lange loop ≤ 3 uur, geleidelijk +1-2 mijl per week, piek ~20 mijl: o.a. Hal Higdon en TrainingPeaks-plannen; Daniels geeft 25-30% van de week / 150 min bij hoog volume (bronnen verschillen).
 - 10%-regel: een conventie; onderzoek (Groningen 2008, Damsted 2018) vindt geen harde grens, wel risico bij plotse sprongen per sessie.
 Dit blijft een automatische toets, geen vervanging van een coach, sportarts of fysio.
+
+## Meerdere personen
+Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegevens en doel in (welkomscherm) en krijgt een eigen schema. Alles staat lokaal in de browser van dat toestel: andermans doel wijzigt het jouwe nooit. Op één toestel kunnen meerdere profielen bestaan (Doel › Profielen). Er is geen account of synchronisatie: gebruik "Exporteer dit profiel" om gegevens naar een ander toestel te verhuizen of als back-up (wissen van browserdata wist het profiel).

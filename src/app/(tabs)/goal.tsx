@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { feasibility, fmtGoalTime, parseTime, predictTimeMin, realisticTimeMin } from '@/domain/fitness';
-import { hrZones } from '@/domain/hrzones';
 import { profileFor } from '@/domain/planner';
 import { Goal, GOAL_PRESETS, GoalKind, SideRace } from '@/domain/types';
 import { daysUntil, todayIso, weekdayShort } from '@/lib/dates';
@@ -11,6 +10,7 @@ import { reviewPrompt } from '@/lib/reviewPrompt';
 import { copyText } from '@/routes/share';
 import { usePlan } from '@/state/PlanContext';
 import { Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
+import { ProfileCard } from '@/ui/ProfileCard';
 import { DateField } from '@/ui/DateField';
 import { colors } from '@/ui/theme';
 
@@ -18,7 +18,13 @@ const ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 const FEAS = { safe: ['Ruim haalbaar', 'ok'], realistic: ['Realistisch', 'ok'], ambitious: ['Ambitieus', 'warn'], unrealistic: ['Zeer ambitieus', 'warn'] } as const;
 const num = (t: string) => { const n = parseFloat(t.replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
+/** Re-mounted per profile so the form always starts from that profile's own goal. */
 export default function GoalScreen() {
+  const { activeId } = usePlan();
+  return <GoalInner key={activeId} />;
+}
+
+function GoalInner() {
   const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, update, setGoal, goalHistory, weeks, feedback } = usePlan();
   const [askReview, setAskReview] = useState(false);
   const [copied, setCopied] = useState('');
@@ -31,7 +37,6 @@ export default function GoalScreen() {
   const [sName, setSName] = useState(''); const [sDate, setSDate] = useState(''); const [sKm, setSKm] = useState('');
   const [from, setFrom] = useState(''); const [to, setTo] = useState('');
   const [saved, setSaved] = useState('');
-  const zones = hrZones(maxHr);
   const today = todayIso();
 
   const dist = num(km);
@@ -161,13 +166,7 @@ export default function GoalScreen() {
         </View>
         <Pill label="Periode toevoegen" style={{ marginTop: 10 }} onPress={addVacation} />
 
-        <View style={{ marginTop: 26 }}><Heading size={28}>Conditie</Heading></View>
-        <Card style={{ marginTop: 8 }}>
-          <Text style={s.line}>Conditiescore (VDOT): {vdot.toFixed(1)}</Text>
-          <Text style={s.line}>Max. hartslag: {maxHr} bpm</Text>
-          <Text style={s.line}>Rustig = zone 2: {zones.z2[0]}–{zones.z2[1]} bpm</Text>
-          <Text style={s.line}>Weekvolume nu: {weeklyKm} km · langste loop {longestRunKm} km</Text>
-        </Card>
+        <ProfileCard />
       </ScrollView>
     </SafeAreaView>
   );

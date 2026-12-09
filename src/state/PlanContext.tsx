@@ -1,25 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { buildPlan } from '@/domain/planner';
-import { vdotFromRace } from '@/domain/fitness';
-import { Availability, Goal, RunLog, Session, Week } from '@/domain/types';
+import { Goal, RunLog, Session, Week } from '@/domain/types';
 import { todayIso } from '@/lib/dates';
+import { Feedback, MAIN_ID, neutralData, newId, normalize, parseImport, ProfileList, ProfileMeta, PROFILES_KEY, profileKey, Stored } from './profiles';
 
-export interface Feedback { date: string; rpe: number; fatigue: number; pain: string[]; note: string }
+export type { Feedback };
 export type Placed = Session & { origDate: string };
-interface Stored { goal: Goal; avail: Availability; maxHr: number; weeklyKm: number; longestRunKm: number; vdot: number; moves: Record<string, string>; feedback: Feedback[]; planStart: string; logs: Record<string, RunLog>; goalHistory: Goal[] }
-
-const DEFAULTS: Stored = {
-  goal: {
-    raceDate: '2027-03-21', distanceKm: 42.195, name: 'Marathon Gent', targetTimeMin: 225,
-    sideRaces: [{ date: '2026-12-27', name: 'Trailrun Bastenaken', km: 18, priority: 'B' }],
-  },
-  avail: { runDays: [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: 4, strengthPerWeek: 2 },
-  maxHr: 198, weeklyKm: 35, longestRunKm: 17,
-  vdot: vdotFromRace(8360, 35.5),
-  moves: {}, feedback: [], planStart: '2026-12-07', logs: {}, goalHistory: [],
-};
-const KEY = 'running-app/v1';
 
 interface Ctx extends Stored {
   weeks: Week[]; sessionsByDate: Record<string, Placed[]>;
@@ -31,18 +18,45 @@ interface Ctx extends Stored {
   /** Replace the goal and restart the plan from today (old goal goes to history when `archive`). */
   setGoal: (g: Goal, archive?: boolean) => void;
   ready: boolean;
+  /** Profiles on this device: every profile has its own goal, data and plan. */
+  profiles: ProfileMeta[]; activeId: string;
+  switchProfile: (id: string) => void;
+  newProfile: (name: string) => void;
+  deleteProfile: (id: string) => void;
+  renameProfile: (id: string, name: string) => void;
+  exportProfile: () => string;
+  /** Replace the active profile with exported data; false when the text is not a valid profile. */
+  importProfile: (text: string) => boolean;
 }
 const PlanContext = createContext<Ctx>(null as unknown as Ctx);
 export const usePlan = () => useContext(PlanContext);
 
 export function PlanProvider({ children }: { children: React.ReactNode }) {
-  const [s, setS] = useState<Stored>(DEFAULTS);
+  const [s, setS] = useState<Stored>(() => neutralData(todayIso()));
+  const [meta, setMeta] = useState<ProfileList>({ active: MAIN_ID, list: [{ id: MAIN_ID, name: 'Mijn profiel' }] });
   const [ready, setReady] = useState(false);
+  /** Which profile the data in `s` belongs to: saving only ever happens to that profile. */
+  const loadedId = useRef<string | null>(null);
 
+  // Load the profile list once, then whichever profile is active.
   useEffect(() => {
-    AsyncStorage.getItem(KEY).then((raw) => { if (raw) setS({ ...DEFAULTS, ...JSON.parse(raw) }); }).finally(() => setReady(true));
+    let cancelled = false;
+    (async () => {
+      const rawMeta = await AsyncStorage.getItem(PROFILES_KEY).catch(() => null);
+      let m: ProfileList = meta;
+      if (rawMeta) { try { const p = JSON.parse(rawMeta) as ProfileList; if (p?.list?.length) m = p; } catch { /* keep default */ } }
+      const raw = await AsyncStorage.getItem(profileKey(m.active)).catch(() => null);
+      let data: unknown = null;
+      if (raw) { try { data = JSON.parse(raw); } catch { data = null; } }
+      if (cancelled) return;
+      setMeta(m); setS(normalize(data, todayIso())); loadedId.current = m.active; setReady(true);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { if (ready) AsyncStorage.setItem(KEY, JSON.stringify(s)); }, [s, ready]);
+
+  useEffect(() => { if (ready && loadedId.current === meta.active) AsyncStorage.setItem(profileKey(meta.active), JSON.stringify(s)); }, [s, ready, meta.active]);
+  useEffect(() => { if (ready) AsyncStorage.setItem(PROFILES_KEY, JSON.stringify(meta)); }, [meta, ready]);
 
   const weeks = useMemo(
     () => buildPlan(s.goal, { weeklyKm: s.weeklyKm, longestRunKm: s.longestRunKm, vdot: s.vdot, maxHr: s.maxHr }, s.avail, s.planStart),
@@ -71,5 +85,46 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     goalHistory: archive ? [p.goal, ...p.goalHistory].slice(0, 10) : p.goalHistory,
   })), []);
 
-  return <PlanContext.Provider value={{ ...s, weeks, sessionsByDate, update, moveSession, addFeedback, logRun, removeLog, setGoal, ready }}>{children}</PlanContext.Provider>;
+  const loadProfile = useCallback(async (id: string, fresh?: Stored) => {
+    setReady(false); loadedId.current = null;
+    let data: unknown = fresh ?? null;
+    if (!fresh) {
+      const raw = await AsyncStorage.getItem(profileKey(id)).catch(() => null);
+      if (raw) { try { data = JSON.parse(raw); } catch { data = null; } }
+    }
+    setS(normalize(data, todayIso())); loadedId.current = id; setReady(true);
+  }, []);
+  const switchProfile = useCallback((id: string) => {
+    if (id === meta.active || !meta.list.some((p) => p.id === id)) return;
+    setMeta((m) => ({ ...m, active: id })); loadProfile(id);
+  }, [meta, loadProfile]);
+  const newProfile = useCallback((name: string) => {
+    const id = newId();
+    setMeta((m) => ({ active: id, list: [...m.list, { id, name: name.trim() || 'Nieuw profiel' }] }));
+    loadProfile(id, neutralData(todayIso()));
+  }, [loadProfile]);
+  const deleteProfile = useCallback((id: string) => {
+    AsyncStorage.removeItem(profileKey(id));
+    const rest = meta.list.filter((p) => p.id !== id);
+    if (rest.length === 0) {
+      // Last profile: start over with an empty, un-onboarded one.
+      const fresh = { id: MAIN_ID, name: 'Mijn profiel' };
+      setMeta({ active: MAIN_ID, list: [fresh] }); loadProfile(MAIN_ID, neutralData(todayIso()));
+    } else if (id === meta.active) {
+      setMeta({ active: rest[0].id, list: rest }); loadProfile(rest[0].id);
+    } else setMeta({ ...meta, list: rest });
+  }, [meta, loadProfile]);
+  const renameProfile = useCallback((id: string, name: string) => setMeta((m) => ({ ...m, list: m.list.map((p) => (p.id === id ? { ...p, name: name.trim() || p.name } : p)) })), []);
+  const exportProfile = useCallback(() => JSON.stringify(s), [s]);
+  const importProfile = useCallback((text: string) => {
+    const data = parseImport(text, todayIso());
+    if (!data) return false;
+    setS(data); return true;
+  }, []);
+
+  return (
+    <PlanContext.Provider value={{ ...s, weeks, sessionsByDate, update, moveSession, addFeedback, logRun, removeLog, setGoal, ready, profiles: meta.list, activeId: meta.active, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile }}>
+      {children}
+    </PlanContext.Provider>
+  );
 }
