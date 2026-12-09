@@ -4,9 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePlan } from '@/state/PlanContext';
 import { Heading, Kicker, Pill } from '@/ui/components';
-import { colors } from '@/ui/theme';
+import { AVATAR_TINTS as TINTS, colors } from '@/ui/theme';
 
-const TINTS = ['#0F3D2E', '#1E5A44', '#C8F53C', '#2E8B57', '#082A1E', '#5E6C65'];
 
 /** Netflix-style: shown at every start. Everyone picks their own profile before seeing any plan. */
 export default function Profiles() {

@@ -43,6 +43,21 @@ export const Pill = ({ label, onPress, active, solid, onDark, light, style, disa
   );
 };
 
+/** A tappable overview row: title, current value on one line, chevron. */
+export const SettingRow = ({ title, value, onPress }: { title: string; value: string; onPress: () => void }) => (
+  <Pressable
+    onPress={onPress}
+    accessibilityRole="button"
+    style={({ pressed }) => [s.row, { borderBottomWidth: pressed ? 2 : 4, transform: [{ translateY: pressed ? 2 : 0 }] }]}
+  >
+    <View style={{ flex: 1 }}>
+      <Text style={s.rowTitle}>{title}</Text>
+      <Text style={s.rowValue} numberOfLines={2}>{value}</Text>
+    </View>
+    <Text style={s.chev}>›</Text>
+  </Pressable>
+);
+
 export const Stat = ({ label, value, dark }: { label: string; value: string; dark?: boolean }) => (
   <View style={[s.stat, dark && { backgroundColor: 'rgba(255,255,255,0.10)' }]}>
     <Text style={[s.statLabel, dark && { color: colors.onAccent, opacity: 0.75 }]}>{label}</Text>
@@ -57,6 +72,10 @@ export const Bar = ({ value, max = 1, color = colors.accent, track = colors.card
 );
 
 const s = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.bg, borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: 18, borderWidth: 1, borderColor: colors.line, borderBottomColor: colors.cardAlt, marginTop: 10 },
+  rowTitle: { color: colors.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
+  rowValue: { color: colors.text, fontSize: 17, fontWeight: '700', marginTop: 3 },
+  chev: { color: colors.muted, fontSize: 30, lineHeight: 30 },
   card: { backgroundColor: colors.bg, borderRadius: radius.card, padding: 18, borderWidth: 1, borderColor: colors.line, ...shadow },
   pill: { borderWidth: 1.5, borderRadius: radius.pill, paddingVertical: 13, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   pillText: { fontSize: 15, fontWeight: '700', letterSpacing: 0.2 },

@@ -58,6 +58,15 @@ nav a.on{color:var(--accent)}
 .pill{box-shadow:0 2px 0 rgba(0,0,0,.12);border-bottom-width:4px}
 .pill.active{border-bottom-color:#082A1E}
 .warn{color:var(--warn);font-weight:600;margin-top:8px}
+.pr{padding-right:52px}
+.avatarbtn{position:absolute;top:14px;right:16px;width:40px;height:40px;border-radius:12px;border:0;border-bottom:3px solid rgba(0,0,0,.25);color:#fff;font:italic 800 22px "Barlow Condensed","Arial Narrow",sans-serif;cursor:pointer;z-index:5}
+.menuwrap{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:20}
+.menu{position:absolute;top:62px;right:max(16px,calc(50vw - 240px + 16px));width:230px;background:var(--bg);border-radius:20px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.srow{display:flex;align-items:center;gap:10px;margin-top:10px;padding:14px 18px;background:var(--bg);border:1px solid var(--alt);border-bottom:4px solid var(--alt);border-radius:22px;color:var(--text);text-decoration:none}
+.srow>span:first-child{flex:1;display:flex;flex-direction:column}
+.stitle{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+.sval{font-size:17px;font-weight:700;margin-top:3px}
+.chev{color:var(--muted);font-size:30px;line-height:30px}
 .center{text-align:center}
 .grid{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;margin:30px 0 20px}
 .tile{width:120px;display:flex;flex-direction:column;align-items:center;background:none;border:0;font-family:inherit;color:var(--text);cursor:pointer;padding:0}

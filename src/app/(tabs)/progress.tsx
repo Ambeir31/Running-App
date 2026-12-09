@@ -31,7 +31,7 @@ export default function Progress() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <Kicker>Op weg naar {goal.name}</Kicker>
+        <Kicker style={{ paddingRight: 52 }}>Op weg naar {goal.name}</Kicker>
         <Heading size={46}>Voortgang</Heading>
 
         <Card dark style={s.hero}>

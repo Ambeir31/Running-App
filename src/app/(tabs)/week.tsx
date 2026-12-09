@@ -48,7 +48,7 @@ export default function Schema() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <Kicker>{goal.name} · {weeks.length} weken</Kicker>
+        <Kicker style={{ paddingRight: 52 }}>{goal.name} · {weeks.length} weken</Kicker>
         <Heading size={46}>Schema</Heading>
         {isCareful(health) && (
           <Card style={{ marginTop: 10 }}>

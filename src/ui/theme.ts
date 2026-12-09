@@ -18,3 +18,6 @@ export const radius = { card: 22, pill: 16 };
 export const fonts = { heading: 'BarlowCondensed_700Bold', italic: 'BarlowCondensed_800ExtraBold_Italic' };
 /** Soft shadow used for raised cards/buttons (kept subtle on purpose). */
 export const shadow = { shadowColor: '#0F1B16', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 } as const;
+
+/** Profile avatar colours (picker and the avatar button in the tabs). */
+export const AVATAR_TINTS = ['#0F3D2E', '#1E5A44', '#C8F53C', '#2E8B57', '#082A1E', '#5E6C65'];

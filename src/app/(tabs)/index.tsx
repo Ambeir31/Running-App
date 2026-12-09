@@ -43,10 +43,10 @@ export default function Today() {
             <Kicker>{prettyDate(today)}</Kicker>
             <Heading size={46}>Vandaag</Heading>
           </View>
-          <View style={{ alignItems: 'flex-end', gap: 6 }}>
-            <Chip label={goal.name ?? 'Doel'} />
-            <Chip tone="lime" label={left > 0 ? `nog ${left} dagen` : left === 0 ? 'wedstrijddag!' : 'afgelopen'} />
-          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+          <Chip label={goal.name ?? 'Doel'} />
+          <Chip tone="lime" label={left > 0 ? `nog ${left} dagen` : left === 0 ? 'wedstrijddag!' : 'afgelopen'} />
         </View>
 
         {todays.length === 0 && (

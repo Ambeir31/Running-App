@@ -1,0 +1,34 @@
+import { COMPLAINTS, Health, LEVELS } from '../domain/health';
+import { fmtGoalTime } from '../domain/fitness';
+import { DEFAULT_FOCUS, STRENGTH_FOCUS } from '../domain/strength';
+import { Availability, Goal } from '../domain/types';
+
+const MONTHS = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+const shortDate = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; };
+const km = (n: number) => `${Math.round(n * 10) / 10} km`;
+
+export const goalSummary = (g: Goal) =>
+  [km(g.distanceKm), shortDate(g.raceDate), g.targetTimeMin ? fmtGoalTime(g.targetTimeMin, g.distanceKm) : null].filter(Boolean).join(' · ');
+
+export function runDaysSummary(a: Availability): string {
+  const n = a.maxRunDays ?? 5;
+  const off = a.unavailable.length;
+  return `${n}× per week${off ? ` · ${off} ${off === 1 ? 'periode' : 'periodes'} vrij` : ''}`;
+}
+
+/** Only what is chosen: the focus is not mentioned when there is no strength training. */
+export function strengthSummary(a: Availability): string {
+  const n = a.strengthPerWeek ?? 2;
+  if (n === 0) return 'Geen';
+  const focus = a.strengthFocus ?? DEFAULT_FOCUS;
+  const names = STRENGTH_FOCUS.filter((f) => focus.includes(f.id)).map((f) => f.label);
+  return `${n}× per week · ${names.join(', ')}`;
+}
+
+export function healthSummary(h: Health): string {
+  const level = LEVELS.find((l) => l.id === h.level)?.label ?? '';
+  const compl = COMPLAINTS.filter((c) => h.complaints.includes(c.id)).map((c) => c.label);
+  return [level, compl.length ? compl.join(', ') : 'geen klachten', h.medical ? 'medische aandacht' : null].filter(Boolean).join(' · ');
+}
+
+export const dataSummary = (maxHr: number, weeklyKm: number, longestRunKm: number) => `${maxHr} bpm · ${weeklyKm} km/week · langste loop ${longestRunKm} km`;

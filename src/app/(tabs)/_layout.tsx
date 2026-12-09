@@ -1,9 +1,12 @@
 import { Tabs } from 'expo-router';
+import { View } from 'react-native';
+import { ProfileButton } from '@/ui/ProfileButton';
 import { TabIcon } from '@/ui/icons';
 import { colors } from '@/ui/theme';
 
 export default function TabsLayout() {
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -19,5 +22,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="progress" options={{ title: 'Voortgang', tabBarIcon: ({ color }) => <TabIcon name="progress" color={String(color)} /> }} />
       <Tabs.Screen name="goal" options={{ title: 'Doel', tabBarIcon: ({ color }) => <TabIcon name="goal" color={String(color)} /> }} />
     </Tabs>
+    <ProfileButton />
+    </View>
   );
 }

@@ -17,6 +17,7 @@ function Shell() {
       <Stack.Screen name="welcome" />
       <Stack.Screen name="training/[date]" options={{ presentation: 'card' }} />
       <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="settings/[section]" options={{ presentation: 'card' }} />
       <Stack.Screen name="route" />
     </Stack>
     {!ready ? <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, backgroundColor: colors.bg }} /></View> : !picked ? (seg[0] !== 'profiles' ? <Redirect href="/profiles" /> : null) : !onboarded && seg[0] !== 'welcome' ? <Redirect href="/welcome" /> : null}

@@ -6,6 +6,7 @@ import { DEFAULT_FOCUS, STRENGTH_FOCUS } from '../src/domain/strength';
 import { Availability, Goal, GOAL_PRESETS, Session } from '../src/domain/types';
 import { daysUntil, prettyDate, toIso, todayIso, weekdayShort } from '../src/lib/dates';
 import { hrText, paceText, TYPE_LABEL } from '../src/lib/describe';
+import { dataSummary, goalSummary, healthSummary, runDaysSummary, strengthSummary } from '../src/lib/goalSummary';
 import { neutralData, newId, normalize, ProfileList, Stored } from '../src/state/profiles';
 
 interface Feedback { date: string; type: string; rpe: number; fatigue: number; pain: string[]; note: string }
@@ -71,7 +72,7 @@ function viewToday(): string {
   const todays = byDate[today] ?? [];
   const upcoming = Object.keys(byDate).filter((d) => d > today).sort().slice(0, 6);
   const run = todays.find((x) => x.type !== 'strength');
-  let h = `<div class="kicker">${esc(state.goal.name)} · nog ${daysUntil(state.goal.raceDate)} dagen</div><h1>Training van vandaag</h1><div class="muted">${esc(prettyDate(today))}</div>`;
+  let h = `<div class="kicker pr">${esc(state.goal.name)} · nog ${daysUntil(state.goal.raceDate)} dagen</div><h1>Training van vandaag</h1><div class="muted">${esc(prettyDate(today))}</div>`;
   if (!todays.length) h += `<div class="card"><h2>Rustdag</h2><div class="muted">Geen training gepland. Herstel is ook training.</div></div>`;
   todays.forEach((x) => {
     h += `<div class="card dark"><div class="kicker light">${esc(TYPE_LABEL[x.type])}</div><div class="big">${esc(sessionTitle(x))}</div>`;
@@ -156,7 +157,7 @@ function choosePreset(kind: string) {
 }
 
 // ---- profile picker (Netflix style) ----
-const TINTS = ['#2F4A3A', '#4F7A5E', '#B8A27A', '#7A6F63', '#9A3B2E', '#3E5C76'];
+const TINTS = ['#0F3D2E', '#1E5A44', '#2E8B57', '#082A1E', '#5E6C65', '#3E5C76'];
 function viewProfiles(): string {
   let h = `<div class="center"><div class="kicker">Running coach</div><h1>Wie loopt er?</h1><div class="muted">Elk profiel heeft een eigen schema, doel en gegevens.</div></div><div class="grid">`;
   meta.list.forEach((p, i) => {
@@ -167,6 +168,7 @@ function viewProfiles(): string {
   return h;
 }
 let adding = false;
+let menuOpen = false;
 let delConfirm = false;
 
 // ---- welcome: a new person enters their own data first ----
@@ -205,31 +207,49 @@ function startPlan() {
   save(); form = {}; location.hash = 'vandaag'; render();
 }
 
+const SECTIONS: Record<string, string> = { doel: 'Doel', loopdagen: 'Loopdagen', kracht: 'Krachttraining', gezondheid: 'Gezondheid', gegevens: 'Mijn gegevens', profiel: 'Profiel' };
+const row = (id: string, title: string, value: string) => `<a class="srow" href="${link('doel-' + id)}"><span><span class="stitle">${esc(title)}</span><span class="sval">${esc(value)}</span></span><span class="chev">›</span></a>`;
+
+/** Overview only: the hero plus one row per setting; each row opens its own view (#doel-<sectie>). */
 function viewGoal(): string {
   const { avail, goal } = state;
-  const z = hrZones(state.maxHr);
   const real = realisticTimeMin(state.vdot, goal.distanceKm, state.weeklyKm, state.longestRunKm);
-  let h = `<h1>Doel</h1><div class="card dark"><div class="light">${esc(goal.name ?? '')}</div><div class="huge">${goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, goal.distanceKm) : '—'}</div>`;
+  let h = `<div class="kicker pr">Jouw doel</div><h1>Doel</h1><div class="card dark"><div class="light">${esc(goal.name ?? '')}</div><div class="huge">${goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, goal.distanceKm) : '—'}</div>`;
   h += `<div class="light">${Math.round(goal.distanceKm * 10) / 10} km · ${esc(goal.raceDate)} · nog ${Math.max(0, daysUntil(goal.raceDate))} dagen</div>`;
   h += `<div class="light">Berekend potentieel: ${fmtGoalTime(real, goal.distanceKm)} (zuiver ${fmtGoalTime(predictTimeMin(state.vdot, goal.distanceKm * 1000), goal.distanceKm)})</div></div>`;
-  h += `<h2>Doel aanpassen</h2><div class="muted">Het schema wordt opnieuw opgebouwd rond dit doel.</div>${goalFields()}`;
-  if (formMsg) h += `<div class="muted warn">${esc(formMsg)}</div>`;
-  h += pill('Doel opslaan en schema bouwen', 'data-savegoal', 'active');
-  h += `<h2>Loopdagen</h2><div class="muted">Tik de dagen aan waarop je kan lopen. Het schema kiest er maximaal ${avail.maxRunDays}.</div><div class="wrap">`;
-  h += ORDER.map((d) => pill(weekdayShort(d), `data-day="${d}"`, avail.runDays.includes(d) ? 'active' : '')).join('') + `</div><div class="wrap">`;
-  h += [2, 3, 4, 5].map((n) => pill(`${n}× per week`, `data-maxrun="${n}"`, avail.maxRunDays === n ? 'active' : '')).join('') + `</div>`;
-  if ((avail.maxRunDays ?? 5) <= 2 && goal.distanceKm >= 21) h += `<div class="muted warn">Met 2 loopdagen is dit doel erg ambitieus. Het schema blijft veilig, maar overweeg 3 of meer dagen.</div>`;
-  const sp = avail.strengthPerWeek ?? 2, cur = (avail.strengthFocus ?? DEFAULT_FOCUS) as string[];
-  h += `<h2>Krachttraining</h2><div class="wrap">${[0, 1, 2, 3].map((n) => pill(n === 0 ? 'Geen' : `${n}× per week`, `data-strength="${n}"`, sp === n ? 'active' : '')).join('')}</div>`;
-  if (sp > 0) h += `<div class="label">Focus</div>${toggles(STRENGTH_FOCUS, (id) => cur.includes(id), 'sfocus', true)}`;
-  h += `<h2>Vrij / vakantie</h2><div class="muted">Geen training in deze periodes (ook Kerst en Nieuwjaar).</div>`;
-  avail.unavailable.forEach((r, i) => { h += `<div class="card small split"><span>${esc(r.from)} → ${esc(r.to)}</span><button class="link danger" data-delvac="${i}">Verwijder</button></div>`; });
-  h += `<div class="row"><label class="field">Van<input type="date" id="vac-from"></label><label class="field">Tot<input type="date" id="vac-to"></label></div>${pill('Periode toevoegen', 'data-addvac', '')}`;
-  h += `<h2>Gezondheid en niveau</h2>` + healthBlock(state.health, { level: 'hlevel', compl: 'hcompl', med: 'hmed' });
-  h += `<h2>Mijn gegevens</h2><div class="card"><div>Conditiescore (VDOT): ${state.vdot.toFixed(1)}</div><div>Rustig = zone 2: ${z.z2[0]}–${z.z2[1]} bpm</div></div>`;
-  h += `<div class="row">${inp('dhr', 'Max. hartslag')}${inp('dwk', 'Km per week')}${inp('dlr', 'Langste loop')}</div>${pill('Gegevens opslaan', 'data-savedata', '')}`;
-  if (formMsg) h += `<div class="muted warn">${esc(formMsg)}</div>`;
-  h += `<h2>Profiel</h2>${pill('Wissel van profiel', 'data-openpicker', 'active')}${delConfirm ? pill('Ja, wis dit profiel definitief', 'data-delprofile2', 'muted-pill') : pill('Wis dit profiel', 'data-delprofile', 'muted-pill')}`;
+  h += row('doel', 'Doel', goalSummary(goal)) + row('loopdagen', 'Loopdagen', runDaysSummary(avail)) + row('kracht', 'Krachttraining', strengthSummary(avail));
+  h += row('gezondheid', 'Gezondheid en niveau', healthSummary(state.health)) + row('gegevens', 'Mijn gegevens', dataSummary(state.maxHr, state.weeklyKm, state.longestRunKm));
+  h += row('profiel', 'Profiel', meta.list.find((p) => p.id === meta.active)?.name ?? '');
+  return h;
+}
+
+function viewGoalSection(sec: string): string {
+  const { avail, goal } = state;
+  let h = `<a class="pill back" href="${link('doel')}">‹ Doel</a><div class="kicker" style="margin-top:14px">Instelling</div><h1>${esc(SECTIONS[sec] ?? 'Niet gevonden')}</h1>`;
+  const msg = formMsg ? `<div class="muted warn">${esc(formMsg)}</div>` : '';
+  if (sec === 'doel') {
+    h += `<div class="muted">Het schema wordt opnieuw opgebouwd rond dit doel.</div>${goalFields()}${msg}${pill('Doel opslaan en schema bouwen', 'data-savegoal', 'active')}`;
+  } else if (sec === 'loopdagen') {
+    h += `<div class="label">Hoe vaak per week?</div><div class="wrap">${[2, 3, 4, 5].map((n) => pill(`${n}× per week`, `data-maxrun="${n}"`, avail.maxRunDays === n ? 'active' : '')).join('')}</div>`;
+    if ((avail.maxRunDays ?? 5) <= 2 && goal.distanceKm >= 21) h += `<div class="muted warn">Met 2 loopdagen is dit doel erg ambitieus. Het schema blijft veilig, maar overweeg 3 of meer dagen.</div>`;
+    h += `<div class="label">Op welke dagen kan je lopen?</div><div class="muted">Het schema kiest er maximaal ${avail.maxRunDays} van.</div><div class="wrap">${ORDER.map((d) => pill(weekdayShort(d), `data-day="${d}"`, avail.runDays.includes(d) ? 'active' : '')).join('')}</div>`;
+    h += `<div class="label">Vrij of vakantie</div><div class="muted">Geen training in deze periodes (ook Kerst en Nieuwjaar).</div>`;
+    avail.unavailable.forEach((r, i) => { h += `<div class="card small split"><span>${esc(r.from)} → ${esc(r.to)}</span><button class="link danger" data-delvac="${i}">Verwijder</button></div>`; });
+    h += `<div class="row"><label class="field">Van<input type="date" id="vac-from"></label><label class="field">Tot<input type="date" id="vac-to"></label></div>${pill('Periode toevoegen', 'data-addvac', '')}`;
+  } else if (sec === 'kracht') {
+    const sp = avail.strengthPerWeek ?? 2, cur = (avail.strengthFocus ?? DEFAULT_FOCUS) as string[];
+    h += `<div class="label">Hoe vaak per week?</div><div class="wrap">${[0, 1, 2, 3].map((n) => pill(n === 0 ? 'Geen' : `${n}× per week`, `data-strength="${n}"`, sp === n ? 'active' : '')).join('')}</div>`;
+    h += sp > 0 ? `<div class="label">Waarop focus je?</div>${toggles(STRENGTH_FOCUS, (id) => cur.includes(id), 'sfocus', true)}` : `<div class="muted">Er staan geen krachtsessies in je schema.</div>`;
+  } else if (sec === 'gezondheid') {
+    h += `<div class="muted">Het schema past zich hieraan aan en wordt direct herberekend.</div>` + healthBlock(state.health, { level: 'hlevel', compl: 'hcompl', med: 'hmed' });
+  } else if (sec === 'gegevens') {
+    const z = hrZones(state.maxHr);
+    h += `<div class="card"><div>Conditiescore (VDOT): ${state.vdot.toFixed(1)}</div><div>Rustig = zone 2: ${z.z2[0]}–${z.z2[1]} bpm</div></div>`;
+    h += `<div class="row">${inp('dhr', 'Max. hartslag')}${inp('dwk', 'Km per week')}${inp('dlr', 'Langste loop')}</div>${msg}${pill('Opslaan', 'data-savedata', 'active')}`;
+  } else if (sec === 'profiel') {
+    h += `${inp('rname', 'Naam van dit profiel')}${pill('Hernoemen', 'data-rename', '')}`;
+    h += delConfirm ? pill('Ja, wis dit profiel definitief', 'data-delprofile2', 'muted-pill') : pill('Wis dit profiel', 'data-delprofile', 'muted-pill');
+  }
   return h;
 }
 
@@ -276,12 +296,18 @@ function render() {
   else if (h.startsWith('feedback-')) body = viewFeedback(h);
   else if (h === 'week') body = viewWeek();
   else if (h === 'doel') body = viewGoal();
+  else if (h.startsWith('doel-')) body = viewGoalSection(h.slice(5));
   else body = viewToday();
-  const tab = h === 'week' ? 'week' : h === 'doel' ? 'doel' : 'vandaag';
+  const tab = h === 'week' ? 'week' : h.startsWith('doel') ? 'doel' : 'vandaag';
   const tabs = ['vandaag', 'week', 'doel'].map((t) => `<a href="${link(t)}" class="${tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</a>`).join('');
-  app.innerHTML = `<main>${body}</main><nav>${tabs}</nav>`;
+  const me = meta.list.findIndex((p) => p.id === meta.active);
+  const nm = meta.list[me]?.name ?? '';
+  const avatar = `<button class="avatarbtn" data-menu aria-label="Profiel ${esc(nm)}, wissel profiel" style="background:${TINTS[Math.max(0, me) % TINTS.length]}">${esc((nm.trim()[0] ?? '?').toUpperCase())}</button>`;
+  const menu = menuOpen ? `<div class="menuwrap" data-closemenu><div class="menu"><div class="kicker">${esc(nm)}</div>${pill('Wissel profiel', 'data-openpicker', 'active')}${pill('Annuleren', 'data-closemenu', 'muted-pill')}</div></div>` : '';
+  app.innerHTML = `${avatar}<main>${body}</main><nav>${tabs}</nav>${menu}`;
   restore();
-  if (h === 'doel' && form.gname === undefined) { initGoalForm(); restore(); }
+  if ((h === 'doel-doel' || h === 'doel-gegevens') && form.gname === undefined) { initGoalForm(); restore(); }
+  if (h === 'doel-profiel' && form.rname === undefined) { form.rname = nm; restore(); }
   window.scrollTo(0, 0);
 }
 
@@ -311,7 +337,10 @@ document.addEventListener('click', (e) => {
     loadProfile(id, neutralData(todayIso()));
     adding = false; picked = true; form = {}; formMsg = ''; location.hash = 'vandaag'; render();
   }
-  else if (d.openpicker !== undefined) { picked = false; delConfirm = false; render(); }
+  else if (d.menu !== undefined) { menuOpen = true; render(); }
+  else if (d.closemenu !== undefined) { menuOpen = false; render(); }
+  else if (d.rename !== undefined) { meta = { ...meta, list: meta.list.map((p) => (p.id === meta.active ? { ...p, name: (form.rname ?? '').trim() || p.name } : p)) }; saveMeta(); render(); }
+  else if (d.openpicker !== undefined) { picked = false; delConfirm = false; menuOpen = false; render(); }
   else if (d.delprofile !== undefined) { delConfirm = true; render(); }
   else if (d.delprofile2 !== undefined) {
     store.del(keyOf(meta.active));
@@ -333,11 +362,11 @@ document.addEventListener('click', (e) => {
     const g = readGoal();
     if (!g.goal) { formMsg = g.error ?? ''; render(); return; }
     formMsg = '';
-    state = { ...state, goal: g.goal, goalHistory: [state.goal, ...state.goalHistory].slice(0, 10), moves: {}, planStart: todayIso() }; save(); render();
+    state = { ...state, goal: g.goal, goalHistory: [state.goal, ...state.goalHistory].slice(0, 10), moves: {}, planStart: todayIso() }; save(); location.hash = 'doel';
   }
   else if (d.savedata !== undefined) {
     if (num(form.dhr) < 120 || num(form.dhr) > 230 || num(form.dwk) <= 0 || num(form.dlr) <= 0) { formMsg = 'Controleer hartslag (120–230), weekkilometers en langste loop.'; render(); return; }
-    formMsg = ''; state = { ...state, maxHr: Math.round(num(form.dhr)), weeklyKm: num(form.dwk), longestRunKm: num(form.dlr) }; save(); render();
+    formMsg = ''; state = { ...state, maxHr: Math.round(num(form.dhr)), weeklyKm: num(form.dwk), longestRunKm: num(form.dlr) }; save(); location.hash = 'doel';
   }
   else if (d.hlevel) hs({ level: d.hlevel as never });
   else if (d.hcompl) hs({ complaints: tog(state.health.complaints, d.hcompl) });
