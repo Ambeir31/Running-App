@@ -1,4 +1,5 @@
 import { Assessment } from '../domain/activities';
+import { Agenda } from '../domain/agenda';
 import { COMPLAINTS, Health, LEVELS } from '../domain/health';
 import { fmtGoalTime } from '../domain/fitness';
 import { DEFAULT_FOCUS, STRENGTH_FOCUS } from '../domain/strength';
@@ -48,4 +49,10 @@ export function levelSummary(a: Assessment | undefined, drift: string[]): string
   if (!a) return 'Importeer je Garmin-loopjes om je huidige niveau te bepalen';
   const level = LEVELS.find((l) => l.id === a.level)?.label ?? '';
   return [drift.length ? 'Bijwerken aanbevolen' : null, level, `${a.weeklyKm} km/week`, a.vdot ? `VDOT ${a.vdot.toFixed(1)}` : null].filter(Boolean).join(' · ');
+}
+
+/** The agenda row: imported or not, and how many trainings it moved. */
+export function agendaSummary(a: Agenda | undefined, moved: number): string {
+  if (!a) return 'Importeer je agenda: trainingen passen zich aan je afspraken aan';
+  return [`${a.events.length} afspraken`, a.auto === false ? 'enkel tonen' : `${moved} ${moved === 1 ? 'training' : 'trainingen'} verplaatst`, `${a.window.from}–${a.window.to}`].join(' · ');
 }

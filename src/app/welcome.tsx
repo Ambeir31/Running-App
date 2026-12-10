@@ -34,7 +34,8 @@ const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y
 
 /** Intake quiz: one topic per screen. The answers build the profile and the plan. */
 export default function Welcome() {
-  const { update, profiles, activeId, intake: saved, activities: savedActs } = usePlan();
+  const { update, profiles, activeId, intake: saved, activities: savedActs, onboarded, deleteProfile, openPicker } = usePlan();
+  const [stopAsk, setStopAsk] = useState(false);
   const today = todayIso();
   const [i, setI] = useState<Intake>(() => saved ?? defaultIntake());
   const [step, setStep] = useState(0);
@@ -66,6 +67,13 @@ export default function Welcome() {
   const a = analyzeIntake(i, today);
   const who = profiles.length > 1 ? profiles.find((p) => p.id === activeId)?.name : undefined;
 
+  const name = profiles.find((p) => p.id === activeId)?.name ?? 'dit profiel';
+  /** Stop the intake: a profile that was never finished is removed again (unless it is the only one). */
+  const cancel = () => {
+    setStopAsk(false);
+    if (onboarded) return router.canGoBack() ? router.back() : router.replace('/');
+    if (profiles.length > 1) deleteProfile(activeId); else openPicker();
+  };
   const next = () => { if (!problem) setStep((s) => Math.min(STEPS.length - 1, s + 1)); };
   const finish = () => { update({ ...intakeToProfile(i, today), activities: acts }); router.replace('/'); };
   const setInjuries = (injuries: string[], injuryNow: string[]) => { set({ injuries, injuryNow }); if (!focusTouched) set({ focus: focusFor(injuryNow.length ? injuryNow : injuries) }); };
@@ -73,7 +81,10 @@ export default function Welcome() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <View style={s.top}>
-        <Kicker>{who ? `${who} · ` : ''}Stap {step + 1} van {STEPS.length}</Kicker>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Kicker>{who ? `${who} · ` : ''}Stap {step + 1} van {STEPS.length}</Kicker>
+          <Text onPress={() => setStopAsk(true)} accessibilityRole="button" style={{ color: colors.accent, fontWeight: '700', fontSize: 15 }}>Annuleren</Text>
+        </View>
         <View style={s.progress}><View style={[s.progressFill, { width: `${((step + 1) / STEPS.length) * 100}%` }]} /></View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -238,12 +249,18 @@ export default function Welcome() {
         {problem ? <Text style={[s.muted, { color: colors.danger, marginTop: 14 }]}>{problem}</Text> : null}
         {cur.id !== 'summary' && (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-            {step > 0 && <Pill label="‹ Terug" style={{ flex: 1 }} onPress={() => setStep(step - 1)} />}
+            {step > 0 ? <Pill label="‹ Terug" style={{ flex: 1 }} onPress={() => setStep(step - 1)} /> : <Pill label="Annuleren" style={{ flex: 1 }} onPress={() => setStopAsk(true)} />}
             <Pill solid label="Volgende ›" disabled={!!problem} style={{ flex: 2 }} onPress={next} />
           </View>
         )}
         {cur.id === 'summary' && <Pill label="‹ Terug" style={{ marginTop: 10 }} onPress={() => setStep(step - 1)} />}
-        {saved && step === 0 && <Pill label="Annuleren" style={{ marginTop: 10 }} onPress={() => router.back()} />}
+        {stopAsk && (
+          <Card style={{ marginTop: 14, borderColor: colors.danger, borderWidth: 2 }}>
+            <Text style={s.q}>{onboarded ? 'Stoppen zonder je antwoorden op te slaan?' : profiles.length > 1 ? `Stoppen? Het profiel ‘${name}’ wordt niet aangemaakt.` : 'Stoppen en terug naar de profielen?'}</Text>
+            <Pill solid label="Ja, stop" style={{ marginTop: 10 }} onPress={cancel} />
+            <Pill label="Verder invullen" style={{ marginTop: 8 }} onPress={() => setStopAsk(false)} />
+          </Card>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Heading, Kicker } from '@/ui/components';
+import { AgendaSection } from '@/ui/settings/AgendaSection';
 import { DataSection } from '@/ui/settings/DataSection';
 import { GoalSection } from '@/ui/settings/GoalSection';
 import { HealthSection } from '@/ui/settings/HealthSection';
@@ -14,6 +15,7 @@ import { colors } from '@/ui/theme';
 const SECTIONS: Record<string, { title: string; Body: () => React.JSX.Element }> = {
   doel: { title: 'Doel', Body: GoalSection },
   loopdagen: { title: 'Loopdagen', Body: RunDaysSection },
+  agenda: { title: 'Agenda', Body: AgendaSection },
   kracht: { title: 'Krachttraining', Body: StrengthSection },
   gezondheid: { title: 'Gezondheid', Body: HealthSection },
   niveau: { title: 'Niveau & Garmin', Body: LevelSection },

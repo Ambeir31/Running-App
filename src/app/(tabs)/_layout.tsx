@@ -14,10 +14,11 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: '#8A978F',
         tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.line, height: 66, paddingBottom: 8, paddingTop: 6 },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Vandaag', tabBarIcon: ({ color }) => <TabIcon name="today" color={String(color)} /> }} />
+      <Tabs.Screen name="calendar" options={{ title: 'Kalender', tabBarIcon: ({ color }) => <TabIcon name="calendar" color={String(color)} /> }} />
       <Tabs.Screen name="week" options={{ title: 'Schema', tabBarIcon: ({ color }) => <TabIcon name="plan" color={String(color)} /> }} />
       <Tabs.Screen name="progress" options={{ title: 'Voortgang', tabBarIcon: ({ color }) => <TabIcon name="progress" color={String(color)} /> }} />
       <Tabs.Screen name="goal" options={{ title: 'Doel', tabBarIcon: ({ color }) => <TabIcon name="goal" color={String(color)} /> }} />

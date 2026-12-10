@@ -1,14 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { assess, Assessment, expectedNow, levelDrift, logsToActivities } from '@/domain/activities';
+import { Fit, FitInfo, fitToAgenda } from '@/domain/agendaFit';
 import { buildPlan } from '@/domain/planner';
+import { estMinutes } from '@/lib/coachText';
 import { planTrack, Track } from '@/domain/programs';
 import { Fitness, Goal, RunLog, Session, Week } from '@/domain/types';
 import { todayIso } from '@/lib/dates';
 import { Feedback, fitnessOf, MAIN_ID, neutralData, newId, normalize, parseImport, ProfileList, ProfileMeta, PROFILES_KEY, profileKey, Stored } from './profiles';
 
 export type { Feedback };
-export type Placed = Session & { origDate: string };
+export type Placed = Session & { origDate: string; fit?: FitInfo; manual?: boolean };
 
 interface Ctx extends Stored {
   weeks: Week[]; sessionsByDate: Record<string, Placed[]>;
@@ -22,6 +24,10 @@ interface Ctx extends Stored {
   drift: string[];
   update: (patch: Partial<Stored>) => void;
   moveSession: (s: Placed, to: string) => void;
+  /** Undo a manual move (the training goes back to its planned or agenda day). */
+  resetMove: (s: Placed) => void;
+  /** How the plan was fitted into the agenda (empty without agenda). */
+  fit: Fit;
   addFeedback: (f: Feedback) => void;
   logRun: (l: RunLog) => void;
   removeLog: (key: string) => void;
@@ -86,19 +92,25 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     return levelDrift(current, { ...exp, vdot: s.vdot });
   }, [current, weeks, s]);
 
+  const fit = useMemo<Fit>(() => (s.agenda
+    ? fitToAgenda(weeks, s.agenda, s.moves, todayIso(), s.goal.raceDate, estMinutes, s.avail.runDays, s.agenda.auto !== false)
+    : { moves: {}, info: {} }), [weeks, s.agenda, s.moves, s.goal.raceDate, s.avail.runDays]);
+
   const sessionsByDate = useMemo(() => {
     const m: Record<string, Placed[]> = {};
     weeks.flatMap((w) => w.sessions).forEach((x) => {
-      const date = s.moves[x.date + '|' + x.type] ?? x.date;
-      (m[date] ??= []).push({ ...x, date, origDate: x.date });
+      const k = x.date + '|' + x.type;
+      const date = s.moves[k] ?? fit.moves[k] ?? x.date;
+      (m[date] ??= []).push({ ...x, date, origDate: x.date, fit: fit.info[k], manual: !!s.moves[k] });
     });
     return m;
-  }, [weeks, s.moves]);
+  }, [weeks, s.moves, fit]);
 
   const update = useCallback((patch: Partial<Stored>) => setS((p) => ({ ...p, ...patch })), []);
   const moveSession = useCallback((sess: Placed, to: string) => {
     setS((p) => ({ ...p, moves: { ...p.moves, [`${sess.origDate}|${sess.type}`]: to } }));
   }, []);
+  const resetMove = useCallback((sess: Placed) => setS((p) => { const moves = { ...p.moves }; delete moves[`${sess.origDate}|${sess.type}`]; return { ...p, moves }; }), []);
   const addFeedback = useCallback((f: Feedback) => setS((p) => ({ ...p, feedback: [...p.feedback.filter((x) => x.date !== f.date), f] })), []);
 
   const logRun = useCallback((l: RunLog) => setS((p) => ({ ...p, logs: { ...p.logs, [l.key]: l } })), []);
@@ -148,7 +160,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <PlanContext.Provider value={{ ...s, weeks, fitness, track, current, drift, sessionsByDate, update, moveSession, addFeedback, logRun, removeLog, setGoal, ready, picked, pickProfile, openPicker, profiles: meta.list, activeId: meta.active, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile }}>
+    <PlanContext.Provider value={{ ...s, weeks, fitness, track, current, drift, fit, sessionsByDate, update, moveSession, resetMove, addFeedback, logRun, removeLog, setGoal, ready, picked, pickProfile, openPicker, profiles: meta.list, activeId: meta.active, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile }}>
       {children}
     </PlanContext.Provider>
   );

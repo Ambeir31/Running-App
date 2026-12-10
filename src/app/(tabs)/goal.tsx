@@ -3,13 +3,13 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fmtGoalTime, predictTimeMin, realisticTimeMin } from '@/domain/fitness';
 import { daysUntil, prettyDate } from '@/lib/dates';
-import { dataSummary, goalSummary, healthSummary, intakeSummary, levelSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
+import { agendaSummary, dataSummary, goalSummary, healthSummary, intakeSummary, levelSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
 import { usePlan } from '@/state/PlanContext';
 import { Card, Heading, Kicker, SettingRow } from '@/ui/components';
 
 /** Overview only: the hero plus one row per setting. Tapping a row opens its own screen. */
 export default function GoalScreen() {
-  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch, current, drift } = usePlan();
+  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch, current, drift, agenda, fit } = usePlan();
   const open = (section: string) => router.push(`/settings/${section}`);
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -29,6 +29,7 @@ export default function GoalScreen() {
         <SettingRow title="Niveau & Garmin" value={levelSummary(current, drift)} onPress={() => open('niveau')} />
         <SettingRow title="Doel" value={goalSummary(goal)} onPress={() => open('doel')} />
         <SettingRow title="Loopdagen" value={runDaysSummary(avail)} onPress={() => open('loopdagen')} />
+        <SettingRow title="Agenda" value={agendaSummary(agenda, Object.values(fit.info).filter((x) => x.auto).length)} onPress={() => open('agenda')} />
         <SettingRow title="Krachttraining" value={strengthSummary(avail)} onPress={() => open('kracht')} />
         <SettingRow title="Gezondheid en niveau" value={healthSummary(health)} onPress={() => open('gezondheid')} />
         <SettingRow title="Mijn gegevens" value={dataSummary(hrWatch === false ? undefined : maxHr, weeklyKm, longestRunKm)} onPress={() => open('gegevens')} />

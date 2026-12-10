@@ -1,4 +1,5 @@
 import { Activity, Assessment } from '../domain/activities';
+import { Agenda } from '../domain/agenda';
 import { vdotFromRace } from '../domain/fitness';
 import { Health, defaultHealth, isCareful, trainLevel } from '../domain/health';
 import { Intake } from '../domain/intake';
@@ -18,6 +19,8 @@ export interface Stored {
   hrWatch?: boolean;
   /** Runs imported from Garmin exports (CSV, GPX, FIT), last 12 months. */
   activities?: Activity[];
+  /** The person's own agenda (imported .ics), used to fit trainings around appointments. */
+  agenda?: Agenda;
 }
 export interface ProfileMeta { id: string; name: string }
 export interface ProfileList { active: string; list: ProfileMeta[] }

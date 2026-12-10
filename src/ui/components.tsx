@@ -21,7 +21,7 @@ export const Chip = ({ label, tone = 'light' }: { label: string; tone?: 'light' 
 };
 
 /** Subtly raised button: a darker bottom edge and soft shadow, pressed state sinks 2px. */
-export const Pill = ({ label, onPress, active, solid, onDark, light, style, disabled }: { label: string; onPress?: () => void; active?: boolean; solid?: boolean; onDark?: boolean; light?: boolean; style?: ViewStyle; disabled?: boolean }) => {
+export const Pill = ({ label, onPress, active, solid, onDark, light, style, disabled, a11y }: { label: string; onPress?: () => void; active?: boolean; solid?: boolean; onDark?: boolean; light?: boolean; style?: ViewStyle; disabled?: boolean; a11y?: string }) => {
   const filled = active || solid;
   const bg = filled ? colors.accent : light ? colors.onAccent : onDark ? 'rgba(255,255,255,0.10)' : colors.bg;
   const edge = filled ? colors.accentDark : light ? '#B8C7BE' : onDark ? 'rgba(255,255,255,0.28)' : colors.cardAlt;
@@ -31,6 +31,7 @@ export const Pill = ({ label, onPress, active, solid, onDark, light, style, disa
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={a11y}
       style={({ pressed }) => [
         s.pill,
         { backgroundColor: bg, borderColor: onDark && !filled && !light ? 'rgba(255,255,255,0.18)' : filled ? colors.accent : colors.line, borderBottomColor: edge, borderBottomWidth: pressed ? 2 : 4, transform: [{ translateY: pressed ? 2 : 0 }], opacity: disabled ? 0.5 : 1 },

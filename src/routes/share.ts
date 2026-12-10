@@ -36,3 +36,15 @@ export async function copyText(name: string, text: string): Promise<boolean> {
   await shareText(name, text);
   return false;
 }
+
+/** Web: download a file with this name and type (an .ics opens the agenda app on iPhone). Native: share sheet. */
+export async function downloadText(filename: string, text: string, mime: string) {
+  if (Platform.OS === 'web') {
+    const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
+  await Share.share({ title: filename, message: text });
+}

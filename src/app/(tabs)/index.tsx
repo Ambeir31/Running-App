@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { fmtMin } from '@/domain/agenda';
 import { hrZones } from '@/domain/hrzones';
 import { keyOf } from '@/domain/progress';
 import { daysUntil, prettyDate, todayIso, weekdayShort } from '@/lib/dates';
@@ -75,7 +76,10 @@ export default function Today() {
                 {!strength && <Chip tone="dark" label={paceText(x)} />}
                 {!strength && hrText(x, fitness.maxHr) !== '—' && <Chip tone="dark" label={hrText(x, fitness.maxHr)} />}
                 {x.exercises && <Chip tone="dark" label={`${x.exercises.length} oefeningen`} />}
+                {x.fit?.slot && <Chip tone="lime" label={`Tijd vrij: ${fmtMin(x.fit.slot.from)}–${fmtMin(x.fit.slot.to)}`} />}
               </View>
+              {x.fit?.short ? <Text style={s.heroText}>Je agenda laat vandaag maar {x.fit.short} min toe: loop rustig zo lang als past.</Text> : null}
+              {x.fit?.auto && !x.manual ? <Text style={s.heroText}>Verplaatst van {prettyDate(x.origDate)} omdat je agenda daar vol zit.</Text> : null}
               {log && <Text style={s.heroText}>Gelogd: {log.km ? `${log.km} km · ` : ''}{log.minutes} min{log.avgHr ? ` · ${log.avgHr} bpm` : ''}</Text>}
               <View style={s.btns}>
                 {!strength && x.type !== 'race' && x.type !== 'runwalk' && <Pill light label="Route maken" style={s.btn} onPress={() => router.push(`/route?km=${x.km}&type=${x.type}&label=${encodeURIComponent(TYPE_LABEL[x.type])}`)} />}
