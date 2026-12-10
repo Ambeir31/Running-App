@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { mergeSource } from '@/domain/agenda';
 import { INITIAL_URL, loadConfig } from '@/integrations/config';
 import { fetchOutlookEvents, outlookFinish } from '@/integrations/outlook';
+import { LINK_RETURN } from '@/integrations/useLinks';
 import { exchangeCode, parseCallback, stravaApi, STRAVA_STATE } from '@/integrations/strava';
 import { addDays } from '@/lib/calendar';
 import { todayIso } from '@/lib/dates';
@@ -46,7 +47,9 @@ export default function Koppeling() {
       }
       if (typeof window !== 'undefined') window.history.replaceState(null, '', window.location.pathname);
       pickProfile(activeId);
-      setTimeout(() => router.replace('/settings/koppelingen'), 600);
+      const back = localStorage.getItem(LINK_RETURN);
+      localStorage.removeItem(LINK_RETURN);
+      setTimeout(() => router.replace((back && /^\/[a-z]/.test(back) ? back : '/settings/koppelingen') as never), 600);
     })();
   }, [ready, update, agenda, goal.raceDate, pickProfile, activeId]);
 

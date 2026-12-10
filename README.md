@@ -71,6 +71,15 @@ Dit blijft een automatische toets, geen vervanging van een coach, sportarts of f
 ## Meerdere personen
 Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegevens en doel in (welkomscherm) en krijgt een eigen schema. Alles staat lokaal in de browser van dat toestel: andermans doel wijzigt het jouwe nooit. Op één toestel kunnen meerdere profielen bestaan (Doel › Profielen). Er is geen account of synchronisatie: gebruik "Exporteer dit profiel" om gegevens naar een ander toestel te verhuizen of als back-up (wissen van browserdata wist het profiel).
 
+## Instellingen, koppelhulp en AI-coach
+
+- **⚙ Instellingen** (rechtsboven op elk tabblad) bevat alle instellingen. Het Doel-tabblad toont enkel je doel.
+- **Koppelhulp**: Instellingen › Apps koppelen (of de stap "Koppelingen" in de intake) begeleidt je per scherm: wat je moet openen, wat je moet kopiëren (met Kopieer-knoppen) en waar je de sleutel plakt. Op het einde wordt de koppeling meteen gemaakt.
+- **AI-coach**: Schema › Coachcontrole.
+  - *Zonder sleutel:* "Laat AI nakijken" kopieert de vraag en opent Claude. Kopieer daar het antwoord en tik op "Plak antwoord en pas aan".
+  - *Met je eigen Claude-sleutel* (Instellingen › AI-coach): één knop.
+  - In beide gevallen geeft de AI een aanpassingscode terug die de app meteen in je schema verwerkt, met "Ongedaan maken".
+
 ## Koppelingen: Garmin (via Strava), Google Agenda, Outlook
 
 In de app: **Doel › Koppelingen**. De koppelingen moeten één keer ingesteld worden. De waarden hieronder zijn geen wachtwoorden, behalve waar "geheim" staat. Geheime waarden gaan **alleen** in GitHub Secrets, nooit in de code of in een chat.

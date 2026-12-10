@@ -1,6 +1,8 @@
 import { Activity, Assessment } from '../domain/activities';
 import { Agenda } from '../domain/agenda';
 import type { StravaLink } from '../integrations/strava';
+import type { PlanEdits } from '../domain/adjust';
+import type { CoachResult } from './coach';
 import { vdotFromRace } from '../domain/fitness';
 import { Health, defaultHealth, isCareful, trainLevel } from '../domain/health';
 import { Intake } from '../domain/intake';
@@ -24,6 +26,10 @@ export interface Stored {
   agenda?: Agenda;
   /** Strava connection (tokens stay on this device; never exported). */
   strava?: StravaLink;
+  /** Changes from the coach check, applied on top of the generated plan. */
+  edits?: PlanEdits;
+  /** The last coach check (verdict, what changed, how to undo it). */
+  coach?: CoachResult;
 }
 export interface ProfileMeta { id: string; name: string }
 export interface ProfileList { active: string; list: ProfileMeta[] }

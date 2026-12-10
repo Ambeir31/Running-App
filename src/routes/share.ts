@@ -48,3 +48,11 @@ export async function downloadText(filename: string, text: string, mime: string)
   }
   await Share.share({ title: filename, message: text });
 }
+
+/** Web: read the clipboard (asks permission on some browsers). Undefined when not allowed. */
+export async function pasteText(): Promise<string | undefined> {
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
+    try { return await navigator.clipboard.readText(); } catch { return undefined; }
+  }
+  return undefined;
+}

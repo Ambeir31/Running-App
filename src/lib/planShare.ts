@@ -18,7 +18,7 @@ export function planSummary(goal: Goal, weeks: Week[], review: Review, maxHr: nu
   lines.push('');
   weeks.forEach((w, i) => {
     lines.push(`Week ${i + 1} (${w.start}) · ${PHASE_LABEL[w.phase]} · ${w.targetKm} km`);
-    w.sessions.forEach((s) => lines.push(`  ${prettyDate(s.date)}: ${s.type === 'strength' ? `Kracht (${s.note})` : `${TYPE_LABEL[s.type]} ${amountText(s)}`}`));
+    w.sessions.forEach((s) => lines.push(`  ${s.date} (${prettyDate(s.date)}) [${s.type}]: ${s.type === 'strength' ? `Kracht (${s.note})` : `${TYPE_LABEL[s.type]} ${amountText(s)}`}`));
   });
   lines.push('');
   lines.push('Vraag: klopt dit schema voor mijn niveau, doel en eventuele blessures? Graag opmerkingen per week.');

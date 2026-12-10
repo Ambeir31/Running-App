@@ -1,18 +1,16 @@
 import { carefulReasons, isCareful } from '@/domain/health';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { reviewPlan } from '@/domain/review';
 import { PHASE_LABEL } from '@/lib/coachText';
 import { prettyDate, todayIso, weekdayShort } from '@/lib/dates';
 import { rulesFor, sourcesFor } from '@/lib/goalTexts';
 import { amountText, TYPE_LABEL } from '@/lib/describe';
-import { planSummary } from '@/lib/planShare';
-import { reviewPrompt } from '@/lib/reviewPrompt';
-import { copyText, shareText } from '@/routes/share';
 import { Placed, usePlan } from '@/state/PlanContext';
 import { Bars } from '@/ui/charts';
+import { CoachReview } from '@/ui/CoachReview';
 import { Bar, Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
 import { colors } from '@/ui/theme';
 
@@ -20,7 +18,7 @@ const addDays = (d: string, n: number) => new Date(new Date(d + 'T00:00:00Z').ge
 const fmtShort = (d: string) => prettyDate(d).split(' ').slice(1).join(' ');
 
 export default function Schema() {
-  const { weeks, sessionsByDate, moveSession, goal, feedback, weeklyKm, longestRunKm, maxHr, logs, avail, health, fitness, track } = usePlan();
+  const { weeks, sessionsByDate, moveSession, goal, feedback, logs, avail, health, fitness, track } = usePlan();
   const [srcOpen, setSrcOpen] = useState(false);
   const [moving, setMoving] = useState<Placed | null>(null);
   const [open, setOpen] = useState(false);
@@ -49,7 +47,7 @@ export default function Schema() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <Kicker style={{ paddingRight: 52 }}>{goal.name} · {weeks.length} weken</Kicker>
+        <Kicker style={{ paddingRight: 104 }}>{goal.name} · {weeks.length} weken</Kicker>
         <Heading size={46}>Schema</Heading>
         {isCareful(health) && (
           <Card style={{ marginTop: 10 }}>
@@ -108,8 +106,7 @@ export default function Schema() {
               <Text style={[s.muted, { marginTop: 4 }]}>Dit is een automatische toets aan gangbare trainingsrichtlijnen, geen vervanging van een erkende coach of arts. Laat het schema zeker bekijken bij blessures of gezondheidsklachten.</Text>
             </View>
           )}
-          <Pill label="Laat door AI nakijken (kopieer vraag)" style={{ marginTop: 14 }} onPress={() => { void copyText('Schema-controle', reviewPrompt(goal, weeks, review, maxHr, weeklyKm, longestRunKm)); Linking.openURL('https://claude.ai/new'); }} />
-          <Pill label="Deel schema met coach / fysio" style={{ marginTop: 10 }} onPress={() => shareText('Trainingsschema', planSummary(goal, weeks, review, maxHr, weeklyKm, longestRunKm))} />
+          <CoachReview review={review} />
         </Card>
 
         <Card style={{ marginTop: 14 }}>

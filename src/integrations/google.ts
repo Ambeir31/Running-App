@@ -11,7 +11,7 @@ type TokenResponse = { access_token?: string; expires_in?: number; error?: strin
 type Gis = { accounts: { oauth2: { initTokenClient: (c: { client_id: string; scope: string; prompt?: string; callback: (r: TokenResponse) => void; error_callback?: (e: { type: string }) => void }) => { requestAccessToken: (o?: { prompt?: string }) => void } } } };
 
 let loading: Promise<Gis> | null = null;
-function loadGis(): Promise<Gis> {
+export function loadGis(): Promise<Gis> {
   const w = window as unknown as { google?: Gis };
   if (w.google?.accounts?.oauth2) return Promise.resolve(w.google);
   loading ??= new Promise((ok, fail) => {

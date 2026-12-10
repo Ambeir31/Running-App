@@ -21,6 +21,8 @@ function Shell() {
       <Stack.Screen name="settings/[section]" options={{ presentation: 'card' }} />
       <Stack.Screen name="route" />
       <Stack.Screen name="koppeling" />
+      <Stack.Screen name="koppelen" />
+      <Stack.Screen name="instellingen" options={{ presentation: 'card' }} />
     </Stack>
     {!ready ? <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, backgroundColor: colors.bg }} /></View> : seg[0] === 'koppeling' ? null : !picked ? (seg[0] !== 'profiles' ? <Redirect href="/profiles" /> : null) : !onboarded && seg[0] !== 'welcome' ? <Redirect href="/welcome" /> : null}
     </>

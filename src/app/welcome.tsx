@@ -12,6 +12,7 @@ import { buildPlan } from '@/domain/planner';
 import { prettyDate, todayIso, weekdayShort } from '@/lib/dates';
 import { pickActivityFiles } from '@/lib/pickActivityFiles';
 import { usePlan } from '@/state/PlanContext';
+import { LINK_KINDS, LinkKind } from '@/integrations/linkKinds';
 import { mergeActivities } from '@/state/profiles';
 import { AssessmentCard } from '@/ui/settings/LevelSection';
 import { Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
@@ -26,6 +27,7 @@ const STEPS = [
   { id: 'goal', title: 'Jouw doel' },
   { id: 'plan', title: 'Planning' },
   { id: 'recovery', title: 'Herstel' },
+  { id: 'links', title: 'Koppelingen' },
   { id: 'summary', title: 'Jouw schema' },
 ] as const;
 const RACES = [{ label: '5 km', km: 5 }, { label: '10 km', km: 10 }, { label: 'Halve', km: 21.0975 }, { label: 'Marathon', km: 42.195 }];
@@ -46,6 +48,7 @@ export default function Welcome() {
     elev: saved?.elevationM ? String(saved.elevationM) : '', hr: saved?.maxHr ? String(saved.maxHr) : '',
   }));
   const [acts, setActs] = useState<Activity[]>(() => savedActs ?? []);
+  const [wantLinks, setWantLinks] = useState<LinkKind[]>([]);
   const [importMsg, setImportMsg] = useState('');
   const set = (p: Partial<Intake>) => setI((x) => ({ ...x, ...p }));
   const importGarmin = async () => {
@@ -75,7 +78,10 @@ export default function Welcome() {
     if (profiles.length > 1) deleteProfile(activeId); else openPicker();
   };
   const next = () => { if (!problem) setStep((s) => Math.min(STEPS.length - 1, s + 1)); };
-  const finish = () => { update({ ...intakeToProfile(i, today), activities: acts }); router.replace('/'); };
+  const finish = () => {
+    update({ ...intakeToProfile(i, today), activities: acts });
+    router.replace(wantLinks.length ? (`/koppelen?wat=${wantLinks.join(',')}&na=%2F` as never) : '/');
+  };
   const setInjuries = (injuries: string[], injuryNow: string[]) => { set({ injuries, injuryNow }); if (!focusTouched) set({ focus: focusFor(injuryNow.length ? injuryNow : injuries) }); };
 
   return (
@@ -216,6 +222,20 @@ export default function Welcome() {
           {i.hrWatch && <Q label="Max. hartslag (optioneel, indien gemeten)"><TextInput value={txt.hr} onChangeText={num('hr', 'maxHr')} keyboardType="number-pad" placeholder={`schatting ${a.maxHr}`} placeholderTextColor={colors.muted} style={s.input} /></Q>}
         </>}
 
+        {cur.id === 'links' && <>
+          <Text style={s.muted}>Wil je je horloge of agenda koppelen? Dan komen je loopjes vanzelf binnen en plant de app rond je afspraken. Na “Bouw mijn schema” helpt de app je stap voor stap. Overslaan mag: het kan later via ⚙ Instellingen.</Text>
+          {LINK_KINDS.map((k) => (
+            <Card key={k.id} style={{ marginTop: 10 }}>
+              <Text style={s.q}>{k.label}</Text>
+              <Text style={s.muted}>{k.hint}</Text>
+              <View style={s.wrap}>
+                <Pill label="Nee" active={!wantLinks.includes(k.id)} style={s.small} onPress={() => setWantLinks(wantLinks.filter((x) => x !== k.id))} />
+                <Pill label="Ja, koppel" active={wantLinks.includes(k.id)} style={s.small} onPress={() => setWantLinks(wantLinks.includes(k.id) ? wantLinks : [...wantLinks, k.id])} />
+              </View>
+            </Card>
+          ))}
+        </>}
+
         {cur.id === 'summary' && <>
           <Card dark style={{ marginTop: 12, padding: 20 }}>
             <Kicker color="rgba(255,255,255,0.75)">Dit ben jij</Kicker>
@@ -242,8 +262,8 @@ export default function Welcome() {
             {a.vdotEstimated ? <Chip label="Tempo's geschat" /> : <Chip label={i.raceTime ? "Tempo's uit je wedstrijd" : "Tempo's uit je loopjes"} />}
             {i.hrWatch ? <Chip label={`Max. hartslag ${a.maxHr}${a.maxHrEstimated ? ' (schatting)' : ''}`} /> : <Chip label="Sturen op gevoel" />}
           </View>
-          <Pill solid label="Bouw mijn schema" style={{ marginTop: 16 }} onPress={finish} />
-          <Text style={[s.muted, { marginTop: 12 }]}>Een schema volgens gangbare trainingsplannen, geen vervanging van een coach of arts. Je kan alles later aanpassen bij Doel.</Text>
+          <Pill solid label={wantLinks.length ? 'Bouw mijn schema en koppel' : 'Bouw mijn schema'} style={{ marginTop: 16 }} onPress={finish} />
+          <Text style={[s.muted, { marginTop: 12 }]}>Een schema volgens gangbare trainingsplannen, geen vervanging van een coach of arts. Je kan alles later aanpassen via ⚙ Instellingen.</Text>
         </>}
 
         {problem ? <Text style={[s.muted, { color: colors.danger, marginTop: 14 }]}>{problem}</Text> : null}

@@ -10,6 +10,8 @@ export interface IntegrationConfig {
   googleClientId: string; msClientId: string; stravaWorker: string;
   /** Own Strava app, direct mode without the bridge. Only ever stored on this device, never built in. */
   stravaClientId?: string; stravaSecret?: string;
+  /** Own Claude API key for the one-tap coach check. Only on this device. */
+  claudeKey?: string;
 }
 const KEY = 'running-app/integrations';
 
@@ -28,10 +30,13 @@ export async function loadConfig(): Promise<IntegrationConfig> {
       msClientId: own.msClientId?.trim() || BUILT_IN.msClientId,
       stravaWorker: (own.stravaWorker?.trim() || BUILT_IN.stravaWorker).replace(/\/$/, ''),
       stravaClientId: own.stravaClientId?.trim() || undefined, stravaSecret: own.stravaSecret?.trim() || undefined,
+      claudeKey: own.claudeKey?.trim() || undefined,
     };
   } catch { return BUILT_IN; }
 }
 export const saveConfig = (c: Partial<IntegrationConfig>) => AsyncStorage.setItem(KEY, JSON.stringify(c));
+/** Change some values and keep the rest. */
+export async function patchConfig(c: Partial<IntegrationConfig>) { await saveConfig({ ...(await ownConfig()), ...c }); }
 export async function ownConfig(): Promise<Partial<IntegrationConfig>> {
   try { const raw = await AsyncStorage.getItem(KEY); return raw ? JSON.parse(raw) : {}; } catch { return {}; }
 }

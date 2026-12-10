@@ -2,7 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { assess, Assessment, expectedNow, levelDrift, logsToActivities } from '@/domain/activities';
 import { Fit, FitInfo, fitToAgenda } from '@/domain/agendaFit';
+import { applyEdits, CoachAnswer } from '@/domain/adjust';
 import { buildPlan } from '@/domain/planner';
+import { applyCoach, CoachResult, undoCoach } from './coach';
 import { estMinutes } from '@/lib/coachText';
 import { planTrack, Track } from '@/domain/programs';
 import { Fitness, Goal, RunLog, Session, Week } from '@/domain/types';
@@ -47,6 +49,9 @@ interface Ctx extends Stored {
   exportProfile: () => string;
   /** Replace the active profile with exported data; false when the text is not a valid profile. */
   importProfile: (text: string) => boolean;
+  /** Apply the changes of a coach check to the plan (returns what changed). */
+  applyCoachAnswer: (a: CoachAnswer) => CoachResult;
+  undoCoachAnswer: () => void;
 }
 const PlanContext = createContext<Ctx>(null as unknown as Ctx);
 export const usePlan = () => useContext(PlanContext);
@@ -82,7 +87,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   const fitness = useMemo(() => fitnessOf(s),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [s.weeklyKm, s.longestRunKm, s.vdot, s.maxHr, s.health, s.hrWatch]);
-  const weeks = useMemo(() => buildPlan(s.goal, fitness, s.avail, s.planStart), [s.planStart, s.goal, s.avail, fitness]);
+  const weeks = useMemo(() => applyEdits(buildPlan(s.goal, fitness, s.avail, s.planStart), s.edits).weeks, [s.planStart, s.goal, s.avail, fitness, s.edits]);
   const track = useMemo(() => planTrack(s.goal, fitness, s.avail.maxRunDays ?? 5, weeks.length), [s.goal, fitness, s.avail.maxRunDays, weeks.length]);
 
   const current = useMemo(() => assess([...(s.activities ?? []), ...logsToActivities(s.logs)], todayIso(), s.hrWatch === false ? undefined : s.maxHr), [s.activities, s.logs, s.maxHr, s.hrWatch]);
@@ -111,12 +116,18 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     setS((p) => ({ ...p, moves: { ...p.moves, [`${sess.origDate}|${sess.type}`]: to } }));
   }, []);
   const resetMove = useCallback((sess: Placed) => setS((p) => { const moves = { ...p.moves }; delete moves[`${sess.origDate}|${sess.type}`]; return { ...p, moves }; }), []);
+  const applyCoachAnswer = useCallback((a: CoachAnswer) => {
+    const { next, result } = applyCoach(s, a, todayIso());
+    setS(next);
+    return result;
+  }, [s]);
+  const undoCoachAnswer = useCallback(() => setS((p) => undoCoach(p)), []);
   const addFeedback = useCallback((f: Feedback) => setS((p) => ({ ...p, feedback: [...p.feedback.filter((x) => x.date !== f.date), f] })), []);
 
   const logRun = useCallback((l: RunLog) => setS((p) => ({ ...p, logs: { ...p.logs, [l.key]: l } })), []);
   const removeLog = useCallback((key: string) => setS((p) => { const logs = { ...p.logs }; delete logs[key]; return { ...p, logs }; }), []);
   const setGoal = useCallback((g: Goal, archive = true) => setS((p) => ({
-    ...p, goal: g, moves: {}, planStart: todayIso(),
+    ...p, goal: g, moves: {}, edits: undefined, planStart: todayIso(),
     goalHistory: archive ? [p.goal, ...p.goalHistory].slice(0, 10) : p.goalHistory,
   })), []);
 
@@ -160,7 +171,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <PlanContext.Provider value={{ ...s, weeks, fitness, track, current, drift, fit, sessionsByDate, update, moveSession, resetMove, addFeedback, logRun, removeLog, setGoal, ready, picked, pickProfile, openPicker, profiles: meta.list, activeId: meta.active, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile }}>
+    <PlanContext.Provider value={{ ...s, weeks, fitness, track, current, drift, fit, sessionsByDate, update, moveSession, resetMove, addFeedback, logRun, removeLog, setGoal, ready, picked, pickProfile, openPicker, profiles: meta.list, activeId: meta.active, switchProfile, newProfile, deleteProfile, renameProfile, exportProfile, importProfile, applyCoachAnswer, undoCoachAnswer }}>
       {children}
     </PlanContext.Provider>
   );

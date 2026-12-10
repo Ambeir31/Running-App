@@ -1,20 +1,22 @@
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fmtGoalTime, predictTimeMin, realisticTimeMin } from '@/domain/fitness';
 import { daysUntil, prettyDate } from '@/lib/dates';
-import { agendaSummary, linksSummary, dataSummary, goalSummary, healthSummary, intakeSummary, levelSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
+import { goalSummary, levelSummary } from '@/lib/goalSummary';
 import { usePlan } from '@/state/PlanContext';
 import { Card, Heading, Kicker, SettingRow } from '@/ui/components';
+import { TabIcon } from '@/ui/icons';
+import { colors } from '@/ui/theme';
 
 /** Overview only: the hero plus one row per setting. Tapping a row opens its own screen. */
 export default function GoalScreen() {
-  const { goal, avail, maxHr, vdot, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch, current, drift, agenda, fit, strava } = usePlan();
+  const { goal, vdot, weeklyKm, longestRunKm, health, current, drift } = usePlan();
   const open = (section: string) => router.push(`/settings/${section}`);
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
-        <Kicker style={{ paddingRight: 52 }}>Jouw doel</Kicker>
+        <Kicker style={{ paddingRight: 104 }}>Jouw doel</Kicker>
         <Heading size={46}>Doel</Heading>
 
         <Card dark style={s.hero}>
@@ -24,17 +26,12 @@ export default function GoalScreen() {
           {goal.kind !== 'start' && (health.continuousMin ?? 60) >= 30 && <Text style={[s.onDark, { marginTop: 6 }]}>Berekend potentieel: {fmtGoalTime(realisticTimeMin(vdot, goal.distanceKm, weeklyKm, longestRunKm), goal.distanceKm)} (zuiver {fmtGoalTime(predictTimeMin(vdot, goal.distanceKm * 1000), goal.distanceKm)})</Text>}
         </Card>
 
-        <SettingRow title="Mijn intake" value={intakeSummary(!!intake, weeks)} onPress={() => router.push('/welcome')} />
-
-        <SettingRow title="Koppelingen" value={linksSummary(!!strava, !!agenda?.linked?.google, !!agenda?.linked?.outlook)} onPress={() => open('koppelingen')} />
-        <SettingRow title="Niveau & Garmin" value={levelSummary(current, drift)} onPress={() => open('niveau')} />
-        <SettingRow title="Doel" value={goalSummary(goal)} onPress={() => open('doel')} />
-        <SettingRow title="Loopdagen" value={runDaysSummary(avail)} onPress={() => open('loopdagen')} />
-        <SettingRow title="Agenda" value={agendaSummary(agenda, Object.values(fit.info).filter((x) => x.auto).length)} onPress={() => open('agenda')} />
-        <SettingRow title="Krachttraining" value={strengthSummary(avail)} onPress={() => open('kracht')} />
-        <SettingRow title="Gezondheid en niveau" value={healthSummary(health)} onPress={() => open('gezondheid')} />
-        <SettingRow title="Mijn gegevens" value={dataSummary(hrWatch === false ? undefined : maxHr, weeklyKm, longestRunKm)} onPress={() => open('gegevens')} />
-        <SettingRow title="Profiel" value={profiles.find((p) => p.id === activeId)?.name ?? ''} onPress={() => open('profiel')} />
+        <SettingRow title="Doel aanpassen" value={goalSummary(goal)} onPress={() => open('doel')} />
+        <SettingRow title="Niveau & voorspelling" value={levelSummary(current, drift)} onPress={() => open('niveau')} />
+        <Pressable onPress={() => router.push('/instellingen')} accessibilityRole="button" style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <TabIcon name="settings" color={colors.accent} size={18} />
+          <Text style={{ color: colors.accent, fontWeight: '800', fontSize: 15 }}>Alle instellingen (loopdagen, agenda, koppelingen…)</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

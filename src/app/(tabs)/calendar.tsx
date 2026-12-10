@@ -53,7 +53,7 @@ export default function CalendarScreen() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
-        <Kicker style={{ paddingRight: 52 }}>Kalender{agenda ? ' · met je agenda' : ''}</Kicker>
+        <Kicker style={{ paddingRight: 104 }}>Kalender{agenda ? ' · met je agenda' : ''}</Kicker>
         <Heading size={40}>{title}</Heading>
 
         <View style={s.row}>
