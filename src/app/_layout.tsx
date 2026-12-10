@@ -1,5 +1,5 @@
 import { BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold_Italic, useFonts } from '@expo-google-fonts/barlow-condensed';
-import { Redirect, Stack, useSegments } from 'expo-router';
+import { Redirect, Stack, useGlobalSearchParams, usePathname, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, View } from 'react-native';
 import '@/integrations/config'; // reads the opening URL (OAuth answers) before the router changes it
@@ -10,6 +10,11 @@ import { colors } from '@/ui/theme';
 function Shell() {
   const { ready, onboarded, picked } = usePlan();
   const seg = useSegments();
+  const path = usePathname();
+  const params = useGlobalSearchParams();
+  // Remember where a link pointed, so choosing a profile continues there instead of on Vandaag.
+  const query = Object.entries(params).filter(([k]) => !path.includes(`/${String(params[k])}`)).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
+  const back = path !== '/' && seg[0] !== 'profiles' && seg[0] !== 'welcome' ? `?na=${encodeURIComponent(path + (query ? `?${query}` : ''))}` : '';
   return (
     <>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
@@ -24,7 +29,7 @@ function Shell() {
       <Stack.Screen name="koppelen" />
       <Stack.Screen name="instellingen" options={{ presentation: 'card' }} />
     </Stack>
-    {!ready ? <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, backgroundColor: colors.bg }} /></View> : seg[0] === 'koppeling' ? null : !picked ? (seg[0] !== 'profiles' ? <Redirect href="/profiles" /> : null) : !onboarded && seg[0] !== 'welcome' ? <Redirect href="/welcome" /> : null}
+    {!ready ? <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, backgroundColor: colors.bg }} /></View> : seg[0] === 'koppeling' ? null : !picked ? (seg[0] !== 'profiles' ? <Redirect href={`/profiles${back}`} /> : null) : !onboarded && seg[0] !== 'welcome' ? <Redirect href="/welcome" /> : null}
     </>
   );
 }

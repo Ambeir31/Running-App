@@ -7,17 +7,17 @@ import { Card, Heading, Kicker, Pill } from '@/ui/components';
 import { AVATAR_TINTS as TINTS, colors } from '@/ui/theme';
 
 
-/** Netflix-style: shown at every start. Everyone picks their own profile before seeing any plan. */
+/** Netflix-style: shown at every start when there is more than one profile. Everyone picks their own profile before seeing any plan. */
 export default function Profiles() {
   const { profiles, activeId, pickProfile, newProfile, deleteProfile, ready } = usePlan();
-  const { beheer } = useLocalSearchParams<{ beheer?: string }>();
+  const { beheer, na } = useLocalSearchParams<{ beheer?: string; na?: string }>();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [manage, setManage] = useState(beheer === '1');
   const [toDelete, setToDelete] = useState<string | null>(null);
   const victim = profiles.find((p) => p.id === toDelete);
 
-  const open = (id: string) => { pickProfile(id); router.replace('/'); };
+  const open = (id: string) => { pickProfile(id); router.replace(id === activeId && na && /^\/[a-z]/.test(na) ? (na as never) : '/'); };
   const create = () => { newProfile(name); router.replace('/welcome'); };
 
   return (

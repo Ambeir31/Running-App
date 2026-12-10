@@ -1,5 +1,8 @@
 import { Activity } from './activities';
 
+/** Calendar day in the device's own time zone (a run at 00:30 belongs to that day, not the UTC day before). */
+const localDay = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
 /**
  * Readers for what Garmin Connect lets you export:
  * - CSV: Activities list → "Export CSV" (many runs at once; headers depend on the language).
@@ -152,7 +155,7 @@ export function parseGpx(text: string): ImportResult {
     if (hr > 30) { hrSum += hr; hrN++; hrMax = Math.max(hrMax, hr); }
   }
   if (!pts.length || t0 === undefined || t1 === undefined || t1 <= t0 || dist < 300) return { activities: [], skipped: 1, error: 'Geen bruikbaar spoor (punten met tijd) in dit GPX-bestand.' };
-  const date = new Date(t0).toISOString().slice(0, 10);
+  const date = localDay(t0);
   return { activities: [{ date, km: Math.round(dist / 10) / 100, minutes: Math.round((t1 - t0) / 6000) / 10, avgHr: hrN ? Math.round(hrSum / hrN) : undefined, maxHr: hrN ? hrMax : undefined, trail: isTrail(type), source: 'gpx' }], skipped: 0 };
 }
 
@@ -204,7 +207,7 @@ export function parseFit(buf: ArrayBuffer): ImportResult {
           const secs = (f[8] ?? f[7] ?? 0) / 1000; const m = (f[9] ?? 0) / 100;
           if ((sport === undefined || sport === 1) && secs > 60 && m > 300 && f[2] !== undefined) {
             // FIT time counts from 1989-12-31T00:00:00Z.
-            const date = new Date((f[2] + 631065600) * 1000).toISOString().slice(0, 10);
+            const date = localDay((f[2] + 631065600) * 1000);
             out.push({ date, km: Math.round(m / 10) / 100, minutes: Math.round(secs / 6) / 10, avgHr: f[16], maxHr: f[17], trail: f[6] === 15, source: 'fit' });
           } else skipped++;
         }

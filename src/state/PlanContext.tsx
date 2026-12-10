@@ -75,7 +75,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
       let data: unknown = null;
       if (raw) { try { data = JSON.parse(raw); } catch { data = null; } }
       if (cancelled) return;
-      setMeta(m); setS(normalize(data, todayIso())); loadedId.current = m.active; setReady(true);
+      setMeta(m); setS(normalize(data, todayIso())); loadedId.current = m.active; if (m.list.length === 1) setPicked(true); setReady(true);
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
