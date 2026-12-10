@@ -70,3 +70,56 @@ Dit blijft een automatische toets, geen vervanging van een coach, sportarts of f
 
 ## Meerdere personen
 Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegevens en doel in (welkomscherm) en krijgt een eigen schema. Alles staat lokaal in de browser van dat toestel: andermans doel wijzigt het jouwe nooit. Op één toestel kunnen meerdere profielen bestaan (Doel › Profielen). Er is geen account of synchronisatie: gebruik "Exporteer dit profiel" om gegevens naar een ander toestel te verhuizen of als back-up (wissen van browserdata wist het profiel).
+
+## Koppelingen: Garmin (via Strava), Google Agenda, Outlook
+
+In de app: **Doel › Koppelingen**. De koppelingen moeten één keer ingesteld worden. De waarden hieronder zijn geen wachtwoorden, behalve waar "geheim" staat. Geheime waarden gaan **alleen** in GitHub Secrets, nooit in de code of in een chat.
+
+### 1. Garmin via Strava
+Garmin geeft rechtstreekse toegang alleen aan goedgekeurde bedrijven. Daarom loopt de koppeling via Strava: Garmin Connect stuurt elke activiteit automatisch door naar Strava. Strava vraagt een geheime sleutel, en die kan niet in een webapp staan. Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) bewaart die sleutel. De tussenserver slaat zelf niets op.
+
+1. **Garmin Connect-app:** Meer › Instellingen › Verbonden apps › Strava › Verbinden.
+2. **Cloudflare** (gratis):
+   - Maak een account op dash.cloudflare.com.
+   - Kies onder *Workers & Pages* je `workers.dev`-subdomein.
+   - Noteer je **Account ID** (rechts op de overzichtspagina).
+   - Ga naar *My Profile › API Tokens › Create Token* en kies het sjabloon **Edit Cloudflare Workers**. Kopieer de token (geheim).
+3. **Strava:** maak een API-app op strava.com/settings/api.
+   - Website: `https://ambeir31.github.io/Running-App`
+   - Authorization Callback Domain: `running-coach-strava.<jouw-subdomein>.workers.dev`
+   - Noteer de **Client ID** en de **Client Secret** (geheim).
+   - Een nieuwe Strava-app werkt eerst alleen voor jouw eigen account. Voor meer personen vraag je bij Strava een hogere limiet aan.
+4. **GitHub:** ga in de repo naar *Settings › Secrets and variables › Actions*.
+   - *Secrets*: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STRAVA_CLIENT_SECRET`
+   - *Variables*: `STRAVA_CLIENT_ID` en `STRAVA_WORKER_URL` = `https://running-coach-strava.<jouw-subdomein>.workers.dev`
+5. **GitHub › Actions:** start eerst **Deploy Strava bridge** en daarna **Deploy web app** (*Run workflow*).
+6. **In de app:** Doel › Koppelingen › *Koppel met Strava*.
+   - Daarna haalt de app je loopjes op, minstens om de 3 uur bij het openen.
+   - Je niveau wordt bijgewerkt (Doel › Niveau & Garmin).
+   - Trainingen waarop je gelopen hebt, worden afgevinkt.
+
+### 2. Google Agenda
+Hiervoor is geen server nodig: de browser vraagt zelf leestoegang.
+1. Maak op console.cloud.google.com een project aan (bv. "Running Coach").
+2. Ga naar *APIs & Services › Library*, zoek **Google Calendar API** en klik op **Enable**.
+3. Stel het *OAuth consent screen* (Google Auth Platform) in:
+   - type External, met een naam en je e-mailadres;
+   - bij *Data access*: scope `.../auth/calendar.readonly`;
+   - bij *Audience*: laat de status op **Testing** en voeg jezelf (en wie de app nog gebruikt) toe als **test user**.
+4. Kies *Credentials › Create credentials › OAuth client ID*:
+   - type **Web application**;
+   - *Authorized JavaScript origins*: `https://ambeir31.github.io`.
+5. Zet de Client ID in GitHub als *Variable* `GOOGLE_CLIENT_ID` en start **Deploy web app**.
+
+Google toont bij het verbinden "Google heeft deze app niet geverifieerd". Voor je eigen testproject is dat normaal: kies *Doorgaan*.
+
+### 3. Outlook / Microsoft 365
+1. Kies op entra.microsoft.com *App registrations › New registration*:
+   - *Supported account types*: organisaties **en** persoonlijke Microsoft-accounts;
+   - *Redirect URI*: platform **Single-page application**, `https://ambeir31.github.io/Running-App/koppeling`.
+2. Voeg bij *API permissions* toe: Microsoft Graph › Delegated › `Calendars.Read`.
+3. Zet de **Application (client) ID** in GitHub als *Variable* `MS_CLIENT_ID` en start **Deploy web app**.
+
+Een persoonlijk Microsoft-account heeft soms eerst een (gratis) Azure-directory nodig voor je apps kan registreren.
+
+Alle waarden kunnen ook rechtstreeks in de app ingevuld worden: Koppelingen › *Zelf invullen*. Een iCloud-agenda heeft geen koppeling voor webapps. Gebruik daarvoor Doel › Agenda (bestand of link).

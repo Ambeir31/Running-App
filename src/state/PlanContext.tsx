@@ -7,7 +7,7 @@ import { estMinutes } from '@/lib/coachText';
 import { planTrack, Track } from '@/domain/programs';
 import { Fitness, Goal, RunLog, Session, Week } from '@/domain/types';
 import { todayIso } from '@/lib/dates';
-import { Feedback, fitnessOf, MAIN_ID, neutralData, newId, normalize, parseImport, ProfileList, ProfileMeta, PROFILES_KEY, profileKey, Stored } from './profiles';
+import { exportable, Feedback, fitnessOf, MAIN_ID, neutralData, newId, normalize, parseImport, ProfileList, ProfileMeta, PROFILES_KEY, profileKey, Stored } from './profiles';
 
 export type { Feedback };
 export type Placed = Session & { origDate: string; fit?: FitInfo; manual?: boolean };
@@ -152,7 +152,7 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     } else setMeta({ ...meta, list: rest });
   }, [meta, loadProfile]);
   const renameProfile = useCallback((id: string, name: string) => setMeta((m) => ({ ...m, list: m.list.map((p) => (p.id === id ? { ...p, name: name.trim() || p.name } : p)) })), []);
-  const exportProfile = useCallback(() => JSON.stringify(s), [s]);
+  const exportProfile = useCallback(() => exportable(s), [s]);
   const importProfile = useCallback((text: string) => {
     const data = parseImport(text, todayIso());
     if (!data) return false;

@@ -28,7 +28,12 @@ jobs:
       - run: npm run build:web
         env:
           EXPO_BASE_URL: /${{ github.event.repository.name }}
+          EXPO_PUBLIC_BASE_URL: /${{ github.event.repository.name }}
           EXPO_PUBLIC_BUILD: ${{ github.sha }}
+          # Public identifiers for the direct connections (Settings > Secrets and variables > Actions > Variables).
+          EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          EXPO_PUBLIC_MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
+          EXPO_PUBLIC_STRAVA_WORKER: ${{ vars.STRAVA_WORKER_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -12,7 +12,7 @@ export interface Activity {
   avgHr?: number;
   maxHr?: number;
   trail?: boolean;
-  source: 'csv' | 'gpx' | 'fit' | 'log';
+  source: 'csv' | 'gpx' | 'fit' | 'log' | 'strava';
 }
 
 export interface Assessment {
@@ -150,5 +150,26 @@ export function levelDrift(a: Assessment, plan: { weeklyKm: number; longestRunKm
   if (rel(a.weeklyKm, plan.weeklyKm) > 0.2 && Math.abs(a.weeklyKm - plan.weeklyKm) >= 4) out.push(`je loopt nu ${a.weeklyKm} km per week, het schema verwacht nu ${plan.weeklyKm}`);
   if (rel(a.longestKm, plan.longestRunKm) > 0.2 && Math.abs(a.longestKm - plan.longestRunKm) >= 2) out.push(`je langste loop is ${a.longestKm} km, het schema verwacht ${plan.longestRunKm}`);
   if (a.vdot && Math.abs(a.vdot - plan.vdot) >= 2) out.push(`je conditiescore lijkt ${a.vdot.toFixed(1)}, het schema rekent met ${plan.vdot.toFixed(1)}`);
+  return out;
+}
+
+/**
+ * Synced runs → "done" logs for the planned trainings of that day (only where nothing was logged
+ * yet), so the progress screen fills itself. One run per planned training.
+ */
+export function autoLogs(
+  acts: Activity[], placed: { date: string; origDate: string; type: string }[], logs: Record<string, unknown>,
+): { key: string; date: string; km: number; minutes: number; avgHr?: number }[] {
+  const out: { key: string; date: string; km: number; minutes: number; avgHr?: number }[] = [];
+  const used = new Set<Activity>();
+  for (const p of placed) {
+    if (p.type === 'strength' || p.type === 'rest') continue;
+    const key = `${p.origDate}|${p.type}`;
+    if (logs[key]) continue;
+    const a = acts.find((x) => x.date === p.date && !used.has(x));
+    if (!a) continue;
+    used.add(a);
+    out.push({ key, date: a.date, km: a.km, minutes: Math.round(a.minutes), avgHr: a.avgHr });
+  }
   return out;
 }

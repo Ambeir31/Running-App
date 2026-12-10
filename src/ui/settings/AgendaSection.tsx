@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import { Agenda, blocks, dayCapacity, DEFAULT_WINDOW, toIcs } from '@/domain/agenda';
+import { Agenda, blocks, dayCapacity, mergeSource, toIcs } from '@/domain/agenda';
 import { addDays } from '@/lib/calendar';
 import { TYPE_LABEL, amountText } from '@/lib/describe';
 import { prettyDate, todayIso } from '@/lib/dates';
@@ -22,9 +22,10 @@ export function AgendaSection() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const save = (events: Agenda['events'], source: Agenda['source'], link?: string) => update({
-    agenda: { events, window: agenda?.window ?? DEFAULT_WINDOW, blockAllDay: agenda?.blockAllDay ?? {}, auto: agenda?.auto ?? true, source, url: link, importedAt: today },
-  });
+  const save = (events: Agenda['events'], source: 'file' | 'url', link?: string) => {
+    const next = mergeSource(agenda, source, events, today);
+    update({ agenda: { ...next, url: source === 'url' ? link : next.url } });
+  };
   const fromFile = async () => {
     setBusy(true); setMsg('');
     try {

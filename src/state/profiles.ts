@@ -1,5 +1,6 @@
 import { Activity, Assessment } from '../domain/activities';
 import { Agenda } from '../domain/agenda';
+import type { StravaLink } from '../integrations/strava';
 import { vdotFromRace } from '../domain/fitness';
 import { Health, defaultHealth, isCareful, trainLevel } from '../domain/health';
 import { Intake } from '../domain/intake';
@@ -21,6 +22,8 @@ export interface Stored {
   activities?: Activity[];
   /** The person's own agenda (imported .ics), used to fit trainings around appointments. */
   agenda?: Agenda;
+  /** Strava connection (tokens stay on this device; never exported). */
+  strava?: StravaLink;
 }
 export interface ProfileMeta { id: string; name: string }
 export interface ProfileList { active: string; list: ProfileMeta[] }
@@ -93,3 +96,6 @@ export function applyAssessment(s: Stored, a: Assessment, today: string): Partia
     planStart: today, moves: {},
   };
 }
+
+/** A profile as JSON for moving to another device: without login tokens. */
+export const exportable = (s: Stored) => JSON.stringify({ ...s, strava: undefined });

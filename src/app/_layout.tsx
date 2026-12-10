@@ -2,6 +2,7 @@ import { BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold_Italic, useFonts 
 import { Redirect, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, View } from 'react-native';
+import '@/integrations/config'; // reads the opening URL (OAuth answers) before the router changes it
 import { PlanProvider, usePlan } from '@/state/PlanContext';
 import { colors } from '@/ui/theme';
 
@@ -19,8 +20,9 @@ function Shell() {
       <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
       <Stack.Screen name="settings/[section]" options={{ presentation: 'card' }} />
       <Stack.Screen name="route" />
+      <Stack.Screen name="koppeling" />
     </Stack>
-    {!ready ? <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, backgroundColor: colors.bg }} /></View> : !picked ? (seg[0] !== 'profiles' ? <Redirect href="/profiles" /> : null) : !onboarded && seg[0] !== 'welcome' ? <Redirect href="/welcome" /> : null}
+    {!ready ? <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, backgroundColor: colors.bg }} /></View> : seg[0] === 'koppeling' ? null : !picked ? (seg[0] !== 'profiles' ? <Redirect href="/profiles" /> : null) : !onboarded && seg[0] !== 'welcome' ? <Redirect href="/welcome" /> : null}
     </>
   );
 }

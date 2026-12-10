@@ -11,6 +11,8 @@ export interface AgendaEvent {
   /** false for events marked "free" (TRANSP:TRANSPARENT). */
   busy: boolean;
   title: string;
+  /** Where it came from: an imported file/link, Google or Outlook (a refresh replaces only its own). */
+  src?: 'file' | 'url' | 'google' | 'outlook';
 }
 export interface Agenda {
   events: AgendaEvent[];
@@ -22,7 +24,9 @@ export interface Agenda {
   auto?: boolean;
   /** Preferred moment for the suggested time (default evening). */
   prefer?: 'ochtend' | 'middag' | 'avond';
-  source: 'file' | 'url'; url?: string; importedAt: string;
+  source: 'file' | 'url' | 'google' | 'outlook'; url?: string; importedAt: string;
+  /** Connected calendars and when they were last read. */
+  linked?: { google?: string; outlook?: string };
 }
 export interface Slot { from: number; to: number } // minutes after midnight
 
@@ -271,4 +275,15 @@ export async function unzipIcs(buf: ArrayBuffer): Promise<string[]> {
     }
   }
   return out;
+}
+
+/** Replace the events of one source, keep the others (e.g. Google + an imported work .ics). */
+export function mergeSource(a: Agenda | undefined, src: NonNullable<AgendaEvent['src']>, events: AgendaEvent[], today: string): Agenda {
+  const keep = (a?.events ?? []).filter((e) => (e.src ?? (a?.source === 'url' ? 'url' : 'file')) !== src);
+  return {
+    events: [...keep, ...events.map((e) => ({ ...e, src }))].sort((x, y) => x.start.localeCompare(y.start)),
+    window: a?.window ?? DEFAULT_WINDOW, blockAllDay: a?.blockAllDay ?? {}, auto: a?.auto ?? true, prefer: a?.prefer,
+    source: src, url: a?.url, importedAt: today,
+    linked: { ...(a?.linked ?? {}), ...(src === 'google' || src === 'outlook' ? { [src]: today } : {}) },
+  };
 }

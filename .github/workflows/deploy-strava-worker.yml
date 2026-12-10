@@ -1,0 +1,47 @@
+name: Deploy Strava bridge
+
+# Puts server/strava-worker online at Cloudflare (free plan). Needs, in GitHub:
+#   Settings > Secrets and variables > Actions
+#     Secrets:   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, STRAVA_CLIENT_SECRET
+#     Variables: STRAVA_CLIENT_ID
+# Without those secrets the job only says what is missing.
+
+on:
+  push:
+    branches: [main, claude/awesome-maxwell-saybbt]
+    paths: ['server/strava-worker/**', '.github/workflows/deploy-strava-worker.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check settings
+        id: check
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SEC: ${{ secrets.STRAVA_CLIENT_SECRET }}
+          CID: ${{ vars.STRAVA_CLIENT_ID }}
+        run: |
+          missing=""
+          [ -z "$CF" ] && missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -z "$ACC" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -z "$SEC" ] && missing="$missing STRAVA_CLIENT_SECRET"
+          [ -z "$CID" ] && missing="$missing STRAVA_CLIENT_ID(variable)"
+          if [ -n "$missing" ]; then echo "::notice::Strava bridge not deployed, missing:$missing"; echo "ready=false" >> "$GITHUB_OUTPUT"; else echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Deploy to Cloudflare
+        if: steps.check.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: server/strava-worker
+          secrets: STRAVA_CLIENT_SECRET
+          command: deploy --var STRAVA_CLIENT_ID:${{ vars.STRAVA_CLIENT_ID }} --var APP_URL:https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        env:
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}

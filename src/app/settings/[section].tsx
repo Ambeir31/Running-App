@@ -7,6 +7,7 @@ import { DataSection } from '@/ui/settings/DataSection';
 import { GoalSection } from '@/ui/settings/GoalSection';
 import { HealthSection } from '@/ui/settings/HealthSection';
 import { LevelSection } from '@/ui/settings/LevelSection';
+import { LinksSection } from '@/ui/settings/LinksSection';
 import { ProfileSection } from '@/ui/settings/ProfileSection';
 import { RunDaysSection } from '@/ui/settings/RunDaysSection';
 import { StrengthSection } from '@/ui/settings/StrengthSection';
@@ -18,6 +19,7 @@ const SECTIONS: Record<string, { title: string; Body: () => React.JSX.Element }>
   agenda: { title: 'Agenda', Body: AgendaSection },
   kracht: { title: 'Krachttraining', Body: StrengthSection },
   gezondheid: { title: 'Gezondheid', Body: HealthSection },
+  koppelingen: { title: 'Koppelingen', Body: LinksSection },
   niveau: { title: 'Niveau & Garmin', Body: LevelSection },
   gegevens: { title: 'Mijn gegevens', Body: DataSection },
   profiel: { title: 'Profiel', Body: ProfileSection },
