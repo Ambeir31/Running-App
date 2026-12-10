@@ -3,7 +3,7 @@ import { autoLogs } from '../domain/activities';
 import { mergeSource } from '../domain/agenda';
 import { fromGoogle, fetchGoogleEvents } from './google';
 import { fromOutlook } from './outlook';
-import { fromStrava, parseCallback, StravaLink } from './strava';
+import { exchangeCode, fromStrava, loginUrl, parseCallback, StravaLink } from './strava';
 import { syncStrava } from './sync';
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -79,5 +79,38 @@ describe('Google and Outlook calendars', () => {
     expect(both.linked?.google).toBe('2026-12-10');
     const again = mergeSource(both, 'google', [], '2026-12-11');
     expect(again.events.map((e) => e.id)).toEqual(['f1']);
+  });
+});
+
+describe('Strava direct mode (own app, no bridge)', () => {
+  const api = { clientId: '123', secret: 'abc' };
+  it('builds the authorize URL with our redirect', () => {
+    const u = new URL(loginUrl(api, 'st4te', 'https://x.github.io/Running-App/koppeling'));
+    expect(u.origin + u.pathname).toBe('https://www.strava.com/oauth/authorize');
+    expect(u.searchParams.get('redirect_uri')).toBe('https://x.github.io/Running-App/koppeling');
+    expect(u.searchParams.get('scope')).toBe('read,activity:read_all');
+  });
+  it('exchanges the code with a form POST and checks state and scope', async () => {
+    const f = jest.fn(async () => new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 9e9, athlete: { firstname: 'Sam' } })));
+    const r = await exchangeCode(api, '?state=s1&code=c&scope=read,activity:read_all', 's1', f as unknown as typeof fetch);
+    expect(r?.tokens?.name).toBe('Sam');
+    const body = (f.mock.calls[0] as unknown as [string, RequestInit])[1].body as URLSearchParams;
+    expect(body.get('client_secret')).toBe('abc');
+    expect(body.get('grant_type')).toBe('authorization_code');
+    expect(await exchangeCode(api, '?state=other&code=c', 's1', f as unknown as typeof fetch)).toBeUndefined();
+    expect((await exchangeCode(api, '?state=s1&code=c&scope=read', 's1', f as unknown as typeof fetch))?.error).toMatch(/activiteiten/);
+  });
+  it('syncs directly with refresh and access_token in the query', async () => {
+    const urls: string[] = [];
+    const f = jest.fn(async (u: string) => {
+      urls.push(u);
+      if (u.endsWith('/oauth/token')) return new Response(JSON.stringify({ access_token: 'new', refresh_token: 'r2', expires_at: 9e9 }));
+      return new Response(JSON.stringify([{ id: 1, sport_type: 'Run', start_date_local: '2026-12-09T18:00:00Z', distance: 8000, moving_time: 2700 }]));
+    });
+    const link: StravaLink = { access_token: 'old', refresh_token: 'r', expires_at: 1, connectedAt: '2026-12-01' };
+    const r = await syncStrava(api, link, [], [], {}, '2026-12-10', f as unknown as typeof fetch);
+    expect(r.found).toBe(1);
+    expect(urls[1]).toMatch(/^https:\/\/www\.strava\.com\/api\/v3\/athlete\/activities\?.*access_token=new/);
+    expect(r.strava.refresh_token).toBe('r2');
   });
 });

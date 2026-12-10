@@ -75,7 +75,17 @@ Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegeven
 
 In de app: **Doel › Koppelingen**. De koppelingen moeten één keer ingesteld worden. De waarden hieronder zijn geen wachtwoorden, behalve waar "geheim" staat. Geheime waarden gaan **alleen** in GitHub Secrets, nooit in de code of in een chat.
 
-### 1. Garmin via Strava
+### 1. Garmin via Strava — eenvoudige manier (aanbevolen, ±5 minuten)
+1. Garmin Connect-app: Meer › Instellingen › Verbonden apps › Strava › Verbinden.
+2. Open https://www.strava.com/settings/api en maak een app:
+   - naam "Running Coach", categorie "Training";
+   - website `https://ambeir31.github.io/Running-App`;
+   - Authorization Callback Domain `ambeir31.github.io`.
+3. In de app: Doel › Koppelingen › *Zelf invullen*. Plak de **Client ID** en het **Client Secret**, tik *Bewaar* en daarna *Koppel met Strava*.
+
+Het Client Secret blijft alleen op dat toestel en gaat niet mee in een profielexport. Lukt deze manier niet (bv. omdat Strava de browser blokkeert), gebruik dan de tussenserver hieronder.
+
+### 1b. Garmin via Strava — met tussenserver (gevorderd)
 Garmin geeft rechtstreekse toegang alleen aan goedgekeurde bedrijven. Daarom loopt de koppeling via Strava: Garmin Connect stuurt elke activiteit automatisch door naar Strava. Strava vraagt een geheime sleutel, en die kan niet in een webapp staan. Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) bewaart die sleutel. De tussenserver slaat zelf niets op.
 
 1. **Garmin Connect-app:** Meer › Instellingen › Verbonden apps › Strava › Verbinden.

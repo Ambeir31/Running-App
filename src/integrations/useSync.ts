@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { todayIso } from '../lib/dates';
 import { usePlan } from '../state/PlanContext';
 import { loadConfig } from './config';
-import { stravaError } from './strava';
+import { stravaApi, stravaError } from './strava';
 import { syncStrava } from './sync';
 
 /** Sync Strava now (button) or automatically when the app opens and the last sync is 3+ hours old. */
@@ -15,10 +15,11 @@ export function useStravaSync(auto = false) {
   const run = useCallback(async () => {
     if (!strava) return;
     const cfg = await loadConfig();
-    if (!cfg.stravaWorker) { setMsg('De Strava-koppeling is nog niet ingesteld (adres van de tussenserver ontbreekt).'); return; }
+    const api = stravaApi(cfg);
+    if (!api) { setMsg('De Strava-koppeling is nog niet ingesteld (zie Instellen onderaan).'); return; }
     setBusy(true); setMsg('');
     try {
-      const r = await syncStrava(cfg.stravaWorker, strava, activities, Object.values(sessionsByDate).flat(), logs, todayIso());
+      const r = await syncStrava(api, strava, activities, Object.values(sessionsByDate).flat(), logs, todayIso());
       update({ strava: r.strava, activities: r.activities });
       r.newLogs.forEach(logRun);
       setMsg(r.found ? `${r.found} ${r.found === 1 ? 'loop' : 'loopjes'} opgehaald${r.newLogs.length ? `, ${r.newLogs.length} ${r.newLogs.length === 1 ? 'training' : 'trainingen'} afgevinkt` : ''}.` : 'Geen nieuwe loopjes.');

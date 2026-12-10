@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Text, TextInput, View } from 'react-native';
 import { mergeSource } from '@/domain/agenda';
-import { callbackUrl, IntegrationConfig, loadConfig, ownConfig, randomId, saveConfig } from '@/integrations/config';
+import { appBase, callbackUrl, IntegrationConfig, loadConfig, ownConfig, randomId, saveConfig } from '@/integrations/config';
 import { fetchGoogleEvents, googleToken } from '@/integrations/google';
 import { outlookLoginUrl } from '@/integrations/outlook';
-import { loginUrl, STRAVA_STATE } from '@/integrations/strava';
+import { loginUrl, stravaApi, STRAVA_STATE } from '@/integrations/strava';
 import { useStravaSync } from '@/integrations/useSync';
 import { addDays } from '@/lib/calendar';
 import { prettyDate, todayIso } from '@/lib/dates';
@@ -32,10 +32,11 @@ export function LinksSection() {
   useEffect(() => { loadConfig().then(setCfg); ownConfig().then(setOwn); }, []);
 
   const connectStrava = () => {
-    if (!cfg?.stravaWorker) return setMsg('Eerst de Strava-tussenserver instellen (zie onderaan).');
+    const api = cfg && stravaApi(cfg);
+    if (!api) { setSetup(true); return setMsg('Vul eerst je Strava Client ID en Client Secret in (onderaan, stap 1-3).'); }
     const state = randomId(24);
     localStorage.setItem(STRAVA_STATE, state);
-    go(loginUrl(cfg.stravaWorker, state));
+    go(loginUrl(api, state, callbackUrl()));
   };
   const google = async (again: boolean) => {
     if (!cfg?.googleClientId) return setMsg('Eerst de Google-koppeling instellen (zie onderaan).');
@@ -62,7 +63,10 @@ export function LinksSection() {
     setMsg(src === 'google' ? 'Google Agenda losgekoppeld.' : 'Outlook losgekoppeld.');
   };
   const saveOwn = async () => {
-    const clean = { googleClientId: own.googleClientId?.trim(), msClientId: own.msClientId?.trim(), stravaWorker: own.stravaWorker?.trim().replace(/\/$/, '') };
+    const clean = {
+      googleClientId: own.googleClientId?.trim(), msClientId: own.msClientId?.trim(), stravaWorker: own.stravaWorker?.trim().replace(/\/$/, ''),
+      stravaClientId: own.stravaClientId?.replace(/\D/g, ''), stravaSecret: own.stravaSecret?.replace(/[^0-9a-f]/gi, ''),
+    };
     await saveConfig(clean); setCfg(await loadConfig()); setMsg('Instellingen bewaard op dit toestel.');
   };
   const ready = (v?: string) => (v ? '✓ ingesteld' : '— nog niet ingesteld');
@@ -100,13 +104,23 @@ export function LinksSection() {
       {msg ? <Text style={st.ok}>{msg}</Text> : null}
 
       <Label>Instellen (eenmalig)</Label>
-      <Text style={st.line}>Strava-tussenserver: {ready(cfg?.stravaWorker)}</Text>
+      <Text style={st.line}>Strava: {cfg?.stravaClientId && cfg.stravaSecret ? '✓ eigen Strava-app' : ready(cfg?.stravaWorker)}</Text>
       <Text style={st.line}>Google: {ready(cfg?.googleClientId)}</Text>
       <Text style={st.line}>Outlook: {ready(cfg?.msClientId)}</Text>
-      <Text style={st.muted}>Deze waarden zijn geen wachtwoorden. Normaal staan ze in de app ingebouwd (GitHub-instellingen, zie README). Je kan ze ook hier invullen.</Text>
+      <Text style={st.muted}>Vul hier je eigen sleutels in. Ze blijven enkel op dit toestel en gaan nooit mee in een profielexport.</Text>
       <Pill label={setup ? 'Verberg' : 'Zelf invullen'} style={{ marginTop: 8 }} onPress={() => setSetup(!setup)} />
       {setup && <>
-        <Label>Adres Strava-tussenserver</Label>
+        <Label>Strava (5 minuten)</Label>
+        <Text style={st.line}>1. Open strava.com/settings/api en log in.</Text>
+        <Text style={st.line}>2. Maak een app: naam “Running Coach”, categorie “Training”, website {web ? appBase() : '—'}, Authorization Callback Domain: {web ? window.location.hostname : '—'}</Text>
+        <Text style={st.line}>3. Kopieer Client ID en Client Secret hieronder en tik Bewaar, daarna “Koppel met Strava”.</Text>
+        <Pill label="Open Strava API-pagina" style={{ marginTop: 8 }} onPress={() => (web ? window.open('https://www.strava.com/settings/api', '_blank') : Linking.openURL('https://www.strava.com/settings/api'))} />
+        <Label>Strava Client ID</Label>
+        <TextInput value={own.stravaClientId ?? ''} onChangeText={(t) => setOwn({ ...own, stravaClientId: t })} placeholder="12345" placeholderTextColor={colors.muted} keyboardType="number-pad" autoCapitalize="none" autoCorrect={false} style={st.input} />
+        <Label>Strava Client Secret</Label>
+        <TextInput value={own.stravaSecret ?? ''} onChangeText={(t) => setOwn({ ...own, stravaSecret: t })} placeholder="40 tekens" placeholderTextColor={colors.muted} secureTextEntry autoCapitalize="none" autoCorrect={false} style={st.input} />
+        <Text style={st.muted}>Het Client Secret is een geheime sleutel: deel hem met niemand. Hij blijft enkel op dit toestel.</Text>
+        <Label>Of: adres Strava-tussenserver (gevorderd)</Label>
         <TextInput value={own.stravaWorker ?? ''} onChangeText={(t) => setOwn({ ...own, stravaWorker: t })} placeholder="https://running-coach-strava.….workers.dev" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={st.input} />
         <Label>Google OAuth Client ID</Label>
         <TextInput value={own.googleClientId ?? ''} onChangeText={(t) => setOwn({ ...own, googleClientId: t })} placeholder="….apps.googleusercontent.com" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} style={st.input} />

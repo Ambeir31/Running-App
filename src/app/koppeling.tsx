@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { mergeSource } from '@/domain/agenda';
 import { INITIAL_URL, loadConfig } from '@/integrations/config';
 import { fetchOutlookEvents, outlookFinish } from '@/integrations/outlook';
-import { parseCallback, STRAVA_STATE } from '@/integrations/strava';
+import { exchangeCode, parseCallback, stravaApi, STRAVA_STATE } from '@/integrations/strava';
 import { addDays } from '@/lib/calendar';
 import { todayIso } from '@/lib/dates';
 import { usePlan } from '@/state/PlanContext';
@@ -24,14 +24,16 @@ export default function Koppeling() {
     done.current = true;
     (async () => {
       const today = todayIso();
-      const strava = parseCallback(INITIAL_URL.hash, localStorage.getItem(STRAVA_STATE));
+      const cfg = await loadConfig();
+      const api = stravaApi(cfg);
+      const strava = parseCallback(INITIAL_URL.hash, localStorage.getItem(STRAVA_STATE))
+        ?? (api && 'clientId' in api ? await exchangeCode(api, INITIAL_URL.search, localStorage.getItem(STRAVA_STATE)) : undefined);
       if (strava) {
         localStorage.removeItem(STRAVA_STATE);
         if (strava.error || !strava.tokens) { setError(true); setMsg(strava.error ?? 'Koppelen mislukt.'); return; }
         update({ strava: { ...strava.tokens, connectedAt: today } });
         setMsg('Strava gekoppeld. Je loopjes worden opgehaald…');
       } else {
-        const cfg = await loadConfig();
         const ms = cfg.msClientId ? await outlookFinish(cfg.msClientId, INITIAL_URL.search) : undefined;
         if (!ms) { setError(true); setMsg('Er viel hier niets af te ronden.'); return; }
         if (ms.error || !ms.token) { setError(true); setMsg(ms.error ?? 'Koppelen mislukt.'); return; }

@@ -1,12 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * Settings for the direct connections. They are public identifiers (no secrets): the Google and
+ * Settings for the direct connections. Mostly public identifiers: the Google and
  * Microsoft client IDs and the address of the Strava bridge. Normally they are baked in at build
  * time from GitHub repository variables; they can also be filled in on the device (Koppelingen ›
  * Instellen), which wins.
  */
-export interface IntegrationConfig { googleClientId: string; msClientId: string; stravaWorker: string }
+export interface IntegrationConfig {
+  googleClientId: string; msClientId: string; stravaWorker: string;
+  /** Own Strava app, direct mode without the bridge. Only ever stored on this device, never built in. */
+  stravaClientId?: string; stravaSecret?: string;
+}
 const KEY = 'running-app/integrations';
 
 export const BUILT_IN: IntegrationConfig = {
@@ -23,6 +27,7 @@ export async function loadConfig(): Promise<IntegrationConfig> {
       googleClientId: own.googleClientId?.trim() || BUILT_IN.googleClientId,
       msClientId: own.msClientId?.trim() || BUILT_IN.msClientId,
       stravaWorker: (own.stravaWorker?.trim() || BUILT_IN.stravaWorker).replace(/\/$/, ''),
+      stravaClientId: own.stravaClientId?.trim() || undefined, stravaSecret: own.stravaSecret?.trim() || undefined,
     };
   } catch { return BUILT_IN; }
 }
