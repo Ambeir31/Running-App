@@ -3,19 +3,21 @@ import { Platform } from 'react-native';
 export type ThemeMode = 'light' | 'dark';
 export type ModeChoice = 'auto' | ThemeMode;
 
-/** The accent colours a profile can pick. `light` is used on light backgrounds, `dark` (brighter) in dark mode. */
+/** The accent colours a profile can pick. `light` is used on light backgrounds, `dark` (brighter) in dark mode, `neon` for routes on the map. */
 export const ACCENTS = [
-  { id: 'groen', name: 'Groen', light: '#0F4D36', dark: '#4ADE9A' },
-  { id: 'petrol', name: 'Petrol', light: '#0E6B66', dark: '#2DD4BF' },
-  { id: 'blauw', name: 'Blauw', light: '#1D4ED8', dark: '#60A5FA' },
-  { id: 'paars', name: 'Paars', light: '#6D28D9', dark: '#A78BFA' },
-  { id: 'roze', name: 'Roze', light: '#BE185D', dark: '#F472B6' },
-  { id: 'rood', name: 'Rood', light: '#B42318', dark: '#F87171' },
-  { id: 'oranje', name: 'Oranje', light: '#C2410C', dark: '#FB923C' },
-  { id: 'grafiet', name: 'Grafiet', light: '#1F2A27', dark: '#E5E9E7' },
+  { id: 'groen', name: 'Groen', light: '#0F4D36', dark: '#4ADE9A', neon: '#39FF88' },
+  { id: 'petrol', name: 'Petrol', light: '#0E6B66', dark: '#2DD4BF', neon: '#1FFFE1' },
+  { id: 'blauw', name: 'Blauw', light: '#1D4ED8', dark: '#60A5FA', neon: '#33B5FF' },
+  { id: 'paars', name: 'Paars', light: '#6D28D9', dark: '#A78BFA', neon: '#C25BFF' },
+  { id: 'roze', name: 'Roze', light: '#BE185D', dark: '#F472B6', neon: '#FF2FD1' },
+  { id: 'rood', name: 'Rood', light: '#B42318', dark: '#F87171', neon: '#FF3B4E' },
+  { id: 'oranje', name: 'Oranje', light: '#C2410C', dark: '#FB923C', neon: '#FF8A00' },
+  { id: 'grafiet', name: 'Grafiet', light: '#1F2A27', dark: '#E5E9E7', neon: '#D6FF2E' },
 ] as const;
 export type AccentId = (typeof ACCENTS)[number]['id'];
 export const DEFAULT_ACCENT: AccentId = 'groen';
+/** Fluorescent version of a profile's accent, used for routes on the map. */
+export const neonOf = (id: string) => (ACCENTS.find((a) => a.id === id) ?? ACCENTS[0]).neon;
 
 export interface Palette {
   bg: string; surface: string; card: string; cardAlt: string; line: string; text: string; muted: string;

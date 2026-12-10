@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconName, TabIcon } from './icons';
 import { colors, shadow } from './theme';
 
-const ICON: Record<string, IconName> = { index: 'home', week: 'calendar', coach: 'coach', progress: 'progress' };
+const ICON: Record<string, IconName> = { index: 'home', week: 'calendar', kaart: 'route', coach: 'coach', progress: 'progress' };
 /** Space screens keep free at the bottom so content is never hidden behind the floating bar. */
 export const TAB_SPACE = 120;
 
@@ -30,8 +30,8 @@ export function TabBar({ state, descriptors, navigateToTab, insets }: BottomTabB
 
 const s = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, borderRadius: 999, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  item: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  active: { height: 52, borderRadius: 26, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.text },
-  label: { color: colors.bg, fontWeight: '600', fontSize: 15 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 6, borderRadius: 999, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  item: { width: 50, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  active: { height: 52, borderRadius: 26, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.text },
+  label: { color: colors.bg, fontWeight: '600', fontSize: 14.5 },
 });

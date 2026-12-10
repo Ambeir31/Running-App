@@ -12,6 +12,8 @@ export interface RouteMapProps {
   onSelect?: (id: string) => void;
   markers?: MapMarker[];
   start?: LatLon | null;
+  /** Colour of the start dot (the profile's route colour). */
+  accentColor?: string;
   /** Space covered by the floating controls, so the route stays visible. */
   topInset?: number;
   bottomInset?: number;

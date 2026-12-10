@@ -25,8 +25,9 @@ let lastStyle = 0; // remembered when the screen redraws
 const geo = (r: MapRoute) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: r.points.map((p) => [p.lon, p.lat]) } });
 
 /** Full-size, tiltable (3D) map with the candidate routes; tap a line to choose it. */
-export default function RouteMap({ routes, selectedId, onSelect, markers = [], start, topInset = 0, bottomInset = 0 }: RouteMapProps) {
-  const accent = useTheme().c.accent;
+export default function RouteMap({ routes, selectedId, onSelect, markers = [], start, accentColor, topInset = 0, bottomInset = 0 }: RouteMapProps) {
+  const themeAccent = useTheme().c.accent;
+  const accent = accentColor ?? themeAccent;
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [styleIdx, setStyleIdx] = useState(Math.min(lastStyle, STYLES.length - 1));
@@ -60,12 +61,12 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
       const dark = live.current.dark;
       m.setPaintProperty(`rt-glow-${r.id}`, 'line-color', r.color);
       m.setPaintProperty(`rt-line-${r.id}`, 'line-color', r.color);
-      m.setPaintProperty(`rt-glow-${r.id}`, 'line-opacity', isSel ? (dark ? 0.55 : 0.3) : 0);
+      m.setPaintProperty(`rt-glow-${r.id}`, 'line-opacity', isSel ? (dark ? 0.6 : 0.35) : 0);
       m.setPaintProperty(`rt-casing-${r.id}`, 'line-color', dark ? '#0A0D0C' : '#ffffff');
       m.setPaintProperty(`rt-casing-${r.id}`, 'line-width', isSel ? 10 : 6);
-      m.setPaintProperty(`rt-casing-${r.id}`, 'line-opacity', isSel ? 0.9 : 0.5);
+      m.setPaintProperty(`rt-casing-${r.id}`, 'line-opacity', isSel ? 0.9 : 0.2);
       m.setPaintProperty(`rt-line-${r.id}`, 'line-width', isSel ? 6 : 3.5);
-      m.setPaintProperty(`rt-line-${r.id}`, 'line-opacity', isSel ? 1 : 0.7);
+      m.setPaintProperty(`rt-line-${r.id}`, 'line-opacity', isSel ? 1 : 0.35);
       m.moveLayer(`rt-glow-${r.id}`); m.moveLayer(`rt-casing-${r.id}`); m.moveLayer(`rt-line-${r.id}`);
     }
   }
@@ -102,7 +103,10 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
         fitted.current = key;
         const b = new maplibregl.LngLatBounds();
         pts.forEach((p) => b.extend([p.lon, p.lat]));
-        m.fitBounds(b, { padding: { top: topInset + 70, bottom: bottomInset + 30, left: 30, right: 30 }, pitch: tilt ? 55 : 0, bearing: 0, duration: 900, maxZoom: 16 });
+        const H = box.current?.clientHeight ?? 800;
+        let top = topInset + 70, bottom = bottomInset + 30;
+        if (top + bottom > H - 120) { const k = Math.max(0, H - 120) / (top + bottom); top *= k; bottom *= k; } // always leave room for the route
+        m.fitBounds(b, { padding: { top, bottom, left: 30, right: 30 }, pitch: tilt ? 55 : 0, bearing: 0, duration: 900, maxZoom: 16 });
       } else if (!pts.length && start) {
         m.easeTo({ center: [start.lon, start.lat], zoom: 14, pitch: tilt ? 55 : 0 });
       }
@@ -112,6 +116,12 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
   }, [routes, selectedId, start, bottomInset]);
 
   useEffect(() => { map.current?.easeTo({ pitch: tilt ? 55 : 0, duration: 500 }); }, [tilt]);
+
+  // keep the map credits above the bottom sheet (and the tab bar)
+  useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
+    if (el) el.style.bottom = `${bottomInset + 4}px`;
+  }, [bottomInset]);
 
   // start + extra markers
   useEffect(() => {
