@@ -10,6 +10,7 @@ import { reviewPrompt } from '@/lib/reviewPrompt';
 import { copyText, pasteText, shareText } from '@/routes/share';
 import { usePlan } from '@/state/PlanContext';
 import { Pill } from '@/ui/components';
+import { More } from '@/ui/More';
 import { colors } from '@/ui/theme';
 
 /**
@@ -43,7 +44,7 @@ export function CoachReview({ review }: { review: Review }) {
   const ask = () => {
     void copyText('Schema-controle', reviewPrompt(goal, weeks, review, maxHr, weeklyKm, longestRunKm));
     Linking.openURL('https://claude.ai/new');
-    setAsked(true); setMsg('De vraag staat op je klembord. Plak ze in de chat, wacht op het antwoord, tik dan op “Kopieer” onder het antwoord en kom terug.');
+    setAsked(true); setMsg('Gekopieerd. Plak in de chat, kopieer het antwoord en kom terug.');
   };
   const readBack = async (t?: string) => {
     const got = t ?? (await pasteText());
@@ -80,14 +81,16 @@ export function CoachReview({ review }: { review: Review }) {
         <View style={{ marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: colors.cardAlt }}>
           <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 }}>Laatste AI-controle</Text>
           {coach.oordeel ? <Text style={{ color: colors.text, fontWeight: '700', marginTop: 4 }}>{coach.oordeel}</Text> : null}
-          {coach.punten.map((p) => <Text key={p} style={{ color: colors.muted, marginTop: 4, lineHeight: 19 }}>• {p}</Text>)}
-          {coach.lines.length > 0 && <Text style={{ color: colors.text, fontWeight: '800', marginTop: 10 }}>Aangepast in je schema</Text>}
-          {coach.lines.map((l) => <Text key={l} style={{ color: colors.text, marginTop: 3 }}>✓ {l}</Text>)}
-          {coach.skipped.map((l) => <Text key={l} style={{ color: colors.warn, marginTop: 3 }}>– {l} (niet gevonden)</Text>)}
+          <More label={`Bekijk${coach.lines.length ? ` ${coach.lines.length} aanpassingen` : ' details'}`} style={{ marginTop: 6 }}>
+            {coach.punten.map((p) => <Text key={p} style={{ color: colors.muted, marginTop: 4, lineHeight: 19 }}>• {p}</Text>)}
+            {coach.lines.length > 0 && <Text style={{ color: colors.text, fontWeight: '800', marginTop: 10 }}>Aangepast in je schema</Text>}
+            {coach.lines.map((l) => <Text key={l} style={{ color: colors.text, marginTop: 3 }}>✓ {l}</Text>)}
+            {coach.skipped.map((l) => <Text key={l} style={{ color: colors.warn, marginTop: 3 }}>– {l} (niet gevonden)</Text>)}
+          </More>
           {coach.undo && <Pill label="Ongedaan maken" style={{ marginTop: 10 }} onPress={() => { undoCoachAnswer(); setMsg('Aanpassingen teruggezet.'); }} />}
         </View>
       )}
-      <Pill label="Deel schema met coach / fysio" style={{ marginTop: 10 }} onPress={() => shareText('Trainingsschema', planSummary(goal, weeks, review, maxHr, weeklyKm, longestRunKm))} />
+      <Text onPress={() => shareText('Trainingsschema', planSummary(goal, weeks, review, maxHr, weeklyKm, longestRunKm))} accessibilityRole="button" style={{ color: colors.accent, fontWeight: '700', marginTop: 12 }}>Deel schema met coach / fysio ›</Text>
     </View>
   );
 }

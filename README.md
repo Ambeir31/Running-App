@@ -68,6 +68,14 @@ Het schema volgt algemeen bekende richtlijnen; de app toont per controle de bron
 - 10%-regel: een conventie; onderzoek (Groningen 2008, Damsted 2018) vindt geen harde grens, wel risico bij plotse sprongen per sessie.
 Dit blijft een automatische toets, geen vervanging van een coach, sportarts of fysio.
 
+## Tabbladen
+
+- **Vandaag**: de training van vandaag; uitleg verschijnt pas als je op "Waarom deze training?" tikt.
+- **Schema**: kalender en weekschema in één. Kies Maand, Week of Dag in het keuzemenu rechtsboven. Swipe links/rechts voor de volgende/vorige periode. Houd een training vast en sleep ze naar een andere dag (binnen dezelfde week, vanaf vandaag); tikken en "Verplaats" kan ook.
+- **Coach**: coachcontrole en AI-nakijken, je traject, de opbouw in kilometers, spelregels en bronnen, telkens ingeklapt.
+- **Voortgang**: drie kerncijfers, je voorspelde eindtijd tegenover je doel, kilometers per week en mijlpalen.
+- **Doel**: je doel en alle instellingen (ook via het tandwiel).
+
 ## Meerdere personen
 Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegevens en doel in (welkomscherm) en krijgt een eigen schema. Alles staat lokaal in de browser van dat toestel: andermans doel wijzigt het jouwe nooit. Op één toestel kunnen meerdere profielen bestaan (Doel › Profielen). Er is geen account of synchronisatie: gebruik "Exporteer dit profiel" om gegevens naar een ander toestel te verhuizen of als back-up (wissen van browserdata wist het profiel).
 

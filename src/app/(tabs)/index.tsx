@@ -13,6 +13,7 @@ import { Placed, usePlan } from '@/state/PlanContext';
 import { Bars, BigNumber, Ring, ZoneBar } from '@/ui/charts';
 import { Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
 import { LogModal } from '@/ui/LogModal';
+import { More } from '@/ui/More';
 import { colors } from '@/ui/theme';
 
 const addDays = (d: string, n: number) => new Date(new Date(d + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10);
@@ -55,7 +56,7 @@ export default function Today() {
           <Card dark style={s.hero}>
             <Kicker color="rgba(255,255,255,0.7)">Rustdag</Kicker>
             <Text style={s.restTitle}>Herstel is training</Text>
-            <Text style={s.heroText}>Geen sessie vandaag. Slaap goed, eet voldoende en wandel eventueel licht. Morgen sta je weer fris aan de start.</Text>
+            <More onDark label="Tips voor vandaag" style={{ marginTop: 10 }}>Geen sessie vandaag. Slaap goed, eet voldoende en wandel eventueel licht. Morgen sta je weer fris aan de start.</More>
           </Card>
         )}
 
@@ -78,28 +79,22 @@ export default function Today() {
                 {x.exercises && <Chip tone="dark" label={`${x.exercises.length} oefeningen`} />}
                 {x.fit?.slot && <Chip tone="lime" label={`Tijd vrij: ${fmtMin(x.fit.slot.from)}–${fmtMin(x.fit.slot.to)}`} />}
               </View>
-              {x.fit?.short ? <Text style={s.heroText}>Je agenda laat vandaag maar {x.fit.short} min toe: loop rustig zo lang als past.</Text> : null}
-              {x.fit?.auto && !x.manual ? <Text style={s.heroText}>Verplaatst van {prettyDate(x.origDate)} omdat je agenda daar vol zit.</Text> : null}
+              {x.fit?.short ? <Text style={s.heroText}>Ingekort tot {x.fit.short} min (agenda)</Text> : null}
+              {x.fit?.auto && !x.manual ? <Text style={s.heroText}>Verplaatst door je agenda</Text> : null}
               {log && <Text style={s.heroText}>Gelogd: {log.km ? `${log.km} km · ` : ''}{log.minutes} min{log.avgHr ? ` · ${log.avgHr} bpm` : ''}</Text>}
               <View style={s.btns}>
                 {!strength && x.type !== 'race' && x.type !== 'runwalk' && <Pill light label="Route maken" style={s.btn} onPress={() => router.push(`/route?km=${x.km}&type=${x.type}&label=${encodeURIComponent(TYPE_LABEL[x.type])}`)} />}
                 <Pill onDark label="Details" style={s.btn} onPress={() => router.push(`/training/${x.origDate}?type=${x.type}`)} />
                 <Pill onDark={!!log} light={!log} label={log ? 'Log aanpassen' : 'Gedaan ✓'} style={s.btn} onPress={() => setLogging(x)} />
               </View>
+              {x === todays[0] && <More onDark label="Waarom deze training?" style={{ marginTop: 14 }}>{whyText(x.type, week?.phase)}</More>}
             </Card>
           );
         })}
 
-        {todays.length > 0 && (
-          <Card style={{ marginTop: 14 }}>
-            <Kicker>Waarom deze training</Kicker>
-            <Text style={s.body}>{whyText(todays[0].type, week?.phase)}</Text>
-          </Card>
-        )}
-
         {mainZone && !!fitness.maxHr && (
           <Card style={{ marginTop: 14 }}>
-            <Kicker style={{ marginBottom: 10 }}>Hartslagzone vandaag · max {maxHr} bpm</Kicker>
+            <Kicker style={{ marginBottom: 10 }}>Hartslagzone vandaag</Kicker>
             <ZoneBar zones={zones as unknown as Record<string, [number, number]>} active={ZONES_OF[mainZone.type]} />
           </Card>
         )}
@@ -114,7 +109,6 @@ export default function Today() {
               <View style={{ flex: 1 }}>
                 <Kicker>Deze week</Kicker>
                 <Heading size={26}>{week.phase === 'start' ? 'Start to Run' : `${PHASE_LABEL[week.phase]}week`}</Heading>
-                <Text style={s.muted}>{week.phase === 'start' ? `${week.sessions.filter((x) => x.type === 'runwalk').length} sessies lopen en wandelen (± ${planWeek} km). Gedaan telt wat je logt.` : `Streef ${planWeek} km. Gedaan telt wat je logt.`}</Text>
               </View>
             </View>
             <View style={{ marginTop: 14 }}><Bars data={bars} height={80} /></View>

@@ -20,8 +20,8 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Vandaag', tabBarIcon: ({ color }) => <TabIcon name="today" color={String(color)} /> }} />
-      <Tabs.Screen name="calendar" options={{ title: 'Kalender', tabBarIcon: ({ color }) => <TabIcon name="calendar" color={String(color)} /> }} />
-      <Tabs.Screen name="week" options={{ title: 'Schema', tabBarIcon: ({ color }) => <TabIcon name="plan" color={String(color)} /> }} />
+      <Tabs.Screen name="week" options={{ title: 'Schema', tabBarIcon: ({ color }) => <TabIcon name="calendar" color={String(color)} /> }} />
+      <Tabs.Screen name="coach" options={{ title: 'Coach', tabBarIcon: ({ color }) => <TabIcon name="coach" color={String(color)} /> }} />
       <Tabs.Screen name="progress" options={{ title: 'Voortgang', tabBarIcon: ({ color }) => <TabIcon name="progress" color={String(color)} /> }} />
       <Tabs.Screen name="goal" options={{ title: 'Doel', tabBarIcon: ({ color }) => <TabIcon name="goal" color={String(color)} /> }} />
     </Tabs>
