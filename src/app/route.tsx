@@ -10,11 +10,12 @@ import { shareGpx } from '@/routes/share';
 import { findTracks, Track, trackWorkout } from '@/routes/track';
 import { DEFAULT_PREFS, LatLon, RoutePrefs, RouteResult } from '@/routes/types';
 import RouteMap from '@/ui/RouteMap';
-import { colors, fonts } from '@/ui/theme';
+import { TabIcon } from '@/ui/icons';
+import { colors } from '@/ui/theme';
+import { useTheme } from '@/ui/ThemeContext';
 
 const BUILD = (process.env.EXPO_PUBLIC_BUILD ?? 'dev').slice(0, 7);
 const fetcher = (url: string, init: any) => fetch(url, init) as any;
-const ROUTE_COLORS = ['#0F3D2E', '#D2691E', '#2A6FDB'];
 const NAMES = ['A', 'B', 'C'];
 const PREF_LABELS: [keyof RoutePrefs, string][] = [
   ['avoidHighways', 'Geen drukke grote wegen'],
@@ -22,11 +23,13 @@ const PREF_LABELS: [keyof RoutePrefs, string][] = [
   ['preferGreen', 'Liefst groen'],
 ];
 
-type Option = RouteResult & { id: string; color: string; name: string };
+type Option = RouteResult & { id: string; name: string };
 
 export default function RouteScreen() {
   const { km, label, type } = useLocalSearchParams<{ km?: string; label?: string; type?: string }>();
   const insets = useSafeAreaInsets();
+  const { c, accent } = useTheme();
+  const rc = useMemo(() => [c.accent, accent === 'oranje' ? '#5AB0FF' : '#F5B13D', accent === 'blauw' || accent === 'petrol' ? '#C38BFF' : '#5AB0FF'], [c.accent, accent]);
   const trackable = type === 'interval' || type === 'tempo';
   const [distance, setDistance] = useState(Number(km) || 10);
   const [prefs, setPrefs] = useState<RoutePrefs>(DEFAULT_PREFS);
@@ -69,7 +72,7 @@ export default function RouteScreen() {
       } else if (mode === 'p2p') { end = await geocodeAny(fetcher, '', endCommitted, start); }
       setTrack(foundTrack);
       const res = await planVariants(fetcher, '', { start, end, distanceKm: dist, prefs }, 3, nextBatch);
-      const opts = res.map((r, i) => ({ ...r, id: `${nextBatch}-${i}`, color: ROUTE_COLORS[i % 3], name: NAMES[i % 3] }));
+      const opts = res.map((r, i) => ({ ...r, id: `${nextBatch}-${i}`, name: NAMES[i % 3] }));
       setOptions(opts); setSelected(opts[0].id);
     } catch (e: any) { setOptions([]); setError(e?.message ?? 'Routes zoeken mislukt'); }
     setBusy(false);
@@ -84,9 +87,10 @@ export default function RouteScreen() {
   }, [start, distance, prefs, mode, endCommitted, onTrack, retry]);
 
   const chosen = options.find((o) => o.id === selected);
+  const colorOf = (o: { name: string }) => rc[NAMES.indexOf(o.name)] ?? rc[0];
   const workout = onTrack && track && trackable ? trackWorkout(type as 'interval' | 'tempo', distance) : null;
   const minutes = (km2: number) => Math.round(km2 * (trackable ? 5.5 : 6.2));
-  const mapRoutes = useMemo(() => options.map((o) => ({ id: o.id, points: o.points, color: o.color })), [options]);
+  const mapRoutes = useMemo(() => options.map((o) => ({ id: o.id, points: o.points, color: rc[NAMES.indexOf(o.name)] ?? rc[0] })), [options, rc]);
   const markers = useMemo(() => (track ? [{ pos: track.pos, label: track.name }] : []), [track]);
 
   return (
@@ -94,7 +98,7 @@ export default function RouteScreen() {
       <RouteMap routes={mapRoutes} selectedId={selected} onSelect={setSelected} markers={markers} start={start} topInset={insets.top} bottomInset={sheetH} />
 
       <View style={[s.top, { top: insets.top + 10 }]} pointerEvents="box-none">
-        <Pressable style={s.round} onPress={() => router.back()} accessibilityLabel="Terug"><Text style={s.roundText}>‹</Text></Pressable>
+        <Pressable style={s.round} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityLabel="Terug"><TabIcon name="back" color={colors.text} size={18} /></Pressable>
         {label ? <View style={s.titlePill}><Text style={s.titleText}>{label}</Text></View> : null}
       </View>
 
@@ -116,8 +120,8 @@ export default function RouteScreen() {
         ) : (
           <View style={s.cards}>
             {(options.length ? options : [null, null, null]).map((o, i) => (
-              <Pressable key={o?.id ?? i} disabled={!o} onPress={() => o && setSelected(o.id)} style={[s.card, o && o.id === selected && { borderColor: o.color, backgroundColor: '#fff' }]}>
-                <View style={[s.bar, { backgroundColor: o?.color ?? ROUTE_COLORS[i] }]} />
+              <Pressable key={o?.id ?? i} disabled={!o} onPress={() => o && setSelected(o.id)} style={[s.card, o && o.id === selected && { borderColor: colorOf(o), backgroundColor: colors.surface }]}>
+                <View style={[s.bar, { backgroundColor: o ? colorOf(o) : rc[i] }]} />
                 {o ? (
                   <>
                     <Text style={s.cardName}>Route {o.name}</Text>
@@ -181,21 +185,21 @@ export default function RouteScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.cardAlt, overflow: 'hidden' },
   top: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.96)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DDE5E0' },
+  round: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.glass, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, ...({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as object) },
   roundText: { fontSize: 30, lineHeight: 34, color: colors.text, marginTop: -3 },
-  titlePill: { backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: '#DDE5E0' },
-  titleText: { color: colors.text, fontWeight: '700', fontSize: 14 },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 8, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, elevation: 12 },
-  handle: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: '#CDBFA8', marginBottom: 8 },
+  titlePill: { backgroundColor: colors.glass, borderRadius: 999, paddingVertical: 11, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, ...({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as object) },
+  titleText: { color: colors.text, fontWeight: '600', fontSize: 14 },
+  sheet: { position: 'absolute', left: 8, right: 8, bottom: 8, backgroundColor: colors.surface, borderRadius: 30, paddingHorizontal: 16, paddingTop: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 24, elevation: 12 },
+  handle: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: colors.line, marginBottom: 8 },
   distRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  step: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.text, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 24, color: colors.text, marginTop: -2 },
-  km: { fontFamily: fonts.heading, fontSize: 38, color: colors.text },
+  km: { fontSize: 38, fontWeight: '300', letterSpacing: -1.2, color: colors.text },
   cards: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  card: { flex: 1, minHeight: 92, backgroundColor: colors.card, borderRadius: 16, padding: 10, borderWidth: 2, borderColor: 'transparent' },
+  card: { flex: 1, minHeight: 92, backgroundColor: colors.card, borderRadius: 20, padding: 12, borderWidth: 1.5, borderColor: 'transparent' },
   bar: { height: 5, borderRadius: 3, marginBottom: 6 },
   cardName: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  cardKm: { color: colors.text, fontSize: 20, fontFamily: fonts.heading },
+  cardKm: { color: colors.text, fontSize: 21, fontWeight: '300', letterSpacing: -0.5 },
   cardMin: { color: colors.muted, fontSize: 12 },
   hint: { color: colors.muted, fontSize: 13, marginTop: 8 },
   workout: { color: colors.text, fontSize: 12, marginTop: 4 },
@@ -203,7 +207,7 @@ const s = StyleSheet.create({
   errorText: { color: colors.danger, fontSize: 14 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 12 },
   btn: { flex: 1, paddingVertical: 14, borderRadius: 26, alignItems: 'center' },
-  btnOutline: { borderWidth: 1.5, borderColor: colors.text },
+  btnOutline: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   btnOutlineText: { color: colors.text, fontWeight: '600', fontSize: 15 },
   btnSolid: { backgroundColor: colors.accent },
   btnSolidText: { color: colors.onAccent, fontWeight: '700', fontSize: 15 },

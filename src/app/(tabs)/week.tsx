@@ -10,7 +10,9 @@ import { estMinutes, PHASE_LABEL } from '@/lib/coachText';
 import { prettyDate, todayIso } from '@/lib/dates';
 import { amountText, TYPE_LABEL } from '@/lib/describe';
 import { Placed, usePlan } from '@/state/PlanContext';
-import { Bar, Heading, Kicker, Pill } from '@/ui/components';
+import { Bar, Heading, IconButton, Kicker, Pill } from '@/ui/components';
+import { TabIcon } from '@/ui/icons';
+import { TAB_SPACE } from '@/ui/TabBar';
 import { Dropdown } from '@/ui/Dropdown';
 import { More, MoreText } from '@/ui/More';
 import { colors, shadow } from '@/ui/theme';
@@ -128,14 +130,14 @@ export default function SchemaScreen() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <View ref={rootRef} style={{ flex: 1 }} collapsable={false} {...pan.panHandlers}>
-        <ScrollView scrollEnabled={!drag} contentContainerStyle={{ padding: 18, paddingBottom: 160 }} showsVerticalScrollIndicator={false}>
+        <ScrollView scrollEnabled={!drag} contentContainerStyle={{ padding: 20, paddingBottom: TAB_SPACE + 40 }} showsVerticalScrollIndicator={false}>
           <Kicker style={{ paddingRight: 104 }}>{wk ? `Week ${wkIdx + 1} van ${weeks.length} · ${wk.phase === 'start' ? 'Start to Run' : PHASE_LABEL[wk.phase]}` : goal.name}</Kicker>
-          <Heading size={36}>{title}</Heading>
+          <Heading size={30}>{title}</Heading>
 
           <View style={[s.row, { alignItems: 'center', zIndex: 20 }]}>
-            <Pill label="‹" a11y="Vorige" onPress={() => step(-1)} style={s.nav} />
+            <IconButton a11y="Vorige" onPress={() => step(-1)}><TabIcon name="back" color={colors.text} size={18} /></IconButton>
             <Pill label="Vandaag" onPress={() => setCursor(today)} style={s.nav} />
-            <Pill label="›" a11y="Volgende" onPress={() => step(1)} style={s.nav} />
+            <IconButton a11y="Volgende" onPress={() => step(1)}><TabIcon name="chevron" color={colors.text} size={18} /></IconButton>
             <View style={{ flex: 1 }} />
             <Dropdown value={mode} options={MODES} onChange={setMode} a11y="Weergave: maand, week of dag" />
           </View>
@@ -193,16 +195,20 @@ export default function SchemaScreen() {
               const isOver = drag?.over === d;
               return (
                 <View key={d} ref={dayRef(d)} collapsable={false} style={[s.weekRow, d === today && s.todayRow, dayTint(d), isOver && s.over]}>
-                  <Pressable onPress={() => tapDay(d)} style={{ width: 48 }} accessibilityRole="button" accessibilityLabel={`Dag ${prettyDate(d)}`}>
-                    <Text style={[s.wdBig, d === today && { color: colors.accent }]}>{WD[(new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7]}</Text>
-                    <Text style={s.numBig}>{dayNum(d)}</Text>
+                  <Pressable onPress={() => tapDay(d)} style={[s.cap, d === today && s.capToday]} accessibilityRole="button" accessibilityLabel={`Dag ${prettyDate(d)}`}>
+                    <Text style={[s.wdBig, d === today && { color: colors.bg, opacity: 0.8 }]}>{WD[(new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7]}</Text>
+                    <Text style={[s.numBig, d === today && { color: colors.bg }]}>{dayNum(d)}</Text>
                   </Pressable>
                   <View style={{ flex: 1, gap: 6 }}>
                     {runs(d).map((x) => (
                       <Pressable key={x.type} onPress={() => (moving ? tapDay(d) : setSel(x))} {...dragProps(x)} accessibilityRole="button" accessibilityHint="Houd vast om te verslepen"
                         accessibilityLabel={`${label(x)} ${prettyDate(x.date)}`}
-                        style={({ pressed }) => [s.wCard, noSelect, { borderLeftColor: TYPE_COLOR[x.type].bg }, pressed && { opacity: 0.8 }, drag?.item === x && { opacity: 0.35 }]}>
-                        <Text style={s.bold}>{done(x) ? '✓ ' : ''}{label(x)} · {amount(x)}</Text>
+                        style={({ pressed }) => [s.wCard, noSelect, pressed && { opacity: 0.8 }, drag?.item === x && { opacity: 0.35 }]}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <View style={[s.typeDot, { backgroundColor: TYPE_COLOR[x.type].bg }]} />
+                          <Text style={[s.bold, { flex: 1 }]} numberOfLines={1}>{label(x)}</Text>
+                          <Text style={s.amount}>{done(x) ? '✓ ' : ''}{amount(x)}</Text>
+                        </View>
                         {(x.fit?.slot || x.manual || x.fit?.auto || x.fit?.noTime || x.fit?.conflict) && <Text style={s.muted} numberOfLines={1}>{badge(x)}</Text>}
                       </Pressable>
                     ))}
@@ -231,13 +237,13 @@ export default function SchemaScreen() {
         </ScrollView>
 
         {drag && drag.x > -999 && (
-          <View pointerEvents="none" style={[s.ghost, shadow, { left: drag.x - 80, top: drag.y - 28, borderLeftColor: TYPE_COLOR[drag.item.type].bg }]}>
+          <View pointerEvents="none" style={[s.ghost, shadow, { left: drag.x - 80, top: drag.y - 28, borderColor: TYPE_COLOR[drag.item.type].bg }]}>
             <Text style={s.bold} numberOfLines={1}>{label(drag.item)} · {amount(drag.item)}</Text>
             <Text style={s.muted} numberOfLines={1}>{drag.over ? (allowed.has(drag.over) ? `→ ${prettyDate(drag.over)}` : 'Hier kan niet') : 'Sleep naar een groene dag'}</Text>
           </View>
         )}
 
-        {toast ? <View pointerEvents="none" style={s.toast}><Text style={{ color: '#fff', fontWeight: '700' }}>{toast}</Text></View> : null}
+        {toast ? <View pointerEvents="none" style={s.toast}><Text style={{ color: colors.bg, fontWeight: '600' }}>{toast}</Text></View> : null}
       </View>
 
       {sel && !moving && !drag && (
@@ -288,7 +294,7 @@ function DayView({ date, runs, events, window, onSelect, done }: { date: string;
     <View style={{ marginTop: 12 }}>
       {allDay.map((e) => <Text key={e.id} style={[s.event, { marginTop: 4 }]}>Hele dag · {e.title}</Text>)}
       {runs.filter((x) => !x.fit?.slot).map((x) => (
-        <Pressable key={x.type} onPress={() => onSelect(x)} accessibilityRole="button" style={[s.wCard, { borderLeftColor: TYPE_COLOR[x.type].bg, marginTop: 6 }]}>
+        <Pressable key={x.type} onPress={() => onSelect(x)} accessibilityRole="button" style={[s.wCard, { marginTop: 6 }]}>
           <Text style={s.bold}>{done(x) ? '✓ ' : ''}{label(x)} · {amount(x)}</Text>
         </Pressable>
       ))}
@@ -316,40 +322,44 @@ function DayView({ date, runs, events, window, onSelect, done }: { date: string;
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
-  nav: { paddingHorizontal: 14, paddingVertical: 7 },
-  link: { color: colors.accent, fontWeight: '800', fontSize: 14 },
+  nav: { paddingHorizontal: 16, paddingVertical: 10 },
+  link: { color: colors.accent, fontWeight: '600', fontSize: 14 },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  bold: { color: colors.text, fontSize: 15, fontWeight: '800' },
-  strip: { marginTop: 12, backgroundColor: colors.card, borderRadius: 14, padding: 12 },
-  moveBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, backgroundColor: '#DDF3E4', borderRadius: 14, padding: 10, borderWidth: 2, borderColor: colors.ok },
-  gridRow: { flexDirection: 'row', gap: 3, marginBottom: 3 },
-  wd: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
-  cell: { flex: 1, minHeight: 74, backgroundColor: colors.card, borderRadius: 10, padding: 3, gap: 2, overflow: 'hidden' },
-  todayCell: { borderWidth: 2, borderColor: colors.highlight },
-  num: { fontSize: 12, fontWeight: '800', color: colors.text, marginLeft: 2 },
-  dot: { borderRadius: 5, paddingHorizontal: 3, paddingVertical: 1 },
-  dotTxt: { fontSize: 11, fontWeight: '800', textAlign: 'center' },
-  busyTrack: { position: 'absolute', left: 3, right: 3, bottom: 3, height: 3, borderRadius: 2 },
-  busyFill: { height: 3, borderRadius: 2, backgroundColor: '#8A978F' },
-  allowOk: { backgroundColor: '#DDF3E4', borderWidth: 2, borderColor: colors.ok },
-  allowTight: { backgroundColor: '#FCEBD3', borderWidth: 2, borderColor: colors.warn },
-  over: { borderWidth: 3, borderColor: colors.accent },
+  bold: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  amount: { color: colors.muted, fontSize: 14, fontWeight: '500' },
+  typeDot: { width: 10, height: 10, borderRadius: 5 },
+  strip: { marginTop: 14, backgroundColor: colors.surface, borderRadius: 22, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  moveBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, backgroundColor: colors.okSoft, borderRadius: 20, padding: 10, paddingLeft: 14 },
+  gridRow: { flexDirection: 'row', gap: 4, marginBottom: 4 },
+  wd: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 12, fontWeight: '500' },
+  cell: { flex: 1, minHeight: 76, backgroundColor: colors.surface, borderRadius: 14, padding: 4, gap: 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  todayCell: { borderWidth: 1.5, borderColor: colors.accent },
+  num: { fontSize: 12, fontWeight: '600', color: colors.text, marginLeft: 2 },
+  dot: { borderRadius: 6, paddingHorizontal: 3, paddingVertical: 1 },
+  dotTxt: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  busyTrack: { position: 'absolute', left: 4, right: 4, bottom: 4, height: 3, borderRadius: 2 },
+  busyFill: { height: 3, borderRadius: 2, backgroundColor: colors.busy },
+  allowOk: { backgroundColor: colors.okSoft, borderWidth: 1.5, borderColor: colors.ok },
+  allowTight: { backgroundColor: colors.warnSoft, borderWidth: 1.5, borderColor: colors.warn },
+  over: { borderWidth: 2, borderColor: colors.accent },
   dim: { opacity: 0.35 },
-  weekRow: { flexDirection: 'row', gap: 10, paddingVertical: 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 12, marginTop: 4, minHeight: 58 },
-  todayRow: { backgroundColor: '#F6FBE6' },
-  wdBig: { color: colors.muted, fontSize: 12, fontWeight: '800', textTransform: 'uppercase' },
-  numBig: { color: colors.text, fontSize: 26, fontFamily: 'BarlowCondensed_800ExtraBold_Italic' },
-  wCard: { backgroundColor: colors.card, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 10, borderLeftWidth: 5 },
-  evChip: { color: colors.muted, fontSize: 12, fontWeight: '700' },
-  event: { color: colors.muted, fontSize: 13, backgroundColor: '#EEF1EF', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' },
+  weekRow: { flexDirection: 'row', gap: 10, paddingVertical: 4, borderRadius: 26, marginTop: 6, minHeight: 64 },
+  todayRow: {},
+  cap: { width: 50, borderRadius: 999, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
+  capToday: { backgroundColor: colors.text, borderColor: colors.text },
+  wdBig: { color: colors.muted, fontSize: 12, fontWeight: '500' },
+  numBig: { color: colors.text, fontSize: 19, fontWeight: '600', marginTop: 1 },
+  wCard: { backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  evChip: { color: colors.muted, fontSize: 12, fontWeight: '500', paddingLeft: 4 },
+  event: { color: colors.muted, fontSize: 13, backgroundColor: colors.card, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden' },
   hour: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderTopColor: colors.line },
   hourTxt: { color: colors.muted, fontSize: 11, marginTop: 1 },
   block: { position: 'absolute', right: 0, borderRadius: 10, padding: 6, overflow: 'hidden' },
-  evBlock: { left: 46, right: 0, backgroundColor: '#DCE2DE', borderLeftWidth: 4, borderLeftColor: '#8A978F' },
+  evBlock: { left: 46, right: 0, backgroundColor: colors.card, borderLeftWidth: 3, borderLeftColor: colors.busy },
   evTxt: { color: colors.text, fontSize: 12 },
-  ghost: { position: 'absolute', width: 160, backgroundColor: colors.bg, borderRadius: 12, padding: 10, borderLeftWidth: 5, borderWidth: 1, borderColor: colors.line, opacity: 0.95 },
-  toast: { position: 'absolute', left: 24, right: 24, bottom: 24, backgroundColor: colors.text, borderRadius: 14, padding: 12, alignItems: 'center' },
-  sheet: { position: 'absolute', left: 12, right: 12, bottom: 12, backgroundColor: colors.bg, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: colors.line },
-  sheetTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
+  ghost: { position: 'absolute', width: 170, backgroundColor: colors.surface, borderRadius: 18, padding: 12, borderWidth: 2, opacity: 0.96 },
+  toast: { position: 'absolute', left: 24, right: 24, bottom: TAB_SPACE - 10, backgroundColor: colors.text, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
+  sheet: { position: 'absolute', left: 12, right: 12, bottom: TAB_SPACE - 14, backgroundColor: colors.surface, borderRadius: 30, padding: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  sheetTitle: { color: colors.text, fontSize: 18, fontWeight: '600', letterSpacing: -0.3 },
   act: { flex: 1, paddingVertical: 10 },
 });

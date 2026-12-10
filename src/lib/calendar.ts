@@ -28,9 +28,9 @@ export function weekTitle(s: string): string {
 
 /** Colour per training type: one hue family per kind of effort, race in lime. */
 export const TYPE_COLOR: Record<Session['type'], { bg: string; fg: string }> = {
-  easy: { bg: '#2E8B57', fg: '#fff' }, runwalk: { bg: '#5E9C76', fg: '#fff' }, long: { bg: '#0F3D2E', fg: '#fff' },
-  tempo: { bg: '#C77700', fg: '#fff' }, interval: { bg: '#B3382B', fg: '#fff' }, strength: { bg: '#4F5D7A', fg: '#fff' },
-  race: { bg: '#C8F53C', fg: '#082A1E' }, rest: { bg: '#E2E9E4', fg: '#5E6C65' },
+  easy: { bg: '#34A26B', fg: '#fff' }, runwalk: { bg: '#5EA67E', fg: '#fff' }, long: { bg: '#1E6B4F', fg: '#fff' },
+  tempo: { bg: '#D98A1C', fg: '#fff' }, interval: { bg: '#D04A3C', fg: '#fff' }, strength: { bg: '#5B6B8C', fg: '#fff' },
+  race: { bg: '#C8F53C', fg: '#0A0D0C' }, rest: { bg: '#9AA6A0', fg: '#fff' },
 };
 const SHORT: Record<Session['type'], string> = { easy: 'Rustig', runwalk: 'Loop/wandel', long: 'Lang', tempo: 'Tempo', interval: 'Interval', strength: 'Kracht', race: 'Wedstrijd', rest: 'Rust' };
 

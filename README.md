@@ -70,18 +70,23 @@ Dit blijft een automatische toets, geen vervanging van een coach, sportarts of f
 
 ## Tabbladen
 
-- **Vandaag**: de training van vandaag; uitleg verschijnt pas als je op "Waarom deze training?" tikt.
+Vier tabbladen in een zwevende balk onderaan: **Home · Schema · Coach · Voortgang**. Rechtsboven staan het tandwiel (alle instellingen) en je profielknop.
+
+- **Home**: begroeting, een strook met de 7 dagen van deze week (tik een dag om die training te zien), een grote kaart met die training ("Gedaan? Log het", route, details) en blokken met je week, lange loop, wedstrijd, voortgang, coachcontrole en hartslagzone.
 - **Schema**: kalender en weekschema in één. Kies Maand, Week of Dag in het keuzemenu rechtsboven. Swipe links/rechts voor de volgende/vorige periode. Houd een training vast en sleep ze naar een andere dag (binnen dezelfde week, vanaf vandaag); tikken en "Verplaats" kan ook.
 - **Coach**: coachcontrole en AI-nakijken, je traject, de opbouw in kilometers, spelregels en bronnen, telkens ingeklapt.
-- **Voortgang**: drie kerncijfers, je voorspelde eindtijd tegenover je doel, kilometers per week en mijlpalen.
-- **Doel**: je doel en alle instellingen (ook via het tandwiel).
+- **Voortgang**: bovenaan je doel (dagen tot de wedstrijd, streeftijd, "Doel aanpassen"), daarna drie kerncijfers, je voorspelde eindtijd tegenover je doel, kilometers per week en mijlpalen.
+
+**Training loggen**: na "Gedaan? Log het" opent één blad met km en minuten al ingevuld, plus "Hoe voelde het?" (inspanning 1–10, hoe je je nu voelt, pijn). Eén tik op Bewaar.
+
+**Uiterlijk** (Instellingen › Uiterlijk): licht, donker of automatisch (volgt je iPhone), en één van 8 accentkleuren. Dit wordt per profiel bewaard, zodat iedereen meteen ziet wiens schema openstaat.
 
 ## Meerdere personen
-Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegevens en doel in (welkomscherm) en krijgt een eigen schema. Alles staat lokaal in de browser van dat toestel: andermans doel wijzigt het jouwe nooit. Op één toestel kunnen meerdere profielen bestaan (Doel › Profielen). Er is geen account of synchronisatie: gebruik "Exporteer dit profiel" om gegevens naar een ander toestel te verhuizen of als back-up (wissen van browserdata wist het profiel).
+Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegevens en doel in (welkomscherm) en krijgt een eigen schema. Alles staat lokaal in de browser van dat toestel: andermans doel wijzigt het jouwe nooit. Op één toestel kunnen meerdere profielen bestaan (profielknop rechtsboven › Profielen beheren). Er is geen account of synchronisatie: gebruik "Exporteer dit profiel" om gegevens naar een ander toestel te verhuizen of als back-up (wissen van browserdata wist het profiel).
 
 ## Instellingen, koppelhulp en AI-coach
 
-- **⚙ Instellingen** (rechtsboven op elk tabblad) bevat alle instellingen. Het Doel-tabblad toont enkel je doel.
+- **⚙ Instellingen** (rechtsboven op elk tabblad) bevat alle instellingen, ook je doel en het uiterlijk.
 - **Koppelhulp**: Instellingen › Apps koppelen (of de stap "Koppelingen" in de intake) begeleidt je per scherm: wat je moet openen, wat je moet kopiëren (met Kopieer-knoppen) en waar je de sleutel plakt. Op het einde wordt de koppeling meteen gemaakt.
 - **AI-coach**: Schema › Coachcontrole.
   - *Zonder sleutel:* "Laat AI nakijken" kopieert de vraag en opent Claude. Kopieer daar het antwoord en tik op "Plak antwoord en pas aan".
@@ -90,7 +95,7 @@ Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegeven
 
 ## Koppelingen: Garmin (via Strava), Google Agenda, Outlook
 
-In de app: **Doel › Koppelingen**. De koppelingen moeten één keer ingesteld worden. De waarden hieronder zijn geen wachtwoorden, behalve waar "geheim" staat. Geheime waarden gaan **alleen** in GitHub Secrets, nooit in de code of in een chat.
+In de app: **⚙ Instellingen › Apps koppelen**. De koppelingen moeten één keer ingesteld worden. De waarden hieronder zijn geen wachtwoorden, behalve waar "geheim" staat. Geheime waarden gaan **alleen** in GitHub Secrets, nooit in de code of in een chat.
 
 ### 1. Garmin via Strava — eenvoudige manier (aanbevolen, ±5 minuten)
 1. Garmin Connect-app: Meer › Instellingen › Verbonden apps › Strava › Verbinden.
@@ -98,7 +103,7 @@ In de app: **Doel › Koppelingen**. De koppelingen moeten één keer ingesteld 
    - naam "Running Coach", categorie "Training";
    - website `https://ambeir31.github.io/Running-App`;
    - Authorization Callback Domain `ambeir31.github.io`.
-3. In de app: Doel › Koppelingen › *Zelf invullen*. Plak de **Client ID** en het **Client Secret**, tik *Bewaar* en daarna *Koppel met Strava*.
+3. In de app: Instellingen › Apps koppelen › *Zelf invullen*. Plak de **Client ID** en het **Client Secret**, tik *Bewaar* en daarna *Koppel met Strava*.
 
 Het Client Secret blijft alleen op dat toestel en gaat niet mee in een profielexport. Lukt deze manier niet (bv. omdat Strava de browser blokkeert), gebruik dan de tussenserver hieronder.
 
@@ -120,9 +125,9 @@ Garmin geeft rechtstreekse toegang alleen aan goedgekeurde bedrijven. Daarom loo
    - *Secrets*: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STRAVA_CLIENT_SECRET`
    - *Variables*: `STRAVA_CLIENT_ID` en `STRAVA_WORKER_URL` = `https://running-coach-strava.<jouw-subdomein>.workers.dev`
 5. **GitHub › Actions:** start eerst **Deploy Strava bridge** en daarna **Deploy web app** (*Run workflow*).
-6. **In de app:** Doel › Koppelingen › *Koppel met Strava*.
+6. **In de app:** Instellingen › Apps koppelen › *Koppel met Strava*.
    - Daarna haalt de app je loopjes op, minstens om de 3 uur bij het openen.
-   - Je niveau wordt bijgewerkt (Doel › Niveau & Garmin).
+   - Je niveau wordt bijgewerkt (Instellingen › Niveau & Garmin).
    - Trainingen waarop je gelopen hebt, worden afgevinkt.
 
 ### 2. Google Agenda
@@ -149,4 +154,4 @@ Google toont bij het verbinden "Google heeft deze app niet geverifieerd". Voor j
 
 Een persoonlijk Microsoft-account heeft soms eerst een (gratis) Azure-directory nodig voor je apps kan registreren.
 
-Alle waarden kunnen ook rechtstreeks in de app ingevuld worden: Koppelingen › *Zelf invullen*. Een iCloud-agenda heeft geen koppeling voor webapps. Gebruik daarvoor Doel › Agenda (bestand of link).
+Alle waarden kunnen ook rechtstreeks in de app ingevuld worden: Koppelingen › *Zelf invullen*. Een iCloud-agenda heeft geen koppeling voor webapps. Gebruik daarvoor Instellingen › Agenda (bestand of link).

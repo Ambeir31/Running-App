@@ -30,6 +30,8 @@ export interface Stored {
   edits?: PlanEdits;
   /** The last coach check (verdict, what changed, how to undo it). */
   coach?: CoachResult;
+  /** Look of the app for this profile: light/dark (or follow the phone) and accent colour. */
+  appearance?: { mode: 'auto' | 'light' | 'dark'; accent: string };
 }
 export interface ProfileMeta { id: string; name: string }
 export interface ProfileList { active: string; list: ProfileMeta[] }

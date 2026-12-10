@@ -11,6 +11,8 @@ import { Bars } from '@/ui/charts';
 import { CoachReview } from '@/ui/CoachReview';
 import { Heading, Kicker } from '@/ui/components';
 import { Fold, More, MoreText } from '@/ui/More';
+import { TabIcon } from '@/ui/icons';
+import { TAB_SPACE } from '@/ui/TabBar';
 import { colors } from '@/ui/theme';
 
 /** Coach: everything about how and why the plan is built, each part folded until you want to read it. */
@@ -33,15 +35,15 @@ export default function Coach() {
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: TAB_SPACE }} showsVerticalScrollIndicator={false}>
         <Kicker style={{ paddingRight: 104 }}>{goal.name} · {weeks.length} weken</Kicker>
-        <Heading size={46}>Coach</Heading>
+        <Heading size={30} light="Jouw">coach</Heading>
 
         {/* The check and the AI review are the main action here, so they stay open. */}
         <View style={s.hero}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[s.badge, { backgroundColor: warnings.length ? '#FBE9CF' : '#DDF1E6' }]}>
-              <Text style={{ fontWeight: '900', fontSize: 20, color: warnings.length ? '#7A4500' : '#17623B' }}>{warnings.length ? '!' : '✓'}</Text>
+            <View style={[s.badge, { backgroundColor: warnings.length ? colors.warnSoft : colors.okSoft }]}>
+              <TabIcon name={warnings.length ? 'flag' : 'check'} color={warnings.length ? colors.warnText : colors.okText} size={22} />
             </View>
             <View style={{ flex: 1 }}>
               <Kicker>Coachcontrole</Kicker>
@@ -106,11 +108,11 @@ export default function Coach() {
 }
 
 const s = StyleSheet.create({
-  hero: { marginTop: 14, backgroundColor: colors.bg, borderRadius: 22, borderWidth: 1, borderColor: colors.line, borderBottomWidth: 4, borderBottomColor: colors.cardAlt, padding: 16 },
-  badge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  big: { color: colors.text, fontSize: 19, fontWeight: '800', marginTop: 2 },
+  hero: { marginTop: 18, backgroundColor: colors.surface, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 18 },
+  badge: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  big: { color: colors.text, fontSize: 20, fontWeight: '600', marginTop: 2, letterSpacing: -0.4 },
   line: { fontSize: 14, fontWeight: '700', marginTop: 6 },
-  title: { color: colors.text, fontSize: 14, fontWeight: '800' },
+  title: { color: colors.text, fontSize: 14, fontWeight: '600' },
   step: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   src: { color: colors.muted, fontSize: 13, marginTop: 4, lineHeight: 18 },
 });

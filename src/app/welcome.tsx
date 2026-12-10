@@ -238,7 +238,7 @@ export default function Welcome() {
 
         {cur.id === 'summary' && <>
           <Card dark style={{ marginTop: 12, padding: 20 }}>
-            <Kicker color="rgba(255,255,255,0.75)">Dit ben jij</Kicker>
+            <Kicker color={colors.heroMuted}>Dit ben jij</Kicker>
             <Text style={s.big}>{a.levelLabel}</Text>
             <Text style={s.onDark}>{i.age ? `${i.age} jaar · ` : ''}{i.continuous < 30 ? `loopt nu ${CONTINUOUS.find((c) => c.min === i.continuous)?.label.toLowerCase()} aan één stuk` : `${i.weeklyKm} km per week · langste ${i.longestKm} km`}</Text>
             <Text style={[s.onDark, { marginTop: 10 }]}>Doel: {a.goal.name} · {prettyDate(a.goal.raceDate)}{a.goal.targetTimeMin ? ` · ${fmtGoalTime(a.goal.targetTimeMin, a.goal.distanceKm)}` : ''}</Text>
@@ -302,15 +302,15 @@ const Q = ({ label, children }: { label: string; children: React.ReactNode }) =>
 );
 const s = StyleSheet.create({
   top: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 4 },
-  progress: { height: 6, borderRadius: 3, backgroundColor: colors.cardAlt, marginTop: 6, overflow: 'hidden' },
+  progress: { height: 6, borderRadius: 3, backgroundColor: colors.card, marginTop: 6, overflow: 'hidden' },
   progressFill: { height: 6, backgroundColor: colors.accent, borderRadius: 3 },
   muted: { color: colors.muted, fontSize: 14, marginTop: 6, lineHeight: 19 },
-  q: { color: colors.text, fontSize: 15, fontWeight: '700', lineHeight: 20 },
-  label: { color: colors.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 },
+  q: { color: colors.text, fontSize: 15.5, fontWeight: '600', lineHeight: 21 },
+  label: { color: colors.muted, fontSize: 13, fontWeight: '500', marginBottom: 6 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 6 },
   small: { paddingHorizontal: 14, paddingVertical: 10 },
   day: { paddingHorizontal: 12, paddingVertical: 10, minWidth: 48 },
-  input: { backgroundColor: colors.card, borderRadius: 14, padding: 12, color: colors.text, fontSize: 16, borderWidth: 1, borderColor: colors.line, marginTop: 6 },
-  big: { color: '#fff', fontSize: 48, lineHeight: 52, fontFamily: 'BarlowCondensed_800ExtraBold_Italic', textTransform: 'uppercase' },
-  onDark: { color: 'rgba(255,255,255,0.85)', fontSize: 14, marginTop: 4 },
+  input: { backgroundColor: colors.surface, borderRadius: 16, padding: 13, color: colors.text, fontSize: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, marginTop: 6 },
+  big: { color: colors.onHero, fontSize: 40, lineHeight: 46, fontWeight: '300', letterSpacing: -1.2, marginTop: 6 },
+  onDark: { color: colors.heroMuted, fontSize: 14, marginTop: 4 },
 });

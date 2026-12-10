@@ -2,6 +2,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
 import type { MapRoute, RouteMapProps } from './RouteMap';
+import { useTheme } from './ThemeContext';
 
 const OSM_RASTER: any = {
   version: 8,
@@ -13,7 +14,8 @@ const SAT_RASTER: any = {
   sources: { sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Tiles © Esri' } },
   layers: [{ id: 'sat', type: 'raster', source: 'sat' }],
 };
-const STYLES: { name: string; style: any }[] = [
+const STYLES: { name: string; style: any; dark?: boolean }[] = [
+  { name: 'Donker', style: 'https://tiles.openfreemap.org/styles/dark', dark: true },
   { name: '3D-kaart', style: 'https://tiles.openfreemap.org/styles/liberty' },
   { name: 'Satelliet', style: SAT_RASTER },
 ];
@@ -24,12 +26,13 @@ const geo = (r: MapRoute) => ({ type: 'Feature' as const, properties: {}, geomet
 
 /** Full-size, tiltable (3D) map with the candidate routes; tap a line to choose it. */
 export default function RouteMap({ routes, selectedId, onSelect, markers = [], start, topInset = 0, bottomInset = 0 }: RouteMapProps) {
+  const accent = useTheme().c.accent;
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
-  const live = useRef({ routes, selectedId, onSelect });
-  useEffect(() => { live.current = { routes, selectedId, onSelect }; });
-  const pins = useRef<maplibregl.Marker[]>([]);
   const [styleIdx, setStyleIdx] = useState(Math.min(lastStyle, STYLES.length - 1));
+  const live = useRef({ routes, selectedId, onSelect, dark: !!STYLES[styleIdx].dark });
+  useEffect(() => { live.current = { routes, selectedId, onSelect, dark: !!STYLES[styleIdx].dark }; });
+  const pins = useRef<maplibregl.Marker[]>([]);
   const [tilt, setTilt] = useState(true);
   const fitted = useRef('');
 
@@ -38,7 +41,7 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
     const { routes: rs, selectedId: sel } = live.current;
     const ids = new Set(rs.map((r) => r.id));
     for (const l of m.getStyle().layers ?? []) {
-      const mm = /^rt-(?:casing|line)-(.+)$/.exec(l.id);
+      const mm = /^rt-(?:glow|casing|line)-(.+)$/.exec(l.id);
       if (mm && !ids.has(mm[1])) { m.removeLayer(l.id); if (m.getSource(`rt-${mm[1]}`) && !(m.getStyle().layers ?? []).some((x: any) => x.source === `rt-${mm[1]}`)) m.removeSource(`rt-${mm[1]}`); }
     }
     const order = [...rs].sort((a, b) => Number(a.id === sel) - Number(b.id === sel)); // selected on top
@@ -47,17 +50,23 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
       if (!m.getSource(src)) m.addSource(src, { type: 'geojson', data: geo(r) });
       else (m.getSource(src) as maplibregl.GeoJSONSource).setData(geo(r));
       if (!m.getLayer(`rt-casing-${r.id}`)) {
+        m.addLayer({ id: `rt-glow-${r.id}`, type: 'line', source: src, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': r.color, 'line-width': 18, 'line-blur': 10, 'line-opacity': 0 } });
         m.addLayer({ id: `rt-casing-${r.id}`, type: 'line', source: src, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 9, 'line-opacity': 0.9 } });
         m.addLayer({ id: `rt-line-${r.id}`, type: 'line', source: src, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': r.color, 'line-width': 5, 'line-opacity': 1 } });
         m.on('click', `rt-line-${r.id}`, () => live.current.onSelect?.(r.id));
         m.on('mouseenter', `rt-line-${r.id}`, () => { m.getCanvas().style.cursor = 'pointer'; });
         m.on('mouseleave', `rt-line-${r.id}`, () => { m.getCanvas().style.cursor = ''; });
       }
-      m.setPaintProperty(`rt-casing-${r.id}`, 'line-width', isSel ? 11 : 7);
-      m.setPaintProperty(`rt-casing-${r.id}`, 'line-opacity', isSel ? 0.95 : 0.55);
+      const dark = live.current.dark;
+      m.setPaintProperty(`rt-glow-${r.id}`, 'line-color', r.color);
+      m.setPaintProperty(`rt-line-${r.id}`, 'line-color', r.color);
+      m.setPaintProperty(`rt-glow-${r.id}`, 'line-opacity', isSel ? (dark ? 0.55 : 0.3) : 0);
+      m.setPaintProperty(`rt-casing-${r.id}`, 'line-color', dark ? '#0A0D0C' : '#ffffff');
+      m.setPaintProperty(`rt-casing-${r.id}`, 'line-width', isSel ? 10 : 6);
+      m.setPaintProperty(`rt-casing-${r.id}`, 'line-opacity', isSel ? 0.9 : 0.5);
       m.setPaintProperty(`rt-line-${r.id}`, 'line-width', isSel ? 6 : 3.5);
       m.setPaintProperty(`rt-line-${r.id}`, 'line-opacity', isSel ? 1 : 0.7);
-      m.moveLayer(`rt-casing-${r.id}`); m.moveLayer(`rt-line-${r.id}`);
+      m.moveLayer(`rt-glow-${r.id}`); m.moveLayer(`rt-casing-${r.id}`); m.moveLayer(`rt-line-${r.id}`);
     }
   }
 
@@ -68,7 +77,7 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
     map.current = m;
     let fellBack = false;
     m.on('style.load', drawRoutes);
-    m.on('error', () => { if (!m.isStyleLoaded() && !fellBack && STYLES[styleIdx].name === '3D-kaart') { fellBack = true; m.setStyle(OSM_RASTER); } });
+    m.on('error', () => { if (!m.isStyleLoaded() && !fellBack && typeof STYLES[styleIdx].style === 'string') { fellBack = true; live.current.dark = false; m.setStyle(OSM_RASTER); } });
     return () => { pins.current.forEach((p) => p.remove()); m.remove(); map.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -77,6 +86,7 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
   const firstStyle = useRef(true);
   useEffect(() => {
     lastStyle = styleIdx;
+    live.current.dark = !!STYLES[styleIdx].dark;
     if (firstStyle.current) { firstStyle.current = false; return; }
     map.current?.setStyle(STYLES[styleIdx].style);
   }, [styleIdx]);
@@ -107,21 +117,22 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
   useEffect(() => {
     const m = map.current; if (!m) return;
     pins.current.forEach((p) => p.remove()); pins.current = [];
-    const dot = (bg: string) => { const d = document.createElement('div'); d.style.cssText = `width:18px;height:18px;border-radius:9px;background:${bg};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)`; return d; };
-    if (start) pins.current.push(new maplibregl.Marker({ element: dot('#0F1B16') }).setLngLat([start.lon, start.lat]).addTo(m));
+    const dot = (bg: string, ring = '#fff') => { const d = document.createElement('div'); d.style.cssText = `width:18px;height:18px;border-radius:9px;background:${bg};border:3px solid ${ring};box-shadow:0 0 0 6px ${bg}33,0 2px 6px rgba(0,0,0,.35)`; return d; };
+    if (start) pins.current.push(new maplibregl.Marker({ element: dot(accent) }).setLngLat([start.lon, start.lat]).addTo(m));
     for (const mk of markers) {
-      const el = dot('#C0562B'); el.title = mk.label;
+      const el = dot('#F5B13D'); el.title = mk.label;
       pins.current.push(new maplibregl.Marker({ element: el }).setLngLat([mk.pos.lon, mk.pos.lat]).setPopup(new maplibregl.Popup({ offset: 14, closeButton: false }).setText(mk.label)).addTo(m));
     }
-  }, [start, markers]);
+  }, [start, markers, accent]);
 
-  const btn: React.CSSProperties = { background: 'rgba(255,255,255,.96)', color: '#0F1B16', border: '1px solid #DDE5E0', borderRadius: 18, padding: '8px 12px', font: '600 13px sans-serif', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,.2)' };
+  const dk = !!STYLES[styleIdx].dark;
+  const btn: React.CSSProperties = { background: dk ? 'rgba(20,25,23,.72)' : 'rgba(255,255,255,.78)', color: dk ? '#F2F5F3' : '#101815', border: `1px solid ${dk ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)'}`, borderRadius: 999, padding: '9px 14px', font: '600 13px -apple-system, system-ui, sans-serif', cursor: 'pointer', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as React.CSSProperties;
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
-      <div ref={box} style={{ position: 'absolute', inset: 0 }} />
+      <div ref={box} style={{ position: 'absolute', inset: 0, background: dk ? '#0A0D0C' : '#E8ECEA' }} />
       <div style={{ position: 'absolute', right: 12, top: topInset + 12, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
         <button style={btn} onClick={() => setTilt((t) => !t)}>{tilt ? '3D ✓' : '3D'}</button>
-        <button style={btn} onClick={() => setStyleIdx((i) => (i + 1) % STYLES.length)}>{STYLES[styleIdx].name} ▾</button>
+        <button style={btn} onClick={() => setStyleIdx((i) => (i + 1) % STYLES.length)}>{STYLES[styleIdx].name}</button>
       </div>
     </div>
   );

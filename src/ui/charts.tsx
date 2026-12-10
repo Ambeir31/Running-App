@@ -1,9 +1,11 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { colors, fonts } from './theme';
+import { colors } from './theme';
+import { useResolve } from './ThemeContext';
 
-export const Ring = ({ value, size = 96, stroke = 10, color = colors.accent, track = colors.cardAlt, children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: React.ReactNode }) => {
+export const Ring = ({ value, size = 96, stroke = 8, color = colors.accent, track = colors.card, children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: React.ReactNode }) => {
+  const res = useResolve(); color = res(color); track = res(track);
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, value));
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`${Math.round(v * 100)} procent`}>
@@ -27,12 +29,12 @@ export const Bars = ({ data, height = 110, color = colors.accent, hi = colors.hi
         const h = (d.value / max) * height, ph = ((d.planned ?? 0) / max) * height;
         return (
           <View key={i} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }} accessibilityLabel={`${d.label}: ${d.value}`}>
-            {showValues && data.length <= 10 && <Text style={{ fontSize: 11, color: colors.muted, fontWeight: '700', marginBottom: 3 }}>{d.value > 0 ? Math.round(d.value) : ''}</Text>}
+            {showValues && data.length <= 10 && <Text style={{ fontSize: 11, color: colors.muted, fontWeight: '600', marginBottom: 4 }}>{d.value > 0 ? Math.round(d.value) : ''}</Text>}
             <View style={{ width: '100%', height: Math.max(ph, h, 3), justifyContent: 'flex-end' }}>
-              {d.planned !== undefined && <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: Math.max(ph, 3), borderRadius: 6, borderWidth: 1.5, borderColor: colors.cardAlt, backgroundColor: colors.card }} />}
-              <View style={{ height: Math.max(h, d.value > 0 ? 3 : 0), borderRadius: 6, backgroundColor: d.highlight ? hi : d.dim ? colors.cardAlt : color, borderWidth: d.highlight ? 1.5 : 0, borderColor: colors.accent }} />
+              {d.planned !== undefined && <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: Math.max(ph, 3), borderRadius: 999, backgroundColor: colors.card }} />}
+              <View style={{ height: Math.max(h, d.value > 0 ? 3 : 0), borderRadius: 999, backgroundColor: d.highlight ? hi : d.dim ? colors.cardAlt : color }} />
             </View>
-            <Text style={{ fontSize: 11, color: d.highlight ? colors.accent : colors.muted, fontWeight: d.highlight ? '800' : '600', marginTop: 5 }} numberOfLines={1}>{d.label}</Text>
+            <Text style={{ fontSize: 11, color: d.highlight ? colors.accent : colors.muted, fontWeight: d.highlight ? '700' : '500', marginTop: 6 }} numberOfLines={1}>{d.label}</Text>
           </View>
         );
       })}
@@ -56,8 +58,8 @@ export const ZoneBar = ({ zones, active }: { zones: Record<string, [number, numb
         const on = active.includes(z.key);
         return (
           <View key={z.key} style={{ flex: 1, opacity: on ? 1 : 0.35 }}>
-            <View style={{ height: on ? 16 : 10, borderRadius: 6, backgroundColor: z.color, marginTop: on ? 0 : 3, borderWidth: on ? 2 : 0, borderColor: colors.highlight }} />
-            <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text, marginTop: 4 }}>{z.label}</Text>
+            <View style={{ height: on ? 16 : 10, borderRadius: 6, backgroundColor: z.color, marginTop: on ? 0 : 3, borderWidth: on ? 2 : 0, borderColor: colors.text }} />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text, marginTop: 4 }}>{z.label}</Text>
             <Text style={{ fontSize: 10, color: colors.muted }}>{zones[z.key][0]}–{zones[z.key][1]}</Text>
           </View>
         );
@@ -67,7 +69,7 @@ export const ZoneBar = ({ zones, active }: { zones: Record<string, [number, numb
 );
 
 export const BigNumber = ({ value, unit, color }: { value: string; unit?: string; color?: string }) => (
-  <Text style={{ fontFamily: fonts.italic, fontSize: 64, lineHeight: 66, color: color ?? colors.text, textTransform: 'uppercase' }}>
-    {value}{unit ? <Text style={{ fontSize: 24 }}> {unit}</Text> : null}
+  <Text style={{ fontSize: 68, lineHeight: 74, fontWeight: '200', letterSpacing: -2.5, color: color ?? colors.text }}>
+    {value}{unit ? <Text style={{ fontSize: 22, fontWeight: '500', letterSpacing: 0 }}> {unit}</Text> : null}
   </Text>
 );

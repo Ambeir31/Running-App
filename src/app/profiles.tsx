@@ -23,17 +23,16 @@ export default function Profiles() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={{ padding: 22, paddingBottom: 60, alignItems: 'center' }} keyboardShouldPersistTaps="handled">
-        <Kicker>Running coach</Kicker>
-        <Heading size={46}>Wie loopt er?</Heading>
+        <Kicker style={{ marginTop: 30 }}>Running coach</Kicker>
+        <Heading size={34}>Wie loopt er?</Heading>
         <Text style={s.muted}>Elk profiel heeft een eigen schema, doel en gegevens.</Text>
         <View style={s.grid}>
           {profiles.map((p, i) => {
             const tint = TINTS[i % TINTS.length];
-            const light = tint === '#C8F53C';
             return (
               <Pressable key={p.id} disabled={!ready} onPress={() => (manage ? setToDelete(p.id) : open(p.id))} style={s.tile} accessibilityRole="button" accessibilityLabel={manage ? `Wis profiel ${p.name}` : `Profiel ${p.name}`}>
                 <View style={[s.avatar, { backgroundColor: tint }, p.id === activeId && s.activeRing, manage && { opacity: 0.85 }]}>
-                  <Text style={[s.initial, { color: light ? colors.accentDark : '#fff' }]}>{(p.name.trim()[0] ?? '?').toUpperCase()}</Text>
+                  <Text style={[s.initial, { color: '#FFFFFF' }]}>{(p.name.trim()[0] ?? '?').toUpperCase()}</Text>
                 </View>
                 {manage && <View style={s.badge}><Text style={s.badgeX}>×</Text></View>}
                 <Text style={s.name} numberOfLines={1}>{p.name}</Text>
@@ -46,7 +45,7 @@ export default function Profiles() {
           </Pressable>}
         </View>
         {manage && victim && (
-          <Card style={{ width: '100%', borderColor: colors.danger, borderWidth: 2 }}>
+          <Card style={{ width: '100%', borderColor: colors.danger, borderWidth: 1 }}>
             <Text style={s.confirm}>‘{victim.name}’ en het schema, de feedback en het logboek van dit profiel definitief wissen?</Text>
             {profiles.length === 1 && <Text style={[s.muted, { textAlign: 'left' }]}>Dit is het laatste profiel: je begint dan met een leeg profiel.</Text>}
             <Pill solid label="Ja, wis" style={{ marginTop: 12 }} onPress={() => { deleteProfile(victim.id); setToDelete(null); }} />
@@ -75,14 +74,14 @@ const s = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 14, marginTop: 6, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 22, marginTop: 30, marginBottom: 20 },
   tile: { width: 120, alignItems: 'center' },
-  avatar: { width: 104, height: 104, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 5, borderBottomColor: 'rgba(0,0,0,0.25)' },
-  activeRing: { borderWidth: 3, borderColor: colors.highlight },
-  addAvatar: { backgroundColor: colors.card, borderBottomColor: colors.line, borderWidth: 1, borderColor: colors.line },
-  initial: { fontSize: 52, fontFamily: 'BarlowCondensed_800ExtraBold_Italic' },
+  avatar: { width: 100, height: 100, borderRadius: 50, alignItems: 'center', justifyContent: 'center' },
+  activeRing: { borderWidth: 3, borderColor: colors.surface, outlineWidth: 2, outlineColor: colors.text, outlineStyle: 'solid' } as object,
+  addAvatar: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  initial: { fontSize: 40, fontWeight: '300', letterSpacing: -1 },
   badge: { position: 'absolute', top: -6, right: 2, width: 30, height: 30, borderRadius: 15, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg },
-  badgeX: { color: '#fff', fontSize: 20, fontWeight: '800', lineHeight: 22 },
-  confirm: { color: colors.text, fontSize: 15, fontWeight: '700', lineHeight: 20 },
-  link: { color: colors.accent, fontWeight: '700', fontSize: 15 },
-  name: { marginTop: 10, color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  input: { backgroundColor: colors.card, borderRadius: 14, padding: 14, color: colors.text, fontSize: 16, borderWidth: 1, borderColor: colors.line },
+  badgeX: { color: colors.onAccent, fontSize: 20, fontWeight: '600', lineHeight: 22 },
+  confirm: { color: colors.text, fontSize: 15, fontWeight: '600', lineHeight: 21 },
+  link: { color: colors.text, fontWeight: '600', fontSize: 15, textDecorationLine: 'underline' },
+  name: { marginTop: 10, color: colors.text, fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  input: { backgroundColor: colors.surface, borderRadius: 16, padding: 14, color: colors.text, fontSize: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
 });

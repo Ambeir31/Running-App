@@ -1,43 +1,52 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { colors, fonts, radius, shadow } from './theme';
+import { colors, radius } from './theme';
 
-export const Heading = ({ children, size = 34, color, italic }: { children: React.ReactNode; size?: number; color?: string; italic?: boolean }) => (
-  <Text style={{ fontFamily: italic ? fonts.italic : fonts.heading, fontSize: size, lineHeight: size * 1.05, color: color ?? colors.text, textTransform: 'uppercase', letterSpacing: 0.4 }}>{children}</Text>
+/**
+ * Page or card title. Sentence case, tight letter spacing. `light` puts a thin lead-in before the bold part,
+ * e.g. <Heading light="Goedemorgen,">Sam</Heading>.
+ */
+export const Heading = ({ children, size = 30, color, light }: { children?: React.ReactNode; size?: number; color?: string; italic?: boolean; light?: string }) => (
+  <Text style={{ fontSize: size, lineHeight: Math.round(size * 1.12), color: color ?? colors.text, fontWeight: '700', letterSpacing: size > 24 ? -0.8 : -0.3 }}>
+    {light ? <Text style={{ fontWeight: '300' }}>{light}{children ? ' ' : ''}</Text> : null}
+    {children}
+  </Text>
 );
 
+/** Small label above a value or section. */
 export const Kicker = ({ children, color, style }: { children: React.ReactNode; color?: string; style?: TextStyle }) => (
-  <Text style={[{ color: color ?? colors.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1.1 }, style]}>{children}</Text>
+  <Text style={[{ color: color ?? colors.muted, fontSize: 13, fontWeight: '500', letterSpacing: 0.1 }, style]}>{children}</Text>
 );
 
+/** Rounded block with a hairline edge. `dark` is the deep hero surface. */
 export const Card = ({ children, style, dark }: { children: React.ReactNode; style?: ViewStyle; dark?: boolean }) => (
-  <View style={[s.card, dark ? { backgroundColor: colors.accent, borderColor: colors.accent } : null, style]}>{children}</View>
+  <View style={[s.card, dark ? { backgroundColor: colors.hero, borderColor: colors.hero } : null, style]}>{children}</View>
 );
 
-export const Chip = ({ label, tone = 'light' }: { label: string; tone?: 'light' | 'dark' | 'lime' | 'warn' | 'ok' }) => {
-  const bg = tone === 'dark' ? 'rgba(255,255,255,0.14)' : tone === 'lime' ? colors.highlight : tone === 'warn' ? '#FBE9CF' : tone === 'ok' ? '#DDF1E6' : colors.card;
-  const fg = tone === 'dark' ? colors.onAccent : tone === 'warn' ? '#7A4500' : tone === 'ok' ? '#17623B' : colors.accent;
-  return <View style={{ backgroundColor: bg, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 11, alignSelf: 'flex-start' }}><Text style={{ color: fg, fontSize: 12, fontWeight: '700' }}>{label}</Text></View>;
+export const Chip = ({ label, tone = 'light' }: { label: string; tone?: 'light' | 'dark' | 'lime' | 'warn' | 'ok' | 'accent' }) => {
+  const bg = tone === 'dark' ? colors.heroFill : tone === 'lime' ? colors.highlight : tone === 'warn' ? colors.warnSoft : tone === 'ok' ? colors.okSoft : tone === 'accent' ? colors.accentTint : colors.card;
+  const fg = tone === 'dark' ? colors.onHero : tone === 'lime' ? colors.onHighlight : tone === 'warn' ? colors.warnText : tone === 'ok' ? colors.okText : tone === 'accent' ? colors.accent : colors.text;
+  return (
+    <View style={{ backgroundColor: bg, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, alignSelf: 'flex-start', borderWidth: tone === 'dark' ? StyleSheet.hairlineWidth : 0, borderColor: colors.heroLine }}>
+      <Text style={{ color: fg, fontSize: 12.5, fontWeight: '600' }}>{label}</Text>
+    </View>
+  );
 };
 
-/** Subtly raised button: a darker bottom edge and soft shadow, pressed state sinks 2px. */
+/** Rounded button with a fine edge. `solid` = accent, `light` = white on a dark surface, `onDark` = glass on a dark surface. */
 export const Pill = ({ label, onPress, active, solid, onDark, light, style, disabled, a11y }: { label: string; onPress?: () => void; active?: boolean; solid?: boolean; onDark?: boolean; light?: boolean; style?: ViewStyle; disabled?: boolean; a11y?: string }) => {
   const filled = active || solid;
-  const bg = filled ? colors.accent : light ? colors.onAccent : onDark ? 'rgba(255,255,255,0.10)' : colors.bg;
-  const edge = filled ? colors.accentDark : light ? '#B8C7BE' : onDark ? 'rgba(255,255,255,0.28)' : colors.cardAlt;
-  const fg = filled ? colors.onAccent : light ? colors.accent : onDark ? colors.onAccent : colors.text;
+  const bg = filled ? colors.accent : light ? colors.onHero : onDark ? colors.heroFill : colors.surface;
+  const fg = filled ? colors.onAccent : light ? '#101815' : onDark ? colors.onHero : colors.text;
+  const edge = filled ? colors.accent : light ? colors.onHero : onDark ? colors.heroLine : colors.line;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      style={({ pressed }) => [
-        s.pill,
-        { backgroundColor: bg, borderColor: onDark && !filled && !light ? 'rgba(255,255,255,0.18)' : filled ? colors.accent : colors.line, borderBottomColor: edge, borderBottomWidth: pressed ? 2 : 4, transform: [{ translateY: pressed ? 2 : 0 }], opacity: disabled ? 0.5 : 1 },
-        !pressed && !onDark ? shadow : null,
-        style,
-      ]}
+      accessibilityState={{ selected: !!active, disabled: !!disabled }}
+      style={({ pressed }) => [s.pill, { backgroundColor: bg, borderColor: edge, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }, style]}
     >
       <Text style={[s.pillText, { color: fg }]}>{label}</Text>
     </Pressable>
@@ -45,12 +54,9 @@ export const Pill = ({ label, onPress, active, solid, onDark, light, style, disa
 };
 
 /** A tappable overview row: title, current value on one line, chevron. */
-export const SettingRow = ({ title, value, onPress }: { title: string; value: string; onPress: () => void }) => (
-  <Pressable
-    onPress={onPress}
-    accessibilityRole="button"
-    style={({ pressed }) => [s.row, { borderBottomWidth: pressed ? 2 : 4, transform: [{ translateY: pressed ? 2 : 0 }] }]}
-  >
+export const SettingRow = ({ title, value, onPress, icon }: { title: string; value: string; onPress: () => void; icon?: React.ReactNode }) => (
+  <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}>
+    {icon ? <View style={s.rowIcon}>{icon}</View> : null}
     <View style={{ flex: 1 }}>
       <Text style={s.rowTitle}>{title}</Text>
       <Text style={s.rowValue} numberOfLines={2}>{value}</Text>
@@ -60,27 +66,37 @@ export const SettingRow = ({ title, value, onPress }: { title: string; value: st
 );
 
 export const Stat = ({ label, value, dark }: { label: string; value: string; dark?: boolean }) => (
-  <View style={[s.stat, dark && { backgroundColor: 'rgba(255,255,255,0.10)' }]}>
-    <Text style={[s.statLabel, dark && { color: colors.onAccent, opacity: 0.75 }]}>{label}</Text>
-    <Text style={[s.statValue, dark && { color: colors.onAccent }]}>{value}</Text>
+  <View style={[s.stat, dark && { backgroundColor: colors.heroFill }]}>
+    <Text style={[s.statLabel, dark && { color: colors.heroMuted }]}>{label}</Text>
+    <Text style={[s.statValue, dark && { color: colors.onHero }]}>{value}</Text>
   </View>
 );
 
-export const Bar = ({ value, max = 1, color = colors.accent, track = colors.cardAlt, height = 8 }: { value: number; max?: number; color?: string; track?: string; height?: number }) => (
+export const Bar = ({ value, max = 1, color = colors.accent, track = colors.card, height = 6 }: { value: number; max?: number; color?: string; track?: string; height?: number }) => (
   <View style={{ height, backgroundColor: track, borderRadius: height, overflow: 'hidden' }}>
     <View style={{ width: `${Math.max(0, Math.min(1, max > 0 ? value / max : 0)) * 100}%`, height, backgroundColor: color, borderRadius: height }} />
   </View>
 );
 
+/** Round icon button (back, close, settings). */
+export const IconButton = ({ children, onPress, a11y, style, dark }: { children: React.ReactNode; onPress: () => void; a11y: string; style?: ViewStyle; dark?: boolean }) => (
+  <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} hitSlop={6}
+    style={({ pressed }) => [s.iconBtn, dark && { backgroundColor: colors.heroFill, borderColor: colors.heroLine }, pressed && { opacity: 0.7 }, style]}>
+    {children}
+  </Pressable>
+);
+
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.bg, borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: 18, borderWidth: 1, borderColor: colors.line, borderBottomColor: colors.cardAlt, marginTop: 10 },
-  rowTitle: { color: colors.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
-  rowValue: { color: colors.text, fontSize: 17, fontWeight: '700', marginTop: 3 },
-  chev: { color: colors.muted, fontSize: 30, lineHeight: 30 },
-  card: { backgroundColor: colors.bg, borderRadius: radius.card, padding: 18, borderWidth: 1, borderColor: colors.line, ...shadow },
-  pill: { borderWidth: 1.5, borderRadius: radius.pill, paddingVertical: 13, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
-  pillText: { fontSize: 15, fontWeight: '700', letterSpacing: 0.2 },
-  stat: { flex: 1, backgroundColor: colors.card, borderRadius: 16, padding: 12, minWidth: '45%' },
-  statLabel: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  statValue: { color: colors.text, fontSize: 24, fontFamily: fonts.heading, marginTop: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, marginTop: 8 },
+  rowIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { color: colors.muted, fontSize: 13, fontWeight: '500' },
+  rowValue: { color: colors.text, fontSize: 16, fontWeight: '600', marginTop: 2 },
+  chev: { color: colors.muted, fontSize: 26, lineHeight: 28, fontWeight: '300' },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  pill: { borderWidth: 1, borderRadius: radius.pill, paddingVertical: 13, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
+  pillText: { fontSize: 15, fontWeight: '600' },
+  stat: { flex: 1, backgroundColor: colors.card, borderRadius: 18, padding: 12, minWidth: '45%' },
+  statLabel: { color: colors.muted, fontSize: 12, fontWeight: '500' },
+  statValue: { color: colors.text, fontSize: 22, fontWeight: '600', marginTop: 2, letterSpacing: -0.4 },
+  iconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
 });

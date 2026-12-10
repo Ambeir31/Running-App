@@ -25,9 +25,9 @@ export function Dropdown<T extends string>({ value, options, onChange, a11y }: {
 }
 
 const s = StyleSheet.create({
-  btn: { backgroundColor: colors.card, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.line, borderBottomWidth: 3, borderBottomColor: colors.cardAlt },
-  btnTxt: { color: colors.text, fontWeight: '800', fontSize: 14 },
-  menu: { position: 'absolute', top: 42, right: 0, minWidth: 140, backgroundColor: colors.bg, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingVertical: 6 },
-  item: { paddingVertical: 10, paddingHorizontal: 14 },
-  itemTxt: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  btn: { backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  btnTxt: { color: colors.text, fontWeight: '600', fontSize: 14 },
+  menu: { position: 'absolute', top: 46, right: 0, minWidth: 150, backgroundColor: colors.surface, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 6 },
+  item: { paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 },
+  itemTxt: { color: colors.text, fontSize: 15, fontWeight: '500' },
 });

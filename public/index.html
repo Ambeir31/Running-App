@@ -5,7 +5,7 @@
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>Running Coach</title>
-    <meta name="theme-color" content="#0F3D2E" />
+    <meta name="theme-color" content="#F4F6F5" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Running" />
@@ -14,7 +14,11 @@
     <link rel="apple-touch-icon" href="__BASE__/apple-touch-icon.png" />
     <link rel="icon" href="__BASE__/icon-192.png" />
     <style>
-      html, body { height: 100%; background: #EEF2EF; margin: 0; }
+      html, body { height: 100%; background: var(--c-bg, #F4F6F5); margin: 0; }
+      @media (prefers-color-scheme: dark) { html, body { background: var(--c-bg, #0A0D0C); } }
+      /* System font everywhere (SF Pro on iPhone), crisp rendering. */
+      body, body * { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+      * { -webkit-tap-highlight-color: transparent; }
       body { overflow: hidden; }
       #root { display: flex; height: 100%; flex: 1; }
     </style>

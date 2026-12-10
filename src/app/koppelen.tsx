@@ -40,7 +40,7 @@ export default function Koppelen() {
           const on = pick.includes(k.id);
           return (
             <Pressable key={k.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setPick(on ? pick.filter((x) => x !== k.id) : [...pick, k.id])} style={[s.choice, on && s.choiceOn]}>
-              <View style={[s.check, on && { backgroundColor: colors.accent, borderColor: colors.accent }]}>{on && <Text style={{ color: '#fff', fontWeight: '900' }}>✓</Text>}</View>
+              <View style={[s.check, on && { backgroundColor: colors.accent, borderColor: colors.accent }]}>{on && <Text style={{ color: colors.onAccent, fontWeight: '700' }}>✓</Text>}</View>
               <View style={{ flex: 1 }}><Text style={s.choiceTitle}>{k.label}</Text><Text style={s.muted}>{k.hint}</Text></View>
             </Pressable>
           );
