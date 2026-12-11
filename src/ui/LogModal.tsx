@@ -1,0 +1,129 @@
+import { useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { RunLog } from '@/domain/types';
+import { usePlan } from '@/state/PlanContext';
+import { Heading, IconButton, Pill } from './components';
+import { TabIcon } from './icons';
+import { More } from './More';
+import { colors } from './theme';
+
+const num = (t: string) => { const n = parseFloat(t.replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+const PARTS = ['Kuit', 'Scheen', 'Enkel', 'Knie', 'Heup', 'Rug', 'Voet'];
+const FEEL = ['Heel licht', 'Licht', 'Licht', 'Matig', 'Matig', 'Pittig', 'Pittig', 'Zwaar', 'Zeer zwaar', 'Maximaal'];
+const TIRED = ['Fris', 'Goed', 'Gewoon', 'Moe', 'Kapot'];
+
+type Props = {
+  visible: boolean; title: string; planned: { km: number; minutes: number }; existing?: RunLog; strength?: boolean;
+  onSave: (l: RunLog) => void; onRemove?: () => void; onClose: () => void; dateIso: string; keyId: string;
+};
+
+/** One sheet after a training: what you did (pre-filled with the plan) and how it felt. One save. */
+export function LogModal(props: Props) {
+  return (
+    <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.wrap}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={props.onClose} accessibilityLabel="Sluiten" />
+        {props.visible && <LogForm {...props} />}
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function LogForm({ title, planned, existing, strength, onSave, onRemove, onClose, dateIso, keyId }: Props) {
+  const { feedback, addFeedback } = usePlan();
+  const prev = feedback.find((f) => f.date === dateIso);
+  const [km, setKm] = useState(String(existing?.km ?? planned.km));
+  const [min, setMin] = useState(String(existing?.minutes ?? planned.minutes));
+  const [hr, setHr] = useState(existing?.avgHr ? String(existing.avgHr) : '');
+  const [rpe, setRpe] = useState(prev?.rpe ?? 5);
+  const [fatigue, setFatigue] = useState(prev?.fatigue ?? 2);
+  const [pain, setPain] = useState<string[]>(prev?.pain ?? []);
+  const [note, setNote] = useState(prev?.note ?? '');
+  const valid = num(min) > 0 && (strength || num(km) > 0);
+
+  const save = () => {
+    onSave({ key: keyId, date: dateIso, km: strength ? 0 : num(km), minutes: num(min), avgHr: num(hr) || undefined });
+    addFeedback({ date: dateIso, rpe, fatigue, pain, note });
+    onClose();
+  };
+
+  return (
+    <View style={s.sheet}>
+      <View style={s.handle} />
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Heading size={26} light="Goed gedaan,">hoe ging het?</Heading>
+            <Text style={s.sub}>{title}</Text>
+          </View>
+          <IconButton a11y="Sluiten" onPress={onClose}><TabIcon name="close" color={colors.text} size={18} /></IconButton>
+        </View>
+
+        <View style={s.fields}>
+          {!strength && <Field label="Km" value={km} onChange={setKm} />}
+          <Field label="Minuten" value={min} onChange={setMin} />
+          {!strength && <Field label="Hartslag" value={hr} onChange={setHr} placeholder="—" />}
+        </View>
+
+        <Text style={s.label}>Inspanning <Text style={s.value}>· {rpe} {FEEL[rpe - 1].toLowerCase()}</Text></Text>
+        <View style={s.scale}>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+            <Pressable key={n} onPress={() => setRpe(n)} accessibilityRole="button" accessibilityLabel={`Inspanning ${n}`} accessibilityState={{ selected: rpe === n }}
+              style={[s.dot, n <= rpe && { backgroundColor: colors.accentTint, borderColor: colors.accentSoft }, rpe === n && s.dotOn]}>
+              <Text style={[s.dotTxt, rpe === n && { color: colors.onAccent }]}>{n}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <Text style={s.label}>Hoe voel je je nu?</Text>
+        <View style={s.wrapRow}>
+          {TIRED.map((t, i) => <Pill key={t} label={t} active={fatigue === i + 1} onPress={() => setFatigue(i + 1)} style={s.chip} />)}
+        </View>
+
+        <Text style={s.label}>Ergens pijn?</Text>
+        <View style={s.wrapRow}>
+          <Pill label="Nee" active={pain.length === 0} onPress={() => setPain([])} style={s.chip} />
+          {PARTS.map((p) => <Pill key={p} label={p} active={pain.includes(p)} onPress={() => setPain((x) => (x.includes(p) ? x.filter((y) => y !== p) : [...x, p]))} style={s.chip} />)}
+        </View>
+
+        <More label={note ? 'Notitie' : 'Notitie toevoegen'} style={{ marginTop: 16 }}>
+          <TextInput value={note} onChangeText={setNote} placeholder="Bv. warm weer, zware benen…" placeholderTextColor={colors.muted} multiline style={s.note} />
+        </More>
+
+        <Pill solid label={existing ? 'Bewaar wijzigingen' : 'Opslaan'} disabled={!valid} style={{ marginTop: 18 }} onPress={save} />
+        {existing && onRemove && (
+          <Pressable onPress={() => { onRemove(); onClose(); }} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 14 }}>
+            <Text style={{ color: colors.danger, fontWeight: '600' }}>Log verwijderen</Text>
+          </Pressable>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const Field = ({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (t: string) => void; placeholder?: string }) => (
+  <View style={s.field}>
+    <Text style={s.fieldLabel}>{label}</Text>
+    <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" selectTextOnFocus placeholder={placeholder} style={s.input} placeholderTextColor={colors.muted} accessibilityLabel={label} />
+  </View>
+);
+
+const s = StyleSheet.create({
+  wrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+  sheet: { backgroundColor: colors.surface, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 26, borderTopLeftRadius: 32, borderTopRightRadius: 32, width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '92%' },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.cardAlt, marginBottom: 14 },
+  sub: { color: colors.muted, fontSize: 14, marginTop: 4 },
+  fields: { flexDirection: 'row', gap: 8, marginTop: 18 },
+  field: { flex: 1, backgroundColor: colors.card, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 14 },
+  fieldLabel: { color: colors.muted, fontSize: 12, fontWeight: '500' },
+  input: { color: colors.text, fontSize: 26, fontWeight: '300', letterSpacing: -0.8, paddingVertical: 2, outlineStyle: 'none' } as object,
+  label: { color: colors.text, fontSize: 15, fontWeight: '600', marginTop: 20 },
+  value: { color: colors.muted, fontWeight: '400' },
+  scale: { flexDirection: 'row', gap: 4, marginTop: 10 },
+  dot: { flex: 1, aspectRatio: 0.8, maxHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.card },
+  dotOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  dotTxt: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  chip: { paddingVertical: 9, paddingHorizontal: 14 },
+  note: { backgroundColor: colors.card, borderRadius: 16, padding: 12, minHeight: 70, color: colors.text, fontSize: 15, textAlignVertical: 'top' },
+});

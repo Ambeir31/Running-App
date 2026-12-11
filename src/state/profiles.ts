@@ -1,0 +1,109 @@
+import { Activity, Assessment } from '../domain/activities';
+import { Agenda } from '../domain/agenda';
+import type { StravaLink } from '../integrations/strava';
+import type { PlanEdits } from '../domain/adjust';
+import type { CoachResult } from './coach';
+import { vdotFromRace } from '../domain/fitness';
+import { Health, defaultHealth, isCareful, trainLevel } from '../domain/health';
+import { Intake } from '../domain/intake';
+import { Availability, Fitness, Goal, RunLog } from '../domain/types';
+
+export interface Feedback { date: string; rpe: number; fatigue: number; pain: string[]; note: string }
+export interface Stored {
+  goal: Goal; avail: Availability; maxHr: number; weeklyKm: number; longestRunKm: number; vdot: number;
+  moves: Record<string, string>; feedback: Feedback[]; planStart: string; logs: Record<string, RunLog>; goalHistory: Goal[];
+  /** false until the person has entered their own data in the welcome screen. */
+  onboarded: boolean;
+  /** Level, age and complaints: they shape how careful the plan is. */
+  health: Health;
+  /** Answers of the intake quiz (absent for profiles made before it existed). */
+  intake?: Intake;
+  /** false: no heart-rate watch, the plan steers on feel (RPE) instead of bpm. */
+  hrWatch?: boolean;
+  /** Runs imported from Garmin exports (CSV, GPX, FIT), last 12 months. */
+  activities?: Activity[];
+  /** The person's own agenda (imported .ics), used to fit trainings around appointments. */
+  agenda?: Agenda;
+  /** Strava connection (tokens stay on this device; never exported). */
+  strava?: StravaLink;
+  /** Changes from the coach check, applied on top of the generated plan. */
+  edits?: PlanEdits;
+  /** The last coach check (verdict, what changed, how to undo it). */
+  coach?: CoachResult;
+  /** Look of the app for this profile: light/dark (or follow the phone) and accent colour. */
+  appearance?: { mode: 'auto' | 'light' | 'dark'; accent: string };
+}
+export interface ProfileMeta { id: string; name: string }
+export interface ProfileList { active: string; list: ProfileMeta[] }
+
+export const MAIN_ID = 'main';
+export const PROFILES_KEY = 'running-app/profiles';
+/** The first profile keeps the original key so existing data is never touched. */
+export const profileKey = (id: string) => (id === MAIN_ID ? 'running-app/v1' : `running-app/profile/${id}`);
+
+const addDays = (iso: string, n: number) => {
+  const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Neutral starting point for a new person: no personal data, a 10 km goal 16 weeks ahead. */
+export function neutralData(today: string): Stored {
+  return {
+    goal: { raceDate: addDays(today, 16 * 7), distanceKm: 10, kind: '10k', name: '10 km' },
+    avail: { runDays: [0, 1, 2, 3, 4, 5, 6], unavailable: [], maxRunDays: 4, strengthPerWeek: 2 },
+    maxHr: 190, weeklyKm: 20, longestRunKm: 8, vdot: vdotFromRace(5000, 27),
+    moves: {}, feedback: [], planStart: today, logs: {}, goalHistory: [], onboarded: false, health: defaultHealth(),
+  };
+}
+
+/** Merge stored data over neutral defaults. Data saved before profiles existed counts as onboarded. */
+export function normalize(raw: unknown, today: string): Stored {
+  const base = neutralData(today);
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Partial<Stored>;
+  return { ...base, ...r, onboarded: r.onboarded ?? true, health: { ...base.health, ...(r.health ?? {}) } };
+}
+
+/** Parse an exported profile; returns undefined when it is not a usable profile. */
+export function parseImport(text: string, today: string): Stored | undefined {
+  try {
+    const j = JSON.parse(text.trim());
+    if (!j || typeof j !== 'object' || !j.goal || typeof j.goal.raceDate !== 'string' || !(j.goal.distanceKm > 0)) return undefined;
+    return normalize({ ...j, onboarded: true }, today);
+  } catch { return undefined; }
+}
+
+export const newId = () => Math.random().toString(36).slice(2, 8);
+
+/** What the planner needs from a stored profile. */
+export function fitnessOf(s: Stored): Fitness {
+  return {
+    weeklyKm: s.weeklyKm, longestRunKm: s.longestRunKm, vdot: s.vdot, maxHr: s.hrWatch === false ? undefined : s.maxHr,
+    careful: isCareful(s.health), level: trainLevel(s.health), continuousMin: s.health.continuousMin, recovery: s.health.recovery,
+  };
+}
+
+/** Keep a year of imported runs, newest data wins for the same day and distance. */
+export function mergeActivities(old: Activity[] | undefined, add: Activity[], today: string): Activity[] {
+  const from = new Date(Date.parse(today) - 365 * 86400000).toISOString().slice(0, 10);
+  const map = new Map<string, Activity>();
+  for (const a of [...(old ?? []), ...add]) if (a.date >= from) map.set(`${a.date}|${Math.round(a.km * 2) / 2}`, a);
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Restart the plan from today at the level the data shows: volume, long run, fitness score,
+ * max heart rate (only ever raised: the data shows a floor) and the level used for the content.
+ */
+export function applyAssessment(s: Stored, a: Assessment, today: string): Partial<Stored> {
+  return {
+    weeklyKm: a.weeklyKm, longestRunKm: a.longestKm,
+    ...(a.vdot ? { vdot: a.vdot } : {}),
+    ...(a.maxHrSeen && a.maxHrSeen > s.maxHr ? { maxHr: a.maxHrSeen } : {}),
+    health: { ...s.health, level: a.level, continuousMin: a.continuousMin },
+    planStart: today, moves: {},
+  };
+}
+
+/** A profile as JSON for moving to another device: without login tokens. */
+export const exportable = (s: Stored) => JSON.stringify({ ...s, strava: undefined });
