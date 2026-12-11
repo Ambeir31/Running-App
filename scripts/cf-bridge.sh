@@ -18,7 +18,6 @@ if [ -n "$ACC" ] && printf '%s\n' "$ids" | grep -qx "$ACC"; then acc=$ACC; echo 
 elif [ "$n" = 0 ] && [ -n "$ACC" ]; then acc=$ACC; echo "Token cannot list accounts; using CLOUDFLARE_ACCOUNT_ID (length ${#ACC})." >&2
 elif [ "$n" = 1 ]; then acc=$ids; echo "::warning::CLOUDFLARE_ACCOUNT_ID does not match the token's account (length ${#ACC}, expected 32); using the token's only account instead." >&2
 else echo "::error::CLOUDFLARE_ACCOUNT_ID does not match any of the $n accounts this token can use." >&2; exit 1; fi
-echo "::add-mask::$acc"
 
 r=$(curl -sS "${h[@]}" "$api/accounts/$acc/workers/subdomain")
 sub=$(printf '%s' "$r" | jq -r '.result.subdomain // empty')

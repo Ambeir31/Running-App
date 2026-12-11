@@ -43,7 +43,10 @@ jobs:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OWNER: ${{ github.repository_owner }}
-        run: scripts/cf-bridge.sh create >> "$GITHUB_OUTPUT"
+        run: |
+          out=$(scripts/cf-bridge.sh create)
+          echo "::add-mask::$(printf '%s\n' "$out" | sed -n 's/^acc=//p')"
+          printf '%s\n' "$out" >> "$GITHUB_OUTPUT"
 
       - name: Deploy (agenda + Strava)
         if: steps.check.outputs.ready == 'true' && steps.check.outputs.strava == 'true'
