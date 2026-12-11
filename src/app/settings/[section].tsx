@@ -3,7 +3,6 @@ import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/ui/ScreenHeader';
 import { AppearanceSection } from '@/ui/settings/AppearanceSection';
-import { AgendaSection } from '@/ui/settings/AgendaSection';
 import { AiSection } from '@/ui/settings/AiSection';
 import { DataSection } from '@/ui/settings/DataSection';
 import { GoalSection } from '@/ui/settings/GoalSection';
@@ -17,7 +16,6 @@ import { StrengthSection } from '@/ui/settings/StrengthSection';
 const SECTIONS: Record<string, { title: string; Body: () => React.JSX.Element }> = {
   doel: { title: 'Doel', Body: GoalSection },
   loopdagen: { title: 'Loopdagen', Body: RunDaysSection },
-  agenda: { title: 'Agenda', Body: AgendaSection },
   kracht: { title: 'Krachttraining', Body: StrengthSection },
   gezondheid: { title: 'Gezondheid', Body: HealthSection },
   koppelingen: { title: 'Koppelingen', Body: LinksSection },

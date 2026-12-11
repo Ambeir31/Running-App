@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { loadConfig } from '@/integrations/config';
-import { agendaSummary, dataSummary, goalSummary, healthSummary, intakeSummary, levelSummary, linksSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
+import { dataSummary, goalSummary, healthSummary, intakeSummary, levelSummary, linksSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
 import { usePlan } from '@/state/PlanContext';
 import { SettingRow } from '@/ui/components';
 import { IconName, TabIcon } from '@/ui/icons';
@@ -13,7 +13,7 @@ import { ACCENTS, colors } from '@/ui/theme';
 
 /** Every setting in one list (opened with the gear on each tab). */
 export default function Instellingen() {
-  const { goal, avail, maxHr, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch, current, drift, agenda, fit, strava, appearance } = usePlan();
+  const { goal, avail, maxHr, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch, current, drift, strava, appearance } = usePlan();
   const [ai, setAi] = useState(false);
   useEffect(() => { loadConfig().then((c) => setAi(!!c.claudeKey)); }, []);
   const open = (section: string) => router.push(`/settings/${section}`);
@@ -26,13 +26,12 @@ export default function Instellingen() {
         <ScreenHeader kicker="Alles op één plek" title="Instellingen" />
 
         <Label>Koppelingen</Label>
-        <SettingRow icon={ic('link')} title="Apps koppelen" value={linksSummary(!!strava, !!agenda?.linked?.google, !!agenda?.linked?.outlook, !!agenda?.linked?.iphone)} onPress={() => open('koppelingen')} />
+        <SettingRow icon={ic('link')} title="Apps koppelen" value={linksSummary(!!strava)} onPress={() => open('koppelingen')} />
         <SettingRow icon={ic('sparkle')} title="AI-coach" value={ai ? 'Eén knop: nakijken en aanpassen' : 'Via kopiëren en plakken'} onPress={() => open('ai')} />
 
         <Label>Mijn schema</Label>
         <SettingRow icon={ic('goal')} title="Doel" value={goalSummary(goal)} onPress={() => open('doel')} />
         <SettingRow icon={ic('calendar')} title="Loopdagen" value={runDaysSummary(avail)} onPress={() => open('loopdagen')} />
-        <SettingRow icon={ic('clock')} title="Agenda" value={agendaSummary(agenda, Object.values(fit.info).filter((x) => x.auto).length)} onPress={() => open('agenda')} />
         <SettingRow icon={ic('pulse')} title="Krachttraining" value={strengthSummary(avail)} onPress={() => open('kracht')} />
 
         <Label>Over mij</Label>

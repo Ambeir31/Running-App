@@ -82,18 +82,6 @@ Vijf tabbladen in een zwevende balk onderaan: **Home · Schema · Kaart · Coach
 
 **Uiterlijk** (Instellingen › Uiterlijk): licht, donker of automatisch (volgt je iPhone), en één van 8 accentkleuren. Dit wordt per profiel bewaard, zodat iedereen meteen ziet wiens schema openstaat.
 
-### iPhone-agenda (via de app Opdrachten)
-
-Een webapp mag de agenda van je iPhone niet zelf lezen. De app **Opdrachten** (Shortcuts) van Apple kan dat wel, voor alle agenda's die in de Agenda-app staan (iCloud, werk, Google, …). Eén keer instellen, ± 3 minuten; de app begeleidt je: **⚙ Instellingen › Agenda › Koppel mijn iPhone-agenda**.
-
-1. Opdrachten › **+** › noem de opdracht *Agenda naar Running Coach*.
-2. Taak **Zoek agenda-activiteiten** (Find Calendar Events), filter: Begindatum ligt in de volgende 120 dagen.
-3. **Herhaal met elk** met daarin een **Tekst**: `Begindatum | Einddatum | Titel` (via Herhaalitem).
-4. Onderaan **Kopieer naar klembord** (Herhaalresultaten). Gereed.
-5. Voer de opdracht uit (de eerste keer: *Sta toe*), open de app en tik op **Plak mijn iPhone-agenda**.
-
-Bijwerken: voer de opdracht opnieuw uit en tik op *Werk iPhone-agenda bij*. Na een week toont Instellingen een herinnering. Alleen titel en uur worden bewaard, op dit toestel.
-
 ## Meerdere personen
 Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegevens en doel in (welkomscherm) en krijgt een eigen schema. Alles staat lokaal in de browser van dat toestel: andermans doel wijzigt het jouwe nooit. Op één toestel kunnen meerdere profielen bestaan (profielknop rechtsboven › Profielen beheren). Er is geen account of synchronisatie: gebruik "Exporteer dit profiel" om gegevens naar een ander toestel te verhuizen of als back-up (wissen van browserdata wist het profiel).
 
@@ -106,7 +94,7 @@ Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegeven
   - *Met je eigen Claude-sleutel* (Instellingen › AI-coach): één knop.
   - In beide gevallen geeft de AI een aanpassingscode terug die de app meteen in je schema verwerkt, met "Ongedaan maken".
 
-## Koppelingen: Garmin (via Strava), Google Agenda, Outlook
+## Koppeling: Garmin (via Strava)
 
 In de app: **⚙ Instellingen › Apps koppelen**. De koppelingen moeten één keer ingesteld worden. De waarden hieronder zijn geen wachtwoorden, behalve waar "geheim" staat. Geheime waarden gaan **alleen** in GitHub Secrets, nooit in de code of in een chat.
 
@@ -120,18 +108,15 @@ In de app: **⚙ Instellingen › Apps koppelen**. De koppelingen moeten één k
 
 Het Client Secret blijft alleen op dat toestel en gaat niet mee in een profielexport. Lukt deze manier niet (bv. omdat Strava de browser blokkeert), gebruik dan de tussenserver hieronder.
 
-### Tussenserver (Cloudflare): iPhone-agenda automatisch, en Strava
+### Tussenserver (Cloudflare) voor Strava
 
-Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) doet twee dingen die een webapp niet zelf mag: je **iCloud-agenda** ophalen en de geheime **Strava**-sleutel bewaren. Ze slaat zelf niets op. Voor de agenda zijn enkel twee Cloudflare-sleutels nodig:
+Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) bewaart de geheime **Strava**-sleutel, wat een webapp niet zelf mag. Ze slaat zelf niets op. Nodig:
 
 1. **Cloudflare** (dash.cloudflare.com):
    - **Account ID**: op de startpagina van je account, of in het adres (`dash.cloudflare.com/<account-id>`).
    - **API-token**: profielicoon rechtsboven › *Profiel* › *API-tokens* › *Token maken* › sjabloon **Cloudflare Workers bewerken** (Edit Cloudflare Workers) › *Sjabloon gebruiken*. Kies bij *Accountresources* je account, bij *Zoneresources* "Alle zones" › *Doorgaan naar overzicht* › *Token maken*. Kopieer de token (geheim, wordt maar één keer getoond).
 2. **GitHub**: repo › *Settings › Secrets and variables › Actions › New repository secret*: `CLOUDFLARE_API_TOKEN` en `CLOUDFLARE_ACCOUNT_ID`.
-3. **GitHub › Actions › Deploy bridge (Strava + agenda) › Run workflow.** De workflow maakt zelf je `workers.dev`-adres aan als je er nog geen hebt, zet de tussenserver online en bouwt de app opnieuw met het juiste adres.
-4. **In de app**: Instellingen › Agenda › *Koppel mijn iPhone-agenda*. Per agenda: Agenda-app › *Agenda's* › ⓘ › *Openbare agenda* › *Deel link…* › *Kopieer*, en plak de link in de app. Daarna haalt de app je afspraken vanzelf op als je ze opent (hoogstens om de 3 uur).
-
-Agenda's die niet in iCloud staan (werk/Exchange, "Op mijn iPhone") deel je via de app Opdrachten (zie hieronder).
+3. **GitHub › Actions › Deploy bridge (Strava) › Run workflow.** De workflow maakt zelf je `workers.dev`-adres aan als je er nog geen hebt, zet de tussenserver online en bouwt de app opnieuw met het juiste adres.
 
 ### 1b. Garmin via Strava — met tussenserver (gevorderd)
 Garmin geeft rechtstreekse toegang alleen aan goedgekeurde bedrijven. Daarom loopt de koppeling via Strava: Garmin Connect stuurt elke activiteit automatisch door naar Strava. Strava vraagt een geheime sleutel, en die kan niet in een webapp staan. Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) bewaart die sleutel. De tussenserver slaat zelf niets op.
@@ -146,34 +131,10 @@ Garmin geeft rechtstreekse toegang alleen aan goedgekeurde bedrijven. Daarom loo
 4. **GitHub:** ga in de repo naar *Settings › Secrets and variables › Actions*.
    - *Secret*: `STRAVA_CLIENT_SECRET` (naast de twee Cloudflare-secrets)
    - *Variable*: `STRAVA_CLIENT_ID`
-5. **GitHub › Actions:** start **Deploy bridge (Strava + agenda)** (*Run workflow*); de app wordt daarna vanzelf opnieuw gebouwd.
+5. **GitHub › Actions:** start **Deploy bridge (Strava)** (*Run workflow*); de app wordt daarna vanzelf opnieuw gebouwd.
 6. **In de app:** Instellingen › Apps koppelen › *Koppel met Strava*.
    - Daarna haalt de app je loopjes op, minstens om de 3 uur bij het openen.
    - Je niveau wordt bijgewerkt (Instellingen › Niveau & Garmin).
    - Trainingen waarop je gelopen hebt, worden afgevinkt.
 
-### 2. Google Agenda
-Hiervoor is geen server nodig: de browser vraagt zelf leestoegang.
-1. Maak op console.cloud.google.com een project aan (bv. "Running Coach").
-2. Ga naar *APIs & Services › Library*, zoek **Google Calendar API** en klik op **Enable**.
-3. Stel het *OAuth consent screen* (Google Auth Platform) in:
-   - type External, met een naam en je e-mailadres;
-   - bij *Data access*: scope `.../auth/calendar.readonly`;
-   - bij *Audience*: laat de status op **Testing** en voeg jezelf (en wie de app nog gebruikt) toe als **test user**.
-4. Kies *Credentials › Create credentials › OAuth client ID*:
-   - type **Web application**;
-   - *Authorized JavaScript origins*: `https://ambeir31.github.io`.
-5. Zet de Client ID in GitHub als *Variable* `GOOGLE_CLIENT_ID` en start **Deploy web app**.
-
-Google toont bij het verbinden "Google heeft deze app niet geverifieerd". Voor je eigen testproject is dat normaal: kies *Doorgaan*.
-
-### 3. Outlook / Microsoft 365
-1. Kies op entra.microsoft.com *App registrations › New registration*:
-   - *Supported account types*: organisaties **en** persoonlijke Microsoft-accounts;
-   - *Redirect URI*: platform **Single-page application**, `https://ambeir31.github.io/Running-App/koppeling`.
-2. Voeg bij *API permissions* toe: Microsoft Graph › Delegated › `Calendars.Read`.
-3. Zet de **Application (client) ID** in GitHub als *Variable* `MS_CLIENT_ID` en start **Deploy web app**.
-
-Een persoonlijk Microsoft-account heeft soms eerst een (gratis) Azure-directory nodig voor je apps kan registreren.
-
-Alle waarden kunnen ook rechtstreeks in de app ingevuld worden: Koppelingen › *Zelf invullen*. Voor de agenda van je iPhone: zie hieronder.
+Alle waarden kunnen ook rechtstreeks in de app ingevuld worden: Koppelingen › *Zelf invullen*.

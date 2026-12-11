@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fmtMin } from '@/domain/agenda';
 import { hrZones } from '@/domain/hrzones';
 import { computeProgress, keyOf } from '@/domain/progress';
 import { reviewPlan } from '@/domain/review';
@@ -87,7 +86,6 @@ export default function Home() {
                 {!strength && <Meta icon="arrow" text={paceText(x)} />}
                 {!strength && hrText(x, fitness.maxHr) !== '—' && <Meta icon="heart" text={hrText(x, fitness.maxHr)} />}
                 {x.exercises && <Meta icon="check" text={`${x.exercises.length} oefeningen`} />}
-                {x.fit?.slot && <Meta icon="calendar" text={`${fmtMin(x.fit.slot.from)}–${fmtMin(x.fit.slot.to)}`} />}
               </View>
               {log && <Text style={s.heroSub}>Gelogd: {log.km ? `${log.km} km · ` : ''}{log.minutes} min{log.avgHr ? ` · ${log.avgHr} bpm` : ''}</Text>}
               <View style={s.actions}>

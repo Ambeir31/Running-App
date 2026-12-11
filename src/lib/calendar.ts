@@ -42,8 +42,7 @@ export function shortLabel(s: Session, short?: number): string {
 }
 
 /** Very short label for a month cell (fits a phone column): "8k", "L16", "T9", "I8", "Kr", "24′", "⚑". */
-export function tinyLabel(s: Session, short?: number): string {
+export function tinyLabel(s: Session): string {
   const km = `${Math.round(s.km)}`;
-  if (short) return `${short}′`;
   return { easy: `${km}k`, long: `L${km}`, tempo: `T${km}`, interval: `I${km}`, strength: 'Kr', runwalk: `${s.minutes ?? 0}′`, race: '⚑', rest: '' }[s.type];
 }

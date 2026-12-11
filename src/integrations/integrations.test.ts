@@ -1,8 +1,5 @@
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(), setItem: jest.fn() }));
 import { autoLogs } from '../domain/activities';
-import { mergeSource } from '../domain/agenda';
-import { fromGoogle, fetchGoogleEvents } from './google';
-import { fromOutlook } from './outlook';
 import { exchangeCode, fromStrava, loginUrl, parseCallback, StravaLink } from './strava';
 import { syncStrava } from './sync';
 
@@ -44,41 +41,6 @@ describe('Strava in the app', () => {
     const acts = [{ date: '2026-12-08', km: 8, minutes: 45, source: 'strava' as const }];
     expect(autoLogs(acts, [{ date: '2026-12-08', origDate: '2026-12-07', type: 'easy' }], { '2026-12-07|easy': {} })).toEqual([]);
     expect(autoLogs(acts, [{ date: '2026-12-08', origDate: '2026-12-07', type: 'easy' }], {})[0].key).toBe('2026-12-07|easy');
-  });
-});
-
-describe('Google and Outlook calendars', () => {
-  it('maps Google events to local time, all-day and free/busy', () => {
-    expect(fromGoogle({ id: 'x', summary: 'Werk', start: { dateTime: '2026-12-15T08:00:00+01:00' }, end: { dateTime: '2026-12-15T17:00:00+01:00' } }, 'me'))
-      .toMatchObject({ start: '2026-12-15T08:00', end: '2026-12-15T17:00', allDay: false, busy: true, src: 'google' });
-    expect(fromGoogle({ id: 'y', summary: 'Kerstmis', transparency: 'transparent', start: { date: '2026-12-25' }, end: { date: '2026-12-26' } }, 'nl.be#holiday'))
-      .toMatchObject({ start: '2026-12-25', end: '2026-12-26', allDay: true, busy: false });
-    expect(fromGoogle({ id: 'z', status: 'cancelled' }, 'me')).toBeUndefined();
-  });
-  it('reads every visible Google calendar, page by page', async () => {
-    const f = jest.fn()
-      .mockResolvedValueOnce(ok({ items: [{ id: 'me' }, { id: 'hidden', hidden: true }] }))
-      .mockResolvedValueOnce(ok({ items: [{ id: 'a', start: { dateTime: '2026-12-15T08:00:00Z' }, end: { dateTime: '2026-12-15T09:00:00Z' } }], nextPageToken: 'p2' }))
-      .mockResolvedValueOnce(ok({ items: [{ id: 'b', start: { date: '2026-12-18' }, end: { date: '2026-12-21' } }] }));
-    const r = await fetchGoogleEvents('tok', '2026-12-01', '2027-03-31', f as unknown as typeof fetch);
-    expect(r.calendars).toBe(1);
-    expect(r.events.map((e) => e.start)).toEqual(['2026-12-15T09:00', '2026-12-18']);
-    expect(f.mock.calls[2][0]).toContain('pageToken=p2');
-  });
-  it('maps Outlook events (UTC) and their free/busy status', () => {
-    expect(fromOutlook({ id: '1', subject: 'Overleg', showAs: 'busy', start: { dateTime: '2026-12-15T16:00:00.0000000' }, end: { dateTime: '2026-12-15T17:30:00.0000000' } }))
-      .toMatchObject({ start: '2026-12-15T17:00', end: '2026-12-15T18:30', busy: true, src: 'outlook' });
-    expect(fromOutlook({ id: '2', isAllDay: true, showAs: 'free', start: { dateTime: '2026-12-24T00:00:00.0000000' }, end: { dateTime: '2026-12-25T00:00:00.0000000' } }))
-      .toMatchObject({ start: '2026-12-24', end: '2026-12-25', allDay: true, busy: false });
-    expect(fromOutlook({ id: '3', isCancelled: true, start: { dateTime: '' }, end: { dateTime: '' } })).toBeUndefined();
-  });
-  it('refreshing one source keeps the others', () => {
-    const file = mergeSource(undefined, 'file', [{ id: 'f1', start: '2026-12-15T08:00', end: '2026-12-15T09:00', allDay: false, busy: true, title: 'Werk' }], '2026-12-10');
-    const both = mergeSource(file, 'google', [{ id: 'g1', start: '2026-12-16T08:00', end: '2026-12-16T09:00', allDay: false, busy: true, title: 'Tandarts' }], '2026-12-10');
-    expect(both.events.map((e) => e.id)).toEqual(['f1', 'g1']);
-    expect(both.linked?.google).toBe('2026-12-10');
-    const again = mergeSource(both, 'google', [], '2026-12-11');
-    expect(again.events.map((e) => e.id)).toEqual(['f1']);
   });
 });
 

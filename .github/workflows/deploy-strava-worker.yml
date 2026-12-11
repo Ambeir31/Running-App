@@ -1,4 +1,4 @@
-name: Deploy bridge (Strava + agenda)
+name: Deploy bridge (Strava)
 
 # Puts server/strava-worker online at Cloudflare (free plan) and then rebuilds the web app so it
 # knows the bridge's address. Needs, in GitHub: Settings > Secrets and variables > Actions
@@ -34,7 +34,7 @@ jobs:
           [ -z "$ACC" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
           if [ -n "$missing" ]; then echo "::notice::Bridge not deployed, missing:$missing"; echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
-          if [ -n "$SEC" ] && [ -n "$CID" ]; then echo "strava=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Strava keys not set: the bridge serves the agenda only."; echo "strava=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$SEC" ] && [ -n "$CID" ]; then echo "strava=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Strava keys not set: the bridge is online but Strava stays off."; echo "strava=false" >> "$GITHUB_OUTPUT"; fi
 
       - name: Find the account and make sure it has a workers.dev address
         if: steps.check.outputs.ready == 'true'
@@ -48,7 +48,7 @@ jobs:
           echo "::add-mask::$(printf '%s\n' "$out" | sed -n 's/^acc=//p')"
           printf '%s\n' "$out" >> "$GITHUB_OUTPUT"
 
-      - name: Deploy (agenda + Strava)
+      - name: Deploy (with Strava keys)
         if: steps.check.outputs.ready == 'true' && steps.check.outputs.strava == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
@@ -60,7 +60,7 @@ jobs:
         env:
           STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
 
-      - name: Deploy (agenda only)
+      - name: Deploy (without Strava keys)
         if: steps.check.outputs.ready == 'true' && steps.check.outputs.strava != 'true'
         uses: cloudflare/wrangler-action@v3
         with:

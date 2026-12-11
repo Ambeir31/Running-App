@@ -1,21 +1,15 @@
 /**
- * Bridge for the Running Coach web app (Strava + agenda links).
- * The app has no server, but Strava only hands out tokens with a client secret, and iCloud does not
- * let a browser read a shared calendar. This Worker does exactly five things:
+ * Bridge for the Running Coach web app (Strava).
+ * The app has no server, but Strava only hands out tokens with a client secret. This Worker does:
  *   GET  /login?state=…         → redirect to Strava's consent screen
  *   GET  /callback?code&state   → swap the code for tokens, send them back to the app (URL fragment)
  *   POST /refresh {refresh_token} → new access token
  *   GET  /activities?after=…&page=… (Bearer token) → the person's activities, trimmed
- *   GET  /ics?url=…             → a calendar link (iCloud, Google, Outlook only), passed through
- * It stores nothing: tokens and calendars live only in the person's browser.
- * The Strava part only works when STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET are set; /ics needs nothing.
+ *   GET  /status                → whether Strava is set up
+ * It stores nothing: tokens live only in the person's browser.
+ * The Strava routes only work when STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET are set.
  */
 export interface Env { STRAVA_CLIENT_ID?: string; STRAVA_CLIENT_SECRET?: string; APP_URL: string }
-
-/** Calendar hosts /ics may read, so the bridge is not an open proxy. */
-const ICS_HOSTS = [/^p\d+-caldav\.icloud\.com$/, /^caldav\.icloud\.com$/, /^calendar\.google\.com$/, /^outlook\.(office365|office|live)\.com$/];
-export const icsAllowed = (u: URL) => u.protocol === 'https:' && ICS_HOSTS.some((r) => r.test(u.hostname));
-const MAX_ICS = 8_000_000;
 
 const STRAVA = 'https://www.strava.com';
 type Fetch = typeof fetch;
@@ -41,26 +35,13 @@ export async function handle(req: Request, env: Env, f: Fetch = fetch): Promise<
   const back = env.APP_URL.replace(/\/$/, '') + '/koppeling';
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
 
-  if (url.pathname === '/ics' && req.method === 'GET') {
-    let target: URL;
-    try { target = new URL((url.searchParams.get('url') ?? '').trim().replace(/^webcal:\/\//i, 'https://')); } catch { return json(env, { error: 'ongeldige link' }, 400); }
-    if (!icsAllowed(target)) return json(env, { error: 'Alleen agenda-links van iCloud, Google of Outlook.' }, 400);
-    const r = await f(target.toString(), { headers: { Accept: 'text/calendar, text/plain;q=0.5' }, redirect: 'follow' });
-    if (r.url && !icsAllowed(new URL(r.url))) return json(env, { error: 'onverwachte doorverwijzing' }, 502);
-    if (!r.ok) return json(env, { error: 'agenda', status: r.status }, r.status === 404 || r.status === 403 ? 404 : 502);
-    const text = await r.text();
-    if (text.length > MAX_ICS) return json(env, { error: 'agenda te groot' }, 413);
-    if (!text.includes('BEGIN:VCALENDAR')) return json(env, { error: 'geen agenda' }, 422);
-    return new Response(text, { status: 200, headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store', ...cors(env) } });
-  }
-
   const stravaReady = !!env.STRAVA_CLIENT_ID && !!env.STRAVA_CLIENT_SECRET;
   if (!stravaReady && ['/login', '/callback', '/refresh', '/activities'].includes(url.pathname)) {
     if (url.pathname === '/login' || url.pathname === '/callback') return Response.redirect(`${back}#strava_error=setup&state=${safeState(url.searchParams.get('state'))}`, 302);
     return json(env, { error: 'Strava is nog niet ingesteld op de tussenserver.' }, 503);
   }
 
-  if (url.pathname === '/status' && req.method === 'GET') return json(env, { strava: stravaReady, agenda: true });
+  if (url.pathname === '/status' && req.method === 'GET') return json(env, { strava: stravaReady });
 
   if (url.pathname === '/login' && req.method === 'GET') {
     const auth = new URL(`${STRAVA}/oauth/authorize`);

@@ -1,5 +1,4 @@
 import { Activity, Assessment } from '../domain/activities';
-import { Agenda } from '../domain/agenda';
 import type { StravaLink } from '../integrations/strava';
 import type { PlanEdits } from '../domain/adjust';
 import type { CoachResult } from './coach';
@@ -22,8 +21,6 @@ export interface Stored {
   hrWatch?: boolean;
   /** Runs imported from Garmin exports (CSV, GPX, FIT), last 12 months. */
   activities?: Activity[];
-  /** The person's own agenda (imported .ics), used to fit trainings around appointments. */
-  agenda?: Agenda;
   /** Strava connection (tokens stay on this device; never exported). */
   strava?: StravaLink;
   /** Changes from the coach check, applied on top of the generated plan. */
@@ -60,7 +57,8 @@ export function neutralData(today: string): Stored {
 export function normalize(raw: unknown, today: string): Stored {
   const base = neutralData(today);
   if (!raw || typeof raw !== 'object') return base;
-  const r = raw as Partial<Stored>;
+  // `agenda` came from older versions (agenda link, removed): dropped so it no longer takes space.
+  const { agenda: _old, ...r } = raw as Partial<Stored> & { agenda?: unknown };
   return { ...base, ...r, onboarded: r.onboarded ?? true, health: { ...base.health, ...(r.health ?? {}) } };
 }
 

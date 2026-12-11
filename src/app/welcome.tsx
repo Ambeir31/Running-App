@@ -223,7 +223,7 @@ export default function Welcome() {
         </>}
 
         {cur.id === 'links' && <>
-          <Text style={s.muted}>Wil je je horloge of agenda koppelen? Dan komen je loopjes vanzelf binnen en plant de app rond je afspraken. Na “Bouw mijn schema” helpt de app je stap voor stap. Overslaan mag: het kan later via ⚙ Instellingen.</Text>
+          <Text style={s.muted}>Wil je je horloge koppelen? Dan komen je loopjes vanzelf binnen. Na “Bouw mijn schema” helpt de app je stap voor stap. Overslaan mag: het kan later via ⚙ Instellingen.</Text>
           {LINK_KINDS.map((k) => (
             <Card key={k.id} style={{ marginTop: 10 }}>
               <Text style={s.q}>{k.label}</Text>

@@ -37,7 +37,7 @@ export async function copyText(name: string, text: string): Promise<boolean> {
   return false;
 }
 
-/** Web: download a file with this name and type (an .ics opens the agenda app on iPhone). Native: share sheet. */
+/** Web: download a file with this name and type. Native: share sheet. */
 export async function downloadText(filename: string, text: string, mime: string) {
   if (Platform.OS === 'web') {
     const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));

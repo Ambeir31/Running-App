@@ -36,7 +36,6 @@ jobs:
           if [ -z "$url" ] && [ -n "$CF" ]; then
             url=$(scripts/cf-bridge.sh | sed -n 's/^url=//p' || true)
           fi
-          echo "EXPO_PUBLIC_BRIDGE=$url" >> "$GITHUB_ENV"
           if [ -n "$url" ] && { [ -n "$FIXED" ] || [ -n "$SEC" ]; }; then echo "EXPO_PUBLIC_STRAVA_WORKER=$url" >> "$GITHUB_ENV"; fi
           echo "Bridge: ${url:-none}"
       - run: npm run build:web
@@ -44,9 +43,6 @@ jobs:
           EXPO_BASE_URL: /${{ github.event.repository.name }}
           EXPO_PUBLIC_BASE_URL: /${{ github.event.repository.name }}
           EXPO_PUBLIC_BUILD: ${{ github.sha }}
-          # Public identifiers for the direct connections (Settings > Secrets and variables > Actions > Variables).
-          EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
-          EXPO_PUBLIC_MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

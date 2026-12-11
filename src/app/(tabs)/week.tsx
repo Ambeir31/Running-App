@@ -2,8 +2,6 @@ import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AgendaEvent, busyShare, dayCapacity, eventsOn, fmtMin, toMin } from '@/domain/agenda';
-import { needMinutes } from '@/domain/agendaFit';
 import { keyOf } from '@/domain/progress';
 import { addDays, addMonths, dayNum, monthGrid, monthTitle, tinyLabel, TYPE_COLOR, weekDays, weekTitle } from '@/lib/calendar';
 import { estMinutes, PHASE_LABEL } from '@/lib/coachText';
@@ -20,43 +18,39 @@ import { colors, shadow } from '@/ui/theme';
 type Mode = 'maand' | 'week' | 'dag';
 type ViewRef = React.ComponentRef<typeof View>;
 type Rect = { d: string; x: number; y: number; w: number; h: number };
-const HOUR = 44; // px per hour in the day timeline
 const WD = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 const MODES: { value: Mode; label: string }[] = [{ value: 'maand', label: 'Maand' }, { value: 'week', label: 'Week' }, { value: 'dag', label: 'Dag' }];
 const noSelect = (Platform.OS === 'web' ? { userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } : {}) as ViewStyle;
 const label = (x: Placed) => (x.type === 'strength' ? 'Kracht' : TYPE_LABEL[x.type]);
-const amount = (x: Placed) => (x.fit?.short ? `${x.fit.short} min` : x.type === 'strength' ? `${estMinutes(x)} min` : amountText(x));
+const amount = (x: Placed) => (x.type === 'strength' ? `${estMinutes(x)} min` : amountText(x));
 
 /**
- * Schema: the plan as a calendar (month, week or day) next to the person's own agenda.
+ * Schema: the plan as a calendar (month, week or day).
  * Swipe left/right for the next/previous period, hold a training and drag it to another day.
  */
 export default function SchemaScreen() {
-  const { weeks, sessionsByDate, agenda, moveSession, resetMove, goal, logs } = usePlan();
+  const { weeks, sessionsByDate, moveSession, resetMove, goal, logs } = usePlan();
   const today = todayIso();
   const [mode, setMode] = useState<Mode>('week');
   const [cursor, setCursor] = useState(today);
   const [sel, setSel] = useState<Placed | null>(null);
   const [moving, setMoving] = useState<Placed | null>(null); // tap-to-move mode
   const [drag, setDrag] = useState<{ item: Placed; x: number; y: number; over?: string } | null>(null);
-  const [openDays, setOpenDays] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState('');
 
   const runs = (d: string) => (sessionsByDate[d] ?? []).filter((x) => x.type !== 'rest');
-  const events = (d: string): AgendaEvent[] => (agenda ? eventsOn(d, agenda.events) : []);
   const done = (x: Placed) => !!logs[keyOf(x)];
   const active = drag?.item ?? moving;
 
   // Where the active training may go: the same week, not in the past, not after the race.
   const allowed = useMemo(() => {
     if (!active) return new Map<string, 'ok' | 'tight'>();
-    const need = needMinutes(active, estMinutes);
     return new Map(weekDays(active.origDate).filter((d) => d >= today && d <= goal.raceDate && d !== active.date)
       .map((d) => {
         const clash = active.type !== 'strength' && (sessionsByDate[d] ?? []).some((x) => x.type !== 'rest' && x.type !== 'strength');
-        return [d, !clash && (!agenda || dayCapacity(d, agenda) >= need) ? 'ok' as const : 'tight' as const];
+        return [d, !clash ? 'ok' as const : 'tight' as const];
       }));
-  }, [active, agenda, today, goal.raceDate, sessionsByDate]);
+  }, [active, today, goal.raceDate, sessionsByDate]);
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
 
@@ -167,15 +161,13 @@ export default function SchemaScreen() {
                   <View key={row[0]} style={s.gridRow}>
                     {row.map((d) => {
                       const out = d.slice(0, 7) !== cursor.slice(0, 7);
-                      const share = agenda ? busyShare(d, agenda) : 0;
                       const main = runs(d).find((x) => x.type !== 'strength') ?? runs(d)[0];
                       const isOver = drag?.over === d;
                       return (
                         <Pressable key={d} ref={dayRef(d)} onPress={() => tapDay(d)} {...(main ? dragProps(main) : {})} accessibilityRole="button" accessibilityLabel={prettyDate(d)}
                           style={[s.cell, noSelect, out && { opacity: 0.45 }, d === today && s.todayCell, dayTint(d), isOver && s.over]}>
                           <Text style={[s.num, d === goal.raceDate && { color: colors.danger }]}>{dayNum(d)}{d === goal.raceDate ? ' ⚑' : ''}</Text>
-                          {runs(d).slice(0, 2).map((x) => <View key={x.type} style={[s.dot, { backgroundColor: TYPE_COLOR[x.type].bg }]}><Text style={[s.dotTxt, { color: TYPE_COLOR[x.type].fg }]} numberOfLines={1}>{done(x) ? '✓' : ''}{tinyLabel(x, x.fit?.short)}{x.fit?.noTime ? '!' : ''}</Text></View>)}
-                          {share > 0 && <View style={s.busyTrack}><View style={[s.busyFill, { width: `${Math.round(share * 100)}%` }]} /></View>}
+                          {runs(d).slice(0, 2).map((x) => <View key={x.type} style={[s.dot, { backgroundColor: TYPE_COLOR[x.type].bg }]}><Text style={[s.dotTxt, { color: TYPE_COLOR[x.type].fg }]} numberOfLines={1}>{done(x) ? '✓' : ''}{tinyLabel(x)}</Text></View>)}
                         </Pressable>
                       );
                     })}
@@ -185,13 +177,12 @@ export default function SchemaScreen() {
                   <View style={[s.row, { gap: 6, marginTop: 0 }]}>
                     {(['easy', 'long', 'tempo', 'interval', 'strength'] as const).map((t) => <View key={t} style={[s.dot, { backgroundColor: TYPE_COLOR[t].bg }]}><Text style={[s.dotTxt, { color: TYPE_COLOR[t].fg }]}>{{ easy: '8k rustig', long: 'L lang', tempo: 'T tempo', interval: 'I interval', strength: 'Kr kracht' }[t]}</Text></View>)}
                   </View>
-                  <MoreText style={{ marginTop: 6 }}>Grijze balk onderaan: hoe vol je agenda die dag is. ✓ = gedaan, ! = geen tijd gevonden.</MoreText>
+                  <MoreText style={{ marginTop: 6 }}>✓ = gedaan.</MoreText>
                 </More>
               </View>
             )}
 
             {mode === 'week' && weekDays(cursor).map((d) => {
-              const evs = events(d);
               const isOver = drag?.over === d;
               return (
                 <View key={d} ref={dayRef(d)} collapsable={false} style={[s.weekRow, d === today && s.todayRow, dayTint(d), isOver && s.over]}>
@@ -209,30 +200,19 @@ export default function SchemaScreen() {
                           <Text style={[s.bold, { flex: 1 }]} numberOfLines={1}>{label(x)}</Text>
                           <Text style={s.amount}>{done(x) ? '✓ ' : ''}{amount(x)}</Text>
                         </View>
-                        {(x.fit?.slot || x.manual || x.fit?.auto || x.fit?.noTime || x.fit?.conflict) && <Text style={s.muted} numberOfLines={1}>{badge(x)}</Text>}
+                        {x.manual && <Text style={s.muted} numberOfLines={1}>verplaatst</Text>}
                       </Pressable>
                     ))}
                     {!runs(d).length && <Text style={[s.muted, { paddingVertical: 6 }]}>Rust</Text>}
-                    {evs.length > 0 && (
-                      <Pressable onPress={() => setOpenDays((o) => ({ ...o, [d]: !o[d] }))} accessibilityRole="button" hitSlop={6}>
-                        <Text style={s.evChip}>{evs.length} {evs.length === 1 ? 'afspraak' : 'afspraken'} {openDays[d] ? '▴' : '▾'}</Text>
-                      </Pressable>
-                    )}
-                    {openDays[d] && evs.map((e) => <Text key={e.id} style={s.event} numberOfLines={1}>{e.allDay ? 'Hele dag' : `${e.start.slice(11)}–${e.end.slice(11)}`} · {e.title}</Text>)}
                   </View>
                   {moving && allowed.has(d) && <Pressable onPress={() => tapDay(d)} accessibilityRole="button" accessibilityLabel={`Verplaats naar ${prettyDate(d)}`} style={StyleSheet.absoluteFill} />}
                 </View>
               );
             })}
 
-            {mode === 'dag' && <DayView date={cursor} runs={runs(cursor)} events={events(cursor)} window={agenda?.window} onSelect={setSel} done={done} />}
+            {mode === 'dag' && <DayView runs={runs(cursor)} onSelect={setSel} done={done} />}
 
             <Text style={[s.muted, { marginTop: 14, textAlign: 'center' }]}>Swipe voor {mode === 'maand' ? 'een andere maand' : mode === 'week' ? 'een andere week' : 'een andere dag'}{mode !== 'dag' ? ' · houd een training vast om te verslepen' : ''}</Text>
-            {!agenda && (
-              <Pressable onPress={() => router.push('/settings/agenda')} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 8 }}>
-                <Text style={s.link}>＋ Agenda koppelen</Text>
-              </Pressable>
-            )}
           </Animated.View>
         </ScrollView>
 
@@ -249,8 +229,8 @@ export default function SchemaScreen() {
       {sel && !moving && !drag && (
         <View style={[s.sheet, shadow]}>
           <Text style={s.sheetTitle}>{label(sel)} · {prettyDate(sel.date)}</Text>
-          <Text style={s.muted}>{amount(sel)}{sel.fit?.slot ? ` · ${fmtMin(sel.fit.slot.from)}–${fmtMin(sel.fit.slot.to)}` : ''}</Text>
-          {notes(sel).length > 0 && <More label="Waarom hier?" style={{ marginTop: 6 }}>{notes(sel).join(' ')}</More>}
+          <Text style={s.muted}>{amount(sel)}</Text>
+          {sel.manual && <Text style={[s.muted, { marginTop: 6 }]}>Zelf verplaatst van {prettyDate(sel.origDate)}.</Text>}
           <View style={[s.row, { marginTop: 12 }]}>
             <Pill solid label="Details" style={s.act} onPress={() => { setSel(null); router.push(`/training/${sel.origDate}?type=${sel.type}`); }} />
             {canMove(sel) && <Pill label="Verplaats" style={s.act} onPress={() => { setMoving(sel); if (mode === 'dag') setMode('week'); }} />}
@@ -263,59 +243,21 @@ export default function SchemaScreen() {
   );
 }
 
-/** Short status of how the training sits in the agenda. */
-function badge(x: Placed): string {
-  const f = x.fit; const parts: string[] = [];
-  if (f?.slot) parts.push(`${fmtMin(f.slot.from)}–${fmtMin(f.slot.to)}`);
-  if (x.manual) parts.push('verplaatst');
-  else if (f?.auto) parts.push('aangepast aan agenda');
-  if (f?.noTime) parts.push('geen tijd');
-  if (f?.conflict) parts.push('agenda vol');
-  return parts.join(' · ');
-}
-function notes(x: Placed): string[] {
-  const f = x.fit; const out: string[] = [];
-  if (f?.auto && !x.manual) out.push(`Verplaatst van ${prettyDate(x.origDate)} omdat je agenda daar vol zit.`);
-  if (x.manual) out.push(`Zelf verplaatst van ${prettyDate(x.origDate)}.`);
-  if (f?.short) out.push(`Ingekort tot ${f.short} minuten: meer tijd vond de app niet deze week.`);
-  if (f?.noTime) out.push('Deze week is er nergens genoeg tijd. Verplaats zelf, of sla over.');
-  if (f?.conflict) out.push('Op deze dag laat je agenda geen tijd vrij.');
-  return out;
-}
-
-/** Timeline for one day: agenda blocks in grey, the training on its suggested slot. */
-function DayView({ date, runs, events, window, onSelect, done }: { date: string; runs: Placed[]; events: AgendaEvent[]; window?: { from: string; to: string }; onSelect: (x: Placed) => void; done: (x: Placed) => boolean }) {
-  const start = Math.min(6 * 60, window ? toMin(window.from) : 360); const end = Math.max(22 * 60, window ? toMin(window.to) : 1320);
-  const y = (m: number) => ((Math.max(start, Math.min(end, m)) - start) / 60) * HOUR;
-  const allDay = events.filter((e) => e.allDay); const timed = events.filter((e) => !e.allDay);
-  const minOf = (t: string, edge: 'start' | 'end') => (t.slice(0, 10) < date ? 0 : t.slice(0, 10) > date ? 1440 : toMin(t.slice(11)) || (edge === 'end' ? 1440 : 0));
-  const hours = Array.from({ length: Math.floor((end - start) / 60) + 1 }, (_, i) => start + i * 60);
+/** One day: the trainings of that day as cards. */
+function DayView({ runs, onSelect, done }: { runs: Placed[]; onSelect: (x: Placed) => void; done: (x: Placed) => boolean }) {
   return (
     <View style={{ marginTop: 12 }}>
-      {allDay.map((e) => <Text key={e.id} style={[s.event, { marginTop: 4 }]}>Hele dag · {e.title}</Text>)}
-      {runs.filter((x) => !x.fit?.slot).map((x) => (
+      {runs.map((x) => (
         <Pressable key={x.type} onPress={() => onSelect(x)} accessibilityRole="button" style={[s.wCard, { marginTop: 6 }]}>
-          <Text style={s.bold}>{done(x) ? '✓ ' : ''}{label(x)} · {amount(x)}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={[s.typeDot, { backgroundColor: TYPE_COLOR[x.type].bg }]} />
+            <Text style={[s.bold, { flex: 1 }]}>{done(x) ? '✓ ' : ''}{label(x)}</Text>
+            <Text style={s.amount}>{amount(x)}</Text>
+          </View>
+          {x.manual && <Text style={s.muted}>Zelf verplaatst van {prettyDate(x.origDate)}.</Text>}
         </Pressable>
       ))}
       {!runs.length && <Text style={[s.bold, { marginTop: 6 }]}>Rustdag</Text>}
-      <View style={{ height: y(end) + 10, marginTop: 10 }}>
-        {hours.map((h) => (
-          <View key={h} style={[s.hour, { top: y(h) }]}><Text style={s.hourTxt}>{fmtMin(h)}</Text></View>
-        ))}
-        {timed.map((e) => {
-          const a = minOf(e.start, 'start'); const b = minOf(e.end, 'end');
-          return <View key={e.id} style={[s.block, s.evBlock, { top: y(a), height: Math.max(18, y(b) - y(a)) }]}><Text style={s.evTxt} numberOfLines={2}>{fmtMin(a)} {e.title}</Text></View>;
-        })}
-        {runs.filter((x) => x.fit?.slot).map((x) => {
-          const sl = x.fit!.slot!;
-          return (
-            <Pressable key={x.type} onPress={() => onSelect(x)} accessibilityRole="button" style={[s.block, { left: 110, top: y(sl.from), height: Math.max(24, y(sl.to) - y(sl.from)), backgroundColor: TYPE_COLOR[x.type].bg }]}>
-              <Text style={{ color: TYPE_COLOR[x.type].fg, fontWeight: '800', fontSize: 13 }} numberOfLines={2}>{fmtMin(sl.from)} {label(x)} · {amount(x)}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
     </View>
   );
 }
@@ -337,8 +279,6 @@ const s = StyleSheet.create({
   num: { fontSize: 12, fontWeight: '600', color: colors.text, marginLeft: 2 },
   dot: { borderRadius: 6, paddingHorizontal: 3, paddingVertical: 1 },
   dotTxt: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
-  busyTrack: { position: 'absolute', left: 4, right: 4, bottom: 4, height: 3, borderRadius: 2 },
-  busyFill: { height: 3, borderRadius: 2, backgroundColor: colors.busy },
   allowOk: { backgroundColor: colors.okSoft, borderWidth: 1.5, borderColor: colors.ok },
   allowTight: { backgroundColor: colors.warnSoft, borderWidth: 1.5, borderColor: colors.warn },
   over: { borderWidth: 2, borderColor: colors.accent },
@@ -350,13 +290,6 @@ const s = StyleSheet.create({
   wdBig: { color: colors.muted, fontSize: 12, fontWeight: '500' },
   numBig: { color: colors.text, fontSize: 19, fontWeight: '600', marginTop: 1 },
   wCard: { backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  evChip: { color: colors.muted, fontSize: 12, fontWeight: '500', paddingLeft: 4 },
-  event: { color: colors.muted, fontSize: 13, backgroundColor: colors.card, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden' },
-  hour: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderTopColor: colors.line },
-  hourTxt: { color: colors.muted, fontSize: 11, marginTop: 1 },
-  block: { position: 'absolute', right: 0, borderRadius: 10, padding: 6, overflow: 'hidden' },
-  evBlock: { left: 46, right: 0, backgroundColor: colors.card, borderLeftWidth: 3, borderLeftColor: colors.busy },
-  evTxt: { color: colors.text, fontSize: 12 },
   ghost: { position: 'absolute', width: 170, backgroundColor: colors.surface, borderRadius: 18, padding: 12, borderWidth: 2, opacity: 0.96 },
   toast: { position: 'absolute', left: 24, right: 24, bottom: TAB_SPACE - 10, backgroundColor: colors.text, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: TAB_SPACE - 14, backgroundColor: colors.surface, borderRadius: 30, padding: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
