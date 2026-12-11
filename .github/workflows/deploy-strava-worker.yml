@@ -36,29 +36,21 @@ jobs:
           echo "ready=true" >> "$GITHUB_OUTPUT"
           if [ -n "$SEC" ] && [ -n "$CID" ]; then echo "strava=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Strava keys not set: the bridge serves the agenda only."; echo "strava=false" >> "$GITHUB_OUTPUT"; fi
 
-      - name: Make sure the account has a workers.dev address
+      - name: Find the account and make sure it has a workers.dev address
         if: steps.check.outputs.ready == 'true'
         id: sub
         env:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OWNER: ${{ github.repository_owner }}
-        run: |
-          api="https://api.cloudflare.com/client/v4/accounts/$ACC/workers/subdomain"
-          sub=$(curl -fsS -H "Authorization: Bearer $CF" "$api" | jq -r '.result.subdomain // empty' || true)
-          if [ -z "$sub" ]; then
-            want=$(echo "$OWNER-running" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-')
-            sub=$(curl -fsS -X PUT -H "Authorization: Bearer $CF" -H "Content-Type: application/json" --data "{\"subdomain\":\"$want\"}" "$api" | jq -r '.result.subdomain // empty' || true)
-          fi
-          if [ -z "$sub" ]; then echo "::error::Could not read or create the workers.dev address. Check that the API token uses the 'Edit Cloudflare Workers' template and that CLOUDFLARE_ACCOUNT_ID is right."; exit 1; fi
-          echo "url=https://running-coach-strava.$sub.workers.dev" >> "$GITHUB_OUTPUT"
+        run: scripts/cf-bridge.sh create >> "$GITHUB_OUTPUT"
 
       - name: Deploy (agenda + Strava)
         if: steps.check.outputs.ready == 'true' && steps.check.outputs.strava == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ steps.sub.outputs.acc }}
           workingDirectory: server/strava-worker
           secrets: STRAVA_CLIENT_SECRET
           command: deploy --var STRAVA_CLIENT_ID:${{ vars.STRAVA_CLIENT_ID }} --var APP_URL:https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
@@ -70,7 +62,7 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ steps.sub.outputs.acc }}
           workingDirectory: server/strava-worker
           command: deploy --var APP_URL:https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
 

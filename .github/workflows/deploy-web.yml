@@ -33,9 +33,8 @@ jobs:
           FIXED: ${{ vars.STRAVA_WORKER_URL }}
         run: |
           url="$FIXED"
-          if [ -z "$url" ] && [ -n "$CF" ] && [ -n "$ACC" ]; then
-            sub=$(curl -fsS -H "Authorization: Bearer $CF" "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
-            [ -n "$sub" ] && url="https://running-coach-strava.$sub.workers.dev"
+          if [ -z "$url" ] && [ -n "$CF" ]; then
+            url=$(scripts/cf-bridge.sh | sed -n 's/^url=//p' || true)
           fi
           echo "EXPO_PUBLIC_BRIDGE=$url" >> "$GITHUB_ENV"
           if [ -n "$url" ] && { [ -n "$FIXED" ] || [ -n "$SEC" ]; }; then echo "EXPO_PUBLIC_STRAVA_WORKER=$url" >> "$GITHUB_ENV"; fi
