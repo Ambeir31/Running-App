@@ -27,18 +27,43 @@ export async function pickAgendaFiles(today: string, raceDate: string): Promise<
   return { events, files: res.assets.length, error: events.length ? undefined : 'Geen afspraken gevonden in de komende periode.' };
 }
 
-/** Fetch an iCal link (e.g. Google's secret address). Many calendars block this in a browser (CORS). */
-export async function fetchAgendaUrl(url: string, today: string, raceDate: string): Promise<AgendaPick> {
-  const clean = url.trim().replace(/^webcal:\/\//i, 'https://');
+/** Kind of calendar a link belongs to, for labels. */
+export function linkLabel(url: string): string {
+  const h = (/^(?:webcal|https?):\/\/([^/]+)/i.exec(url.trim())?.[1] ?? '').toLowerCase();
+  return h.endsWith('icloud.com') ? 'iCloud-agenda (iPhone)' : h === 'calendar.google.com' ? 'Google Agenda' : h.startsWith('outlook.') ? 'Outlook' : h || 'Agenda';
+}
+export const isIcloud = (url: string) => /^(?:webcal|https?):\/\/[^/]*icloud\.com\//i.test(url.trim());
+export const cleanLink = (url: string) => url.trim().replace(/^webcal:\/\//i, 'https://');
+
+/**
+ * Fetch an iCal link. With a bridge (our Cloudflare Worker) the link is read there, because iCloud and
+ * most calendars do not let a browser read them (CORS); without one the browser tries itself.
+ */
+export async function fetchAgendaUrl(url: string, today: string, raceDate: string, bridge = '', f: typeof fetch = fetch): Promise<AgendaPick> {
+  const clean = cleanLink(url);
   if (!/^https:\/\//i.test(clean)) return { events: [], files: 0, error: 'Plak een link die begint met https:// of webcal://.' };
   const [from, to] = range(today, raceDate);
   try {
-    const r = await fetch(clean);
-    if (!r.ok) return { events: [], files: 0, error: `De agenda antwoordde met fout ${r.status}. Controleer de link.` };
+    const r = await f(bridge ? `${bridge}/ics?url=${encodeURIComponent(clean)}` : clean);
+    if (!r.ok) {
+      const why = r.status === 400 ? 'Deze link kan de app niet lezen. Gebruik een link van iCloud, Google of Outlook.'
+        : r.status === 404 ? 'Deze agenda is niet (meer) gedeeld. Zet “Openbare agenda” opnieuw aan en kopieer de nieuwe link.'
+        : r.status === 422 ? 'Dit is geen agenda-link (.ics).' : `De agenda antwoordde met fout ${r.status}. Probeer later opnieuw.`;
+      return { events: [], files: 0, error: why };
+    }
     const t = await r.text();
     if (!t.includes('BEGIN:VCALENDAR')) return { events: [], files: 0, error: 'Dit is geen iCal-agenda (.ics).' };
     return { events: parseIcs(t, from, to), files: 1 };
   } catch {
-    return { events: [], files: 0, error: 'Je agenda laat het rechtstreeks ophalen vanuit een browser niet toe. Gebruik dan een exportbestand (.ics of .zip).' };
+    return { events: [], files: 0, error: bridge ? 'Kon de agenda nu niet ophalen. Controleer je internet en probeer opnieuw.' : 'Je agenda laat het rechtstreeks ophalen vanuit een browser niet toe. Gebruik dan een exportbestand (.ics of .zip).' };
   }
+}
+
+/** Read every saved link. Only when all succeed are the old link events replaced (so a hiccup never empties your agenda). */
+export async function readAgendaLinks(links: string[], today: string, raceDate: string, bridge = '', f: typeof fetch = fetch): Promise<{ events: AgendaEvent[]; errors: string[] }> {
+  const res = await Promise.all(links.map((l) => fetchAgendaUrl(l, today, raceDate, bridge, f)));
+  const errors = res.flatMap((r, i) => (r.error ? [`${linkLabel(links[i])}: ${r.error}`] : []));
+  const seen = new Set<string>();
+  const events = res.flatMap((r) => r.events).filter((e) => (seen.has(e.id) ? false : (seen.add(e.id), true)));
+  return { events, errors };
 }

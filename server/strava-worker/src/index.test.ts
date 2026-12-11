@@ -52,3 +52,38 @@ describe('Strava worker', () => {
     expect(none.status).toBe(401);
   });
 });
+
+describe('agenda links (/ics)', () => {
+  const cal = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Werk\r\nEND:VEVENT\r\nEND:VCALENDAR';
+  const text = (body: string, status = 200) => new Response(body, { status });
+  const ics = (u: string) => new Request(`${W}/ics?url=${encodeURIComponent(u)}`, { headers: { Origin: 'https://ambeir31.github.io' } });
+
+  it('passes an iCloud webcal link through as https, with CORS for the app', async () => {
+    const f = jest.fn().mockResolvedValue(text(cal));
+    const r = await handle(ics('webcal://p34-caldav.icloud.com/published/2/ABC'), env, f);
+    expect(f.mock.calls[0][0]).toBe('https://p34-caldav.icloud.com/published/2/ABC');
+    expect(r.status).toBe(200);
+    expect(await r.text()).toContain('SUMMARY:Werk');
+    expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://ambeir31.github.io');
+    expect(r.headers.get('Cache-Control')).toBe('no-store');
+  });
+  it('refuses other hosts (no open proxy)', async () => {
+    const f = jest.fn();
+    for (const u of ['https://evil.example.com/x.ics', 'http://p34-caldav.icloud.com/x', 'https://p34-caldav.icloud.com.evil.com/x', 'niet-een-link']) {
+      expect((await handle(ics(u), env, f)).status).toBe(400);
+    }
+    expect(f).not.toHaveBeenCalled();
+  });
+  it('reports a removed link and non-calendar answers', async () => {
+    expect((await handle(ics('https://calendar.google.com/calendar/ical/x/basic.ics'), env, jest.fn().mockResolvedValue(text('weg', 404)))).status).toBe(404);
+    expect((await handle(ics('https://calendar.google.com/calendar/ical/x/basic.ics'), env, jest.fn().mockResolvedValue(text('<html>')))).status).toBe(422);
+  });
+  it('works without Strava settings, while Strava routes say they are not set up', async () => {
+    const bare = { APP_URL: env.APP_URL };
+    expect((await handle(ics('https://p1-caldav.icloud.com/published/2/A'), bare, jest.fn().mockResolvedValue(text(cal)))).status).toBe(200);
+    const login = await handle(new Request(`${W}/login?state=abcDEF123`), bare);
+    expect(login.headers.get('Location')).toContain('#strava_error=setup');
+    expect((await handle(new Request(`${W}/refresh`, { method: 'POST', body: '{}' }), bare)).status).toBe(503);
+    expect(await (await handle(new Request(`${W}/status`), bare)).json()).toEqual({ strava: false, agenda: true });
+  });
+});

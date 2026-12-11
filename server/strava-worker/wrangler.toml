@@ -6,3 +6,4 @@ compatibility_date = "2026-11-01"
 
 # STRAVA_CLIENT_ID and APP_URL are passed with --var at deploy time;
 # STRAVA_CLIENT_SECRET is a secret (never in this file).
+workers_dev = true

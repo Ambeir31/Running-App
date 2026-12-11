@@ -120,24 +120,33 @@ In de app: **⚙ Instellingen › Apps koppelen**. De koppelingen moeten één k
 
 Het Client Secret blijft alleen op dat toestel en gaat niet mee in een profielexport. Lukt deze manier niet (bv. omdat Strava de browser blokkeert), gebruik dan de tussenserver hieronder.
 
+### Tussenserver (Cloudflare): iPhone-agenda automatisch, en Strava
+
+Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) doet twee dingen die een webapp niet zelf mag: je **iCloud-agenda** ophalen en de geheime **Strava**-sleutel bewaren. Ze slaat zelf niets op. Voor de agenda zijn enkel twee Cloudflare-sleutels nodig:
+
+1. **Cloudflare** (dash.cloudflare.com):
+   - **Account ID**: op de startpagina van je account, of in het adres (`dash.cloudflare.com/<account-id>`).
+   - **API-token**: profielicoon rechtsboven › *Profiel* › *API-tokens* › *Token maken* › sjabloon **Cloudflare Workers bewerken** (Edit Cloudflare Workers) › *Sjabloon gebruiken*. Kies bij *Accountresources* je account, bij *Zoneresources* "Alle zones" › *Doorgaan naar overzicht* › *Token maken*. Kopieer de token (geheim, wordt maar één keer getoond).
+2. **GitHub**: repo › *Settings › Secrets and variables › Actions › New repository secret*: `CLOUDFLARE_API_TOKEN` en `CLOUDFLARE_ACCOUNT_ID`.
+3. **GitHub › Actions › Deploy bridge (Strava + agenda) › Run workflow.** De workflow maakt zelf je `workers.dev`-adres aan als je er nog geen hebt, zet de tussenserver online en bouwt de app opnieuw met het juiste adres.
+4. **In de app**: Instellingen › Agenda › *Koppel mijn iPhone-agenda*. Per agenda: Agenda-app › *Agenda's* › ⓘ › *Openbare agenda* › *Deel link…* › *Kopieer*, en plak de link in de app. Daarna haalt de app je afspraken vanzelf op als je ze opent (hoogstens om de 3 uur).
+
+Agenda's die niet in iCloud staan (werk/Exchange, "Op mijn iPhone") deel je via de app Opdrachten (zie hieronder).
+
 ### 1b. Garmin via Strava — met tussenserver (gevorderd)
 Garmin geeft rechtstreekse toegang alleen aan goedgekeurde bedrijven. Daarom loopt de koppeling via Strava: Garmin Connect stuurt elke activiteit automatisch door naar Strava. Strava vraagt een geheime sleutel, en die kan niet in een webapp staan. Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) bewaart die sleutel. De tussenserver slaat zelf niets op.
 
 1. **Garmin Connect-app:** Meer › Instellingen › Verbonden apps › Strava › Verbinden.
-2. **Cloudflare** (gratis):
-   - Maak een account op dash.cloudflare.com.
-   - Kies onder *Workers & Pages* je `workers.dev`-subdomein.
-   - Noteer je **Account ID** (rechts op de overzichtspagina).
-   - Ga naar *My Profile › API Tokens › Create Token* en kies het sjabloon **Edit Cloudflare Workers**. Kopieer de token (geheim).
+2. **Cloudflare**: zie *Tussenserver* hierboven (de twee Cloudflare-sleutels). Je `workers.dev`-adres staat na de eerste deploy in de samenvatting van de workflow.
 3. **Strava:** maak een API-app op strava.com/settings/api.
    - Website: `https://ambeir31.github.io/Running-App`
    - Authorization Callback Domain: `running-coach-strava.<jouw-subdomein>.workers.dev`
    - Noteer de **Client ID** en de **Client Secret** (geheim).
    - Een nieuwe Strava-app werkt eerst alleen voor jouw eigen account. Voor meer personen vraag je bij Strava een hogere limiet aan.
 4. **GitHub:** ga in de repo naar *Settings › Secrets and variables › Actions*.
-   - *Secrets*: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STRAVA_CLIENT_SECRET`
-   - *Variables*: `STRAVA_CLIENT_ID` en `STRAVA_WORKER_URL` = `https://running-coach-strava.<jouw-subdomein>.workers.dev`
-5. **GitHub › Actions:** start eerst **Deploy Strava bridge** en daarna **Deploy web app** (*Run workflow*).
+   - *Secret*: `STRAVA_CLIENT_SECRET` (naast de twee Cloudflare-secrets)
+   - *Variable*: `STRAVA_CLIENT_ID`
+5. **GitHub › Actions:** start **Deploy bridge (Strava + agenda)** (*Run workflow*); de app wordt daarna vanzelf opnieuw gebouwd.
 6. **In de app:** Instellingen › Apps koppelen › *Koppel met Strava*.
    - Daarna haalt de app je loopjes op, minstens om de 3 uur bij het openen.
    - Je niveau wordt bijgewerkt (Instellingen › Niveau & Garmin).

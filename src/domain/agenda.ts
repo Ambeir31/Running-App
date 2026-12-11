@@ -27,6 +27,8 @@ export interface Agenda {
   source: 'file' | 'url' | 'google' | 'outlook' | 'iphone'; url?: string; importedAt: string;
   /** Connected calendars and when they were last read. */
   linked?: { google?: string; outlook?: string; iphone?: string };
+  /** Calendar links (iCal/webcal) read again automatically; `linksAt` = last successful read (ms). */
+  links?: string[]; linksAt?: number;
 }
 export interface Slot { from: number; to: number } // minutes after midnight
 
@@ -283,7 +285,7 @@ export function mergeSource(a: Agenda | undefined, src: NonNullable<AgendaEvent[
   return {
     events: [...keep, ...events.map((e) => ({ ...e, src }))].sort((x, y) => x.start.localeCompare(y.start)),
     window: a?.window ?? DEFAULT_WINDOW, blockAllDay: a?.blockAllDay ?? {}, auto: a?.auto ?? true, prefer: a?.prefer,
-    source: src, url: a?.url, importedAt: today,
+    source: src, url: a?.url, links: a?.links, linksAt: a?.linksAt, importedAt: today,
     linked: { ...(a?.linked ?? {}), ...(src === 'google' || src === 'outlook' || src === 'iphone' ? { [src]: today } : {}) },
   };
 }

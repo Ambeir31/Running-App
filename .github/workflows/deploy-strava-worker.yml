@@ -1,10 +1,10 @@
-name: Deploy Strava bridge
+name: Deploy bridge (Strava + agenda)
 
-# Puts server/strava-worker online at Cloudflare (free plan). Needs, in GitHub:
-#   Settings > Secrets and variables > Actions
-#     Secrets:   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, STRAVA_CLIENT_SECRET
-#     Variables: STRAVA_CLIENT_ID
-# Without those secrets the job only says what is missing.
+# Puts server/strava-worker online at Cloudflare (free plan) and then rebuilds the web app so it
+# knows the bridge's address. Needs, in GitHub: Settings > Secrets and variables > Actions
+#   Secrets:   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID            (required)
+#              STRAVA_CLIENT_SECRET + variable STRAVA_CLIENT_ID          (optional, for Strava)
+# Without the two Cloudflare secrets the job only says what is missing.
 
 on:
   push:
@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   deploy:
@@ -31,11 +32,29 @@ jobs:
           missing=""
           [ -z "$CF" ] && missing="$missing CLOUDFLARE_API_TOKEN"
           [ -z "$ACC" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
-          [ -z "$SEC" ] && missing="$missing STRAVA_CLIENT_SECRET"
-          [ -z "$CID" ] && missing="$missing STRAVA_CLIENT_ID(variable)"
-          if [ -n "$missing" ]; then echo "::notice::Strava bridge not deployed, missing:$missing"; echo "ready=false" >> "$GITHUB_OUTPUT"; else echo "ready=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Deploy to Cloudflare
+          if [ -n "$missing" ]; then echo "::notice::Bridge not deployed, missing:$missing"; echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$SEC" ] && [ -n "$CID" ]; then echo "strava=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Strava keys not set: the bridge serves the agenda only."; echo "strava=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Make sure the account has a workers.dev address
         if: steps.check.outputs.ready == 'true'
+        id: sub
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$ACC/workers/subdomain"
+          sub=$(curl -fsS -H "Authorization: Bearer $CF" "$api" | jq -r '.result.subdomain // empty' || true)
+          if [ -z "$sub" ]; then
+            want=$(echo "$OWNER-running" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-')
+            sub=$(curl -fsS -X PUT -H "Authorization: Bearer $CF" -H "Content-Type: application/json" --data "{\"subdomain\":\"$want\"}" "$api" | jq -r '.result.subdomain // empty' || true)
+          fi
+          if [ -z "$sub" ]; then echo "::error::Could not read or create the workers.dev address. Check that the API token uses the 'Edit Cloudflare Workers' template and that CLOUDFLARE_ACCOUNT_ID is right."; exit 1; fi
+          echo "url=https://running-coach-strava.$sub.workers.dev" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy (agenda + Strava)
+        if: steps.check.outputs.ready == 'true' && steps.check.outputs.strava == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -45,3 +64,27 @@ jobs:
           command: deploy --var STRAVA_CLIENT_ID:${{ vars.STRAVA_CLIENT_ID }} --var APP_URL:https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
         env:
           STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+
+      - name: Deploy (agenda only)
+        if: steps.check.outputs.ready == 'true' && steps.check.outputs.strava != 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: server/strava-worker
+          command: deploy --var APP_URL:https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+
+      - name: Check the bridge answers
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "${{ steps.sub.outputs.url }}/status"; then echo; echo "Bridge online: ${{ steps.sub.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            sleep 10
+          done
+          echo "::warning::The bridge did not answer yet. A new workers.dev address can take a few minutes."
+
+      - name: Rebuild the web app with the bridge address
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-web.yml --ref "${{ github.ref_name }}"

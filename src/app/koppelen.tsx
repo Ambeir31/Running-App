@@ -2,7 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { appBase, callbackUrl, IntegrationConfig, loadConfig, patchConfig } from '@/integrations/config';
+import { appBase, callbackUrl, IntegrationConfig, loadConfig, patchConfig, useBridge } from '@/integrations/config';
+import { agendaLinks, useAgendaLinks } from '@/integrations/useSync';
+import { cleanLink, isIcloud } from '@/lib/pickAgenda';
 import { loadGis } from '@/integrations/google';
 import { stravaApi } from '@/integrations/strava';
 import { LINK_KINDS, LinkKind } from '@/integrations/linkKinds';
@@ -52,7 +54,7 @@ export default function Koppelen() {
   }
 
   const kind = kinds[idx];
-  const linked = kind === 'strava' ? !!strava : kind === 'iphone' ? !!agenda?.linked?.iphone && step === 0 : kind === 'google' ? !!agenda?.linked?.google : kind === 'outlook' ? !!agenda?.linked?.outlook : !!agenda?.events.some((e) => !e.src || e.src === 'file' || e.src === 'url');
+  const linked = kind === 'strava' ? !!strava : kind === 'iphone' ? (!!agenda?.linked?.iphone || agendaLinks(agenda).some(isIcloud)) && step === 0 : kind === 'google' ? !!agenda?.linked?.google : kind === 'outlook' ? !!agenda?.linked?.outlook : !!agenda?.events.some((e) => !e.src || e.src === 'file' || e.src === 'url');
   const last = idx === kinds.length - 1;
   const nextKind = () => { if (last) close(); else { setIdx(idx + 1); setStep(0); } };
   const back = `/koppelen?wat=${kinds.join(',')}&i=${idx}&na=${encodeURIComponent(after)}`;
@@ -63,7 +65,7 @@ export default function Koppelen() {
       {linked ? (
         <Card style={{ marginTop: 12 }}>
           <Text style={s.big}>✓ Gekoppeld</Text>
-          <Text style={s.muted}>{kind === 'iphone' ? 'Je afspraken staan in de app. Trainingen die botsen met je agenda worden automatisch verplaatst. Bijwerken: voer de opdracht opnieuw uit en tik in Instellingen › Agenda op “Werk iPhone-agenda bij”.' : kind === 'strava' ? 'Je loopjes komen nu vanzelf binnen: elke keer dat je de app opent (hoogstens om de 3 uur) haalt ze nieuwe runs op en vinkt ze je trainingen af.' : 'Je afspraken staan in de app. Trainingen die botsen met je agenda worden automatisch verplaatst.'}</Text>
+          <Text style={s.muted}>{kind === 'iphone' ? (agendaLinks(agenda).some(isIcloud) ? 'Je afspraken staan in de app en worden vanzelf bijgewerkt telkens je de app opent. Trainingen die botsen met je agenda worden automatisch verplaatst.' : 'Je afspraken staan in de app. Trainingen die botsen met je agenda worden automatisch verplaatst. Bijwerken: voer de opdracht opnieuw uit en tik in Instellingen › Agenda op “Werk iPhone-agenda bij”.') : kind === 'strava' ? 'Je loopjes komen nu vanzelf binnen: elke keer dat je de app opent (hoogstens om de 3 uur) haalt ze nieuwe runs op en vinkt ze je trainingen af.' : 'Je afspraken staan in de app. Trainingen die botsen met je agenda worden automatisch verplaatst.'}</Text>
           <Pill solid label={last ? 'Klaar' : `Volgende: ${TITLE[kinds[idx + 1]]}`} style={{ marginTop: 14 }} onPress={nextKind} />
           {kind === 'iphone' && <Pill label="Toon de stappen opnieuw" style={{ marginTop: 8 }} onPress={() => setStep(1)} />}
         </Card>
@@ -304,7 +306,56 @@ const SHORTCUT_NAME = 'Agenda naar Running Coach';
  * iPhone calendars: a web app cannot read them, but the built-in Shortcuts app can. The person builds a
  * small shortcut once (find events → one line per event → copy); the app reads that from the clipboard.
  */
-function IphoneSteps({ step, setStep, done }: StepProps) {
+function IphoneSteps(props: StepProps) {
+  const bridge = useBridge();
+  const [way, setWay] = useState<'link' | 'shortcut' | null>(null);
+  const w = way ?? (bridge ? 'link' : 'shortcut');
+  return <>
+    {w === 'link' ? <IcloudLinkSteps {...props} /> : <ShortcutSteps {...props} />}
+    {bridge ? <Text onPress={() => { setWay(w === 'link' ? 'shortcut' : 'link'); props.setStep(1); }} accessibilityRole="button" style={s.skip}>
+      {w === 'link' ? 'Staat je agenda niet in iCloud (bv. werk)? Gebruik de app Opdrachten' : 'Terug naar de automatische iCloud-koppeling'}
+    </Text> : null}
+  </>;
+}
+
+/** Automatic: share an iCloud calendar as a link; the bridge reads it, the app refreshes it by itself. */
+function IcloudLinkSteps({ step, setStep, done }: StepProps) {
+  const sync = useAgendaLinks();
+  const [link, setLink] = useState('');
+  const [added, setAdded] = useState(0);
+  const s1 = Math.max(0, step - 1);
+  const add = async () => {
+    const l = cleanLink(link);
+    if (!isIcloud(l) && !/^https:\/\//.test(l)) return;
+    if (await sync.run([...sync.links.filter((x) => cleanLink(x) !== l), l])) { setAdded(added + 1); setLink(''); }
+  };
+  return <Steps step={s1} setStep={(n) => setStep(n + 1)} steps={[
+    {
+      title: 'Deel je agenda als link', body: <>
+        <Do>Je iPhone-agenda koppelen gaat automatisch: de app haalt je afspraken zelf op, telkens je ze opent. Je stelt dit één keer in per agenda (bv. Thuis, Werk).</Do>
+        <Do n={1}>Open de app <Text style={{ fontWeight: '700' }}>Agenda</Text> op je iPhone en tik onderaan op <Text style={{ fontWeight: '700' }}>Agenda’s</Text>.</Do>
+        <Do n={2}>Tik op <Text style={{ fontWeight: '700' }}>ⓘ</Text> naast de agenda die je wil koppelen.</Do>
+        <Do n={3}>Zet <Text style={{ fontWeight: '700' }}>Openbare agenda</Text> aan (helemaal onderaan).</Do>
+        <Do n={4}>Tik op <Text style={{ fontWeight: '700' }}>Deel link…</Text> en kies <Text style={{ fontWeight: '700' }}>Kopieer</Text>.</Do>
+        <Text style={s.muted}>Zie je “Openbare agenda” niet? Dan is het geen iCloud-agenda (bv. werk of “Op mijn iPhone”): gebruik dan de app Opdrachten (link onderaan).</Text>
+        <Text style={s.muted}>Openbaar betekent: wie de lange geheime link heeft, kan je afspraken zien. Deel hem met niemand anders. De app en de tussenserver bewaren niets.</Text>
+      </>,
+    },
+    {
+      title: 'Plak de link', next: false, body: <>
+        <PasteField label="Agenda-link" value={link} onChange={setLink} placeholder="webcal://p…-caldav.icloud.com/published/…" />
+        <Pill solid label={sync.busy ? 'Bezig…' : 'Koppel deze agenda'} disabled={!link.trim() || sync.busy} style={{ marginTop: 12 }} onPress={add} />
+        {sync.msg && <Text style={sync.msg.ok ? s.ok : s.err}>{sync.msg.t}</Text>}
+        {added > 0 && <>
+          <Text style={s.muted}>Nog een agenda? Doe stap 1 opnieuw voor die agenda en plak de link hier.</Text>
+          <Pill label="Klaar" style={{ marginTop: 10 }} onPress={done} />
+        </>}
+      </>,
+    },
+  ]} />;
+}
+
+function ShortcutSteps({ step, setStep, done }: StepProps) {
   const s1 = Math.max(0, step - 1); // step 1 is used to reopen the steps when already linked
   return <Steps step={s1} setStep={(n) => setStep(n + 1)} steps={[
     {
@@ -387,6 +438,7 @@ const s = StyleSheet.create({
   lead: { color: colors.text, fontSize: 16, lineHeight: 22, marginTop: 6 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 19, marginTop: 8 },
   err: { color: colors.danger, fontWeight: '700', marginTop: 10, fontSize: 14 },
+  ok: { color: colors.ok, fontWeight: '700', marginTop: 10, fontSize: 14 },
   big: { color: colors.ok, fontSize: 26, fontWeight: '900' },
   skip: { color: colors.muted, textAlign: 'center', marginTop: 22, fontWeight: '700', textDecorationLine: 'underline' },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: colors.card, marginTop: 10, borderWidth: 2, borderColor: 'transparent' },

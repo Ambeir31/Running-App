@@ -29,7 +29,7 @@ export function parseCallback(hash: string, expectedState: string | null): { tok
   if (!p.has('strava') && !p.has('strava_error')) return undefined;
   if (!expectedState || p.get('state') !== expectedState) return { error: 'De koppeling is verlopen of niet door jou gestart. Probeer opnieuw.' };
   const err = p.get('strava_error');
-  if (err) return { error: err === 'denied' ? 'Je hebt de toegang geweigerd bij Strava.' : err === 'scope' ? 'Geef de app toegang tot je activiteiten (vinkje bij Strava).' : 'Strava gaf geen toegang. Probeer opnieuw.' };
+  if (err) return { error: err === 'denied' ? 'Je hebt de toegang geweigerd bij Strava.' : err === 'scope' ? 'Geef de app toegang tot je activiteiten (vinkje bij Strava).' : err === 'setup' ? 'Strava is nog niet ingesteld op de tussenserver. Gebruik “Zelf invullen” met je eigen Strava-sleutels.' : 'Strava gaf geen toegang. Probeer opnieuw.' };
   try {
     const b = p.get('strava')!.replace(/-/g, '+').replace(/_/g, '/');
     const t = JSON.parse(decodeURIComponent(escape(atob(b + '==='.slice((b.length + 3) % 4))))) as StravaTokens;
