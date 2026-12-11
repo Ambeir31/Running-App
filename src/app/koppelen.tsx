@@ -10,9 +10,10 @@ import { useLinks } from '@/integrations/useLinks';
 import { usePlan } from '@/state/PlanContext';
 import { Card, Heading, Kicker, Pill } from '@/ui/components';
 import { colors } from '@/ui/theme';
+import { IphonePaste } from '@/ui/settings/IphoneAgenda';
 import { CopyBox, Do, OpenButton, PasteField } from '@/ui/wizard/parts';
 
-const TITLE: Record<LinkKind, string> = { strava: 'Garmin via Strava', google: 'Google Agenda', outlook: 'Outlook-agenda', bestand: 'Andere agenda' };
+const TITLE: Record<LinkKind, string> = { strava: 'Garmin via Strava', iphone: 'iPhone-agenda', google: 'Google Agenda', outlook: 'Outlook-agenda', bestand: 'Andere agenda' };
 const web = Platform.OS === 'web';
 
 /**
@@ -51,7 +52,7 @@ export default function Koppelen() {
   }
 
   const kind = kinds[idx];
-  const linked = kind === 'strava' ? !!strava : kind === 'google' ? !!agenda?.linked?.google : kind === 'outlook' ? !!agenda?.linked?.outlook : !!agenda?.events.some((e) => !e.src || e.src === 'file' || e.src === 'url');
+  const linked = kind === 'strava' ? !!strava : kind === 'iphone' ? !!agenda?.linked?.iphone && step === 0 : kind === 'google' ? !!agenda?.linked?.google : kind === 'outlook' ? !!agenda?.linked?.outlook : !!agenda?.events.some((e) => !e.src || e.src === 'file' || e.src === 'url');
   const last = idx === kinds.length - 1;
   const nextKind = () => { if (last) close(); else { setIdx(idx + 1); setStep(0); } };
   const back = `/koppelen?wat=${kinds.join(',')}&i=${idx}&na=${encodeURIComponent(after)}`;
@@ -62,10 +63,12 @@ export default function Koppelen() {
       {linked ? (
         <Card style={{ marginTop: 12 }}>
           <Text style={s.big}>✓ Gekoppeld</Text>
-          <Text style={s.muted}>{kind === 'strava' ? 'Je loopjes komen nu vanzelf binnen: elke keer dat je de app opent (hoogstens om de 3 uur) haalt ze nieuwe runs op en vinkt ze je trainingen af.' : 'Je afspraken staan in de app. Trainingen die botsen met je agenda worden automatisch verplaatst.'}</Text>
+          <Text style={s.muted}>{kind === 'iphone' ? 'Je afspraken staan in de app. Trainingen die botsen met je agenda worden automatisch verplaatst. Bijwerken: voer de opdracht opnieuw uit en tik in Instellingen › Agenda op “Werk iPhone-agenda bij”.' : kind === 'strava' ? 'Je loopjes komen nu vanzelf binnen: elke keer dat je de app opent (hoogstens om de 3 uur) haalt ze nieuwe runs op en vinkt ze je trainingen af.' : 'Je afspraken staan in de app. Trainingen die botsen met je agenda worden automatisch verplaatst.'}</Text>
           <Pill solid label={last ? 'Klaar' : `Volgende: ${TITLE[kinds[idx + 1]]}`} style={{ marginTop: 14 }} onPress={nextKind} />
+          {kind === 'iphone' && <Pill label="Toon de stappen opnieuw" style={{ marginTop: 8 }} onPress={() => setStep(1)} />}
         </Card>
       ) : kind === 'strava' ? <StravaSteps {...props} />
+        : kind === 'iphone' ? <IphoneSteps {...props} />
         : kind === 'google' ? <GoogleSteps {...props} />
         : kind === 'outlook' ? <OutlookSteps {...props} />
         : <FileSteps done={nextKind} />}
@@ -295,10 +298,69 @@ function OutlookSteps({ cfg, setCfg, step, setStep, back }: StepProps) {
   ]} />;
 }
 
+const SHORTCUT_NAME = 'Agenda naar Running Coach';
+
+/**
+ * iPhone calendars: a web app cannot read them, but the built-in Shortcuts app can. The person builds a
+ * small shortcut once (find events → one line per event → copy); the app reads that from the clipboard.
+ */
+function IphoneSteps({ step, setStep, done }: StepProps) {
+  const s1 = Math.max(0, step - 1); // step 1 is used to reopen the steps when already linked
+  return <Steps step={s1} setStep={(n) => setStep(n + 1)} steps={[
+    {
+      title: 'Open Opdrachten', body: <>
+        <Do>Een webapp mag je iPhone-agenda niet zelf lezen. De app <Text style={{ fontWeight: '700' }}>Opdrachten</Text> (Shortcuts) van Apple kan dat wel. Je maakt er één keer een kleine opdracht die je afspraken doorgeeft. Dat duurt ongeveer 3 minuten.</Do>
+        <Do n={1}>Open de app Opdrachten op je iPhone. Vind je ze niet, installeer ze dan gratis.</Do>
+        <OpenButton label="Opdrachten in de App Store" url="https://apps.apple.com/app/id915249334" />
+        <Do n={2}>Tik rechtsboven op <Text style={{ fontWeight: '700' }}>+</Text> om een nieuwe opdracht te maken.</Do>
+        <Do n={3}>Tik bovenaan op de naam en noem ze:</Do>
+        <CopyBox label="Naam" value={SHORTCUT_NAME} />
+      </>,
+    },
+    {
+      title: 'Afspraken zoeken', body: <>
+        <Do n={1}>Tik op het zoekveld onderaan (“Zoek naar taken”) en typ <Text style={{ fontWeight: '700' }}>agenda</Text>.</Do>
+        <Do n={2}>Kies <Text style={{ fontWeight: '700' }}>Zoek agenda-activiteiten</Text> (in het Engels: Find Calendar Events).</Do>
+        <Do n={3}>Tik op <Text style={{ fontWeight: '700' }}>Voeg filter toe</Text>. Zet het filter op: Begindatum · ligt in de volgende · <Text style={{ fontWeight: '700' }}>120 dagen</Text>.</Do>
+        <Text style={s.muted}>Staat er al een filter op één agenda? Tik erop en kies alle agenda’s, of verwijder dat filter.</Text>
+      </>,
+    },
+    {
+      title: 'Eén regel per afspraak', body: <>
+        <Do n={1}>Zoek <Text style={{ fontWeight: '700' }}>Herhaal met elk</Text> (Repeat with Each) en tik erop. Het komt onder de vorige taak.</Do>
+        <Do n={2}>Zoek <Text style={{ fontWeight: '700' }}>Tekst</Text> (Text) en sleep het tussen “Herhaal met elk” en “Einde herhaling”.</Do>
+        <Do n={3}>Tik in het tekstvak. Boven je toetsenbord staat <Text style={{ fontWeight: '700' }}>Herhaalitem</Text>: tik erop, tik dan op het blauwe woord en kies <Text style={{ fontWeight: '700' }}>Begindatum</Text>.</Do>
+        <Do n={4}>Typ een spatie, een verticale streep en weer een spatie: <Text style={{ fontWeight: '700' }}> | </Text> (of kopieer hieronder en plak).</Do>
+        <Do n={5}>Voeg opnieuw Herhaalitem toe en kies <Text style={{ fontWeight: '700' }}>Einddatum</Text>. Typ weer <Text style={{ fontWeight: '700' }}> | </Text></Do>
+        <Do n={6}>Voeg nog eens Herhaalitem toe en kies <Text style={{ fontWeight: '700' }}>Titel</Text>.</Do>
+        <Text style={s.muted}>Het tekstvak ziet er dan zo uit: Begindatum | Einddatum | Titel. De verticale streep vind je op het toetsenbord bij 123 › #+=. Het datumformaat mag je laten zoals het is.</Text>
+        <CopyBox label="Scheidingsteken" value=" | " />
+      </>,
+    },
+    {
+      title: 'Naar het klembord', body: <>
+        <Do n={1}>Zoek <Text style={{ fontWeight: '700' }}>Kopieer naar klembord</Text> (Copy to Clipboard) en zet het helemaal onderaan, onder “Einde herhaling”.</Do>
+        <Do n={2}>Er moet <Text style={{ fontWeight: '700' }}>Herhaalresultaten</Text> in staan. Staat er iets anders, tik erop en kies Herhaalresultaten.</Do>
+        <Do n={3}>Tik op <Text style={{ fontWeight: '700' }}>Gereed</Text>.</Do>
+        <Text style={s.muted}>Je opdracht heeft nu 4 blokken: Zoek agenda-activiteiten · Herhaal met elk · Tekst · Einde herhaling · Kopieer naar klembord.</Text>
+      </>,
+    },
+    {
+      title: 'Uitvoeren en plakken', next: false, body: <>
+        <Do n={1}>Tik in Opdrachten op je opdracht “{SHORTCUT_NAME}”. De eerste keer vraagt je iPhone toegang tot je agenda: kies <Text style={{ fontWeight: '700' }}>Sta toe</Text>.</Do>
+        <Do n={2}>Kom terug naar deze app en tik op de knop. Verschijnt er een knopje “Plak”, tik daar dan op.</Do>
+        <IphonePaste onDone={() => setTimeout(done, 1500)} />
+        <Text style={s.muted}>Je afspraken blijven op dit toestel. De app bewaart enkel titel en uur.</Text>
+        <Text style={s.muted}>Bijwerken: voer de opdracht opnieuw uit (bv. elke zondag) en tik in Instellingen › Agenda op “Werk iPhone-agenda bij”. Tip: zet de opdracht op je beginscherm via het deel-icoon › Zet op beginscherm.</Text>
+      </>,
+    },
+  ]} />;
+}
+
 function FileSteps({ done }: { done: () => void }) {
   return (
     <Card style={{ marginTop: 12 }}>
-      <Do n={1}>iCloud, Outlook.com en de meeste agenda’s kunnen een agenda-link of een bestand (.ics) maken.</Do>
+      <Do n={1}>Outlook.com en de meeste agenda’s kunnen een agenda-link of een bestand (.ics) maken.</Do>
       <Do n={2}>Bij Agenda zie je per agenda-app waar je dat vindt. Kies daar een bestand of plak de link.</Do>
       <Pill solid label="Open Agenda" style={{ marginTop: 14 }} onPress={() => router.push('/settings/agenda')} />
       <Pill label="Klaar, volgende" style={{ marginTop: 8 }} onPress={done} />
@@ -312,9 +374,9 @@ function Shell({ title, kicker, onClose, children }: { title: string; kicker: st
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Kicker>{kicker}</Kicker>
-          <Text onPress={onClose} accessibilityRole="button" style={{ color: colors.accent, fontWeight: '700', fontSize: 15 }}>Sluiten</Text>
+          <Text onPress={onClose} accessibilityRole="button" style={{ color: colors.text, fontWeight: '600', fontSize: 15, textDecorationLine: 'underline' }}>Sluiten</Text>
         </View>
-        <Heading size={42}>{title}</Heading>
+        <Heading size={34}>{title}</Heading>
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -333,5 +395,5 @@ const s = StyleSheet.create({
   check: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   dots: { flexDirection: 'row', gap: 6, marginTop: 14 },
   dot: { flex: 1, height: 5, borderRadius: 3, backgroundColor: colors.cardAlt },
-  stepLabel: { color: colors.muted, fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 12 },
+  stepLabel: { color: colors.muted, fontSize: 13, fontWeight: '500', marginTop: 12 },
 });

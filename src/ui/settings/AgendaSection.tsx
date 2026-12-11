@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { Agenda, blocks, dayCapacity, mergeSource, toIcs } from '@/domain/agenda';
@@ -10,6 +11,7 @@ import { usePlan } from '@/state/PlanContext';
 import { Card, Pill } from '@/ui/components';
 import { colors } from '@/ui/theme';
 import { Label, st } from './common';
+import { IphonePaste } from './IphoneAgenda';
 
 const FROMS = ['05:00', '06:00', '07:00', '08:00'];
 const TOS = ['20:00', '21:30', '23:00'];
@@ -78,14 +80,21 @@ export function AgendaSection() {
         </Card>
       )}
 
+      <Label>iPhone-agenda</Label>
+      <Card>
+        <Text style={[st.line, { fontWeight: '800' }]}>{agenda?.linked?.iphone ? '✓ Gekoppeld via Opdrachten' : 'Alle agenda’s op je iPhone'}</Text>
+        {!agenda?.linked?.iphone && <Text style={st.muted}>iCloud, werk, Google: alles wat in de Agenda-app van je iPhone staat. Eén keer instellen met de app Opdrachten (± 3 minuten).</Text>}
+        {agenda?.linked?.iphone ? <IphonePaste onDone={() => setMsg('')} /> : <Pill solid label="Koppel mijn iPhone-agenda" style={{ marginTop: 10 }} onPress={() => router.push(`/koppelen?wat=iphone&na=${encodeURIComponent('/settings/agenda')}`)} />}
+        {agenda?.linked?.iphone && <Text onPress={() => router.push(`/koppelen?wat=iphone&i=0&na=${encodeURIComponent('/settings/agenda')}`)} accessibilityRole="button" style={[st.muted, { textDecorationLine: 'underline', marginTop: 10 }]}>Hoe werkt het ook alweer?</Text>}
+      </Card>
+
       <Label>Agenda importeren</Label>
-      <Pill solid={!agenda} label={busy ? 'Bezig…' : agenda ? 'Nieuw bestand importeren' : 'Kies je agenda-bestand (.ics of .zip)'} onPress={busy ? () => {} : fromFile} />
+      <Pill label={busy ? 'Bezig…' : agenda ? 'Nieuw bestand importeren' : 'Kies je agenda-bestand (.ics of .zip)'} onPress={busy ? () => {} : fromFile} />
       <Card style={{ marginTop: 10 }}>
         <Text style={[st.line, { fontWeight: '800' }]}>Zo exporteer je je agenda</Text>
         <Text style={st.line}>Google Agenda (computer): Instellingen ⚙ › Importeren en exporteren › Exporteren. Je krijgt een .zip: kies die hier.</Text>
         <Text style={st.line}>Outlook: Agenda › Delen of Publiceren, of open de agenda en kies Opslaan als (.ics).</Text>
         <Text style={st.line}>Apple Agenda (Mac): Archief › Exporteer › Exporteer.</Text>
-        <Text style={st.muted}>Een rechtstreekse koppeling met de agenda van je iPhone kan een webapp niet maken. Daarom via een export of link.</Text>
       </Card>
 
       <Label>Of via een agendalink (iCal)</Label>

@@ -9,6 +9,7 @@ import { usePlan } from '@/state/PlanContext';
 import { Card, Pill } from '@/ui/components';
 import { colors } from '@/ui/theme';
 import { Label, st } from './common';
+import { IphonePaste } from './IphoneAgenda';
 
 const since = (ms?: number) => (ms ? new Date(ms).toLocaleString('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'nog niet');
 const wizard = (wat: string) => router.push(`/koppelen?wat=${wat}&na=${encodeURIComponent('/settings/koppelingen')}`);
@@ -51,7 +52,17 @@ export function LinksSection() {
 
       <Label>Agenda</Label>
       <Card>
-        <Text style={[st.line, { fontWeight: '800' }]}>Google Agenda {agenda?.linked?.google ? `· ✓ ${prettyDate(agenda.linked.google)}` : ''}</Text>
+        <Text style={[st.line, { fontWeight: '800' }]}>iPhone-agenda {agenda?.linked?.iphone ? `· ✓ ${prettyDate(agenda.linked.iphone)}` : ''}</Text>
+        {agenda?.linked?.iphone ? <>
+          <IphonePaste />
+          <Pill label="Hoe werkt het ook alweer?" style={{ marginTop: 8 }} onPress={() => wizard('iphone')} />
+          <Pill label="Ontkoppel" style={{ marginTop: 8 }} onPress={() => { links.unlink('iphone'); setMsg('iPhone-agenda losgekoppeld.'); }} />
+        </> : <>
+          <Text style={st.muted}>Alle agenda’s op je iPhone (iCloud, werk, Google…), via de app Opdrachten.</Text>
+          <Pill solid label="Koppel iPhone-agenda" style={{ marginTop: 8 }} onPress={() => wizard('iphone')} />
+        </>}
+
+        <Text style={[st.line, { fontWeight: '800', marginTop: 16 }]}>Google Agenda {agenda?.linked?.google ? `· ✓ ${prettyDate(agenda.linked.google)}` : ''}</Text>
         {agenda?.linked?.google ? <>
           <Pill solid label={busy ? 'Bezig…' : 'Vernieuw'} style={{ marginTop: 8 }} onPress={busy ? undefined : google} />
           <Pill label="Ontkoppel" style={{ marginTop: 8 }} onPress={() => { links.unlink('google'); setMsg('Google Agenda losgekoppeld.'); }} />
@@ -63,7 +74,7 @@ export function LinksSection() {
           <Pill label="Ontkoppel" style={{ marginTop: 8 }} onPress={() => { links.unlink('outlook'); setMsg('Outlook losgekoppeld.'); }} />
         </> : <Pill solid label="Koppel Outlook" style={{ marginTop: 8 }} onPress={() => wizard('outlook')} />}
 
-        <Text style={[st.line, { fontWeight: '800', marginTop: 16 }]}>iCloud of een andere agenda</Text>
+        <Text style={[st.line, { fontWeight: '800', marginTop: 16 }]}>Een andere agenda</Text>
         <Pill label="Agenda-link of bestand" style={{ marginTop: 8 }} onPress={() => router.push('/settings/agenda')} />
         <Text style={st.muted}>Google geeft telkens een uur toegang: tik op Vernieuw als je agenda veranderde.</Text>
       </Card>

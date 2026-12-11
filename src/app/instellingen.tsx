@@ -26,7 +26,7 @@ export default function Instellingen() {
         <ScreenHeader kicker="Alles op één plek" title="Instellingen" />
 
         <Label>Koppelingen</Label>
-        <SettingRow icon={ic('link')} title="Apps koppelen" value={linksSummary(!!strava, !!agenda?.linked?.google, !!agenda?.linked?.outlook)} onPress={() => open('koppelingen')} />
+        <SettingRow icon={ic('link')} title="Apps koppelen" value={linksSummary(!!strava, !!agenda?.linked?.google, !!agenda?.linked?.outlook, !!agenda?.linked?.iphone)} onPress={() => open('koppelingen')} />
         <SettingRow icon={ic('sparkle')} title="AI-coach" value={ai ? 'Eén knop: nakijken en aanpassen' : 'Via kopiëren en plakken'} onPress={() => open('ai')} />
 
         <Label>Mijn schema</Label>

@@ -12,7 +12,7 @@ export interface AgendaEvent {
   busy: boolean;
   title: string;
   /** Where it came from: an imported file/link, Google or Outlook (a refresh replaces only its own). */
-  src?: 'file' | 'url' | 'google' | 'outlook';
+  src?: 'file' | 'url' | 'google' | 'outlook' | 'iphone';
 }
 export interface Agenda {
   events: AgendaEvent[];
@@ -24,9 +24,9 @@ export interface Agenda {
   auto?: boolean;
   /** Preferred moment for the suggested time (default evening). */
   prefer?: 'ochtend' | 'middag' | 'avond';
-  source: 'file' | 'url' | 'google' | 'outlook'; url?: string; importedAt: string;
+  source: 'file' | 'url' | 'google' | 'outlook' | 'iphone'; url?: string; importedAt: string;
   /** Connected calendars and when they were last read. */
-  linked?: { google?: string; outlook?: string };
+  linked?: { google?: string; outlook?: string; iphone?: string };
 }
 export interface Slot { from: number; to: number } // minutes after midnight
 
@@ -284,6 +284,6 @@ export function mergeSource(a: Agenda | undefined, src: NonNullable<AgendaEvent[
     events: [...keep, ...events.map((e) => ({ ...e, src }))].sort((x, y) => x.start.localeCompare(y.start)),
     window: a?.window ?? DEFAULT_WINDOW, blockAllDay: a?.blockAllDay ?? {}, auto: a?.auto ?? true, prefer: a?.prefer,
     source: src, url: a?.url, importedAt: today,
-    linked: { ...(a?.linked ?? {}), ...(src === 'google' || src === 'outlook' ? { [src]: today } : {}) },
+    linked: { ...(a?.linked ?? {}), ...(src === 'google' || src === 'outlook' || src === 'iphone' ? { [src]: today } : {}) },
   };
 }

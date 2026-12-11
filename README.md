@@ -82,6 +82,18 @@ Vijf tabbladen in een zwevende balk onderaan: **Home · Schema · Kaart · Coach
 
 **Uiterlijk** (Instellingen › Uiterlijk): licht, donker of automatisch (volgt je iPhone), en één van 8 accentkleuren. Dit wordt per profiel bewaard, zodat iedereen meteen ziet wiens schema openstaat.
 
+### iPhone-agenda (via de app Opdrachten)
+
+Een webapp mag de agenda van je iPhone niet zelf lezen. De app **Opdrachten** (Shortcuts) van Apple kan dat wel, voor alle agenda's die in de Agenda-app staan (iCloud, werk, Google, …). Eén keer instellen, ± 3 minuten; de app begeleidt je: **⚙ Instellingen › Agenda › Koppel mijn iPhone-agenda**.
+
+1. Opdrachten › **+** › noem de opdracht *Agenda naar Running Coach*.
+2. Taak **Zoek agenda-activiteiten** (Find Calendar Events), filter: Begindatum ligt in de volgende 120 dagen.
+3. **Herhaal met elk** met daarin een **Tekst**: `Begindatum | Einddatum | Titel` (via Herhaalitem).
+4. Onderaan **Kopieer naar klembord** (Herhaalresultaten). Gereed.
+5. Voer de opdracht uit (de eerste keer: *Sta toe*), open de app en tik op **Plak mijn iPhone-agenda**.
+
+Bijwerken: voer de opdracht opnieuw uit en tik op *Werk iPhone-agenda bij*. Na een week toont Instellingen een herinnering. Alleen titel en uur worden bewaard, op dit toestel.
+
 ## Meerdere personen
 Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegevens en doel in (welkomscherm) en krijgt een eigen schema. Alles staat lokaal in de browser van dat toestel: andermans doel wijzigt het jouwe nooit. Op één toestel kunnen meerdere profielen bestaan (profielknop rechtsboven › Profielen beheren). Er is geen account of synchronisatie: gebruik "Exporteer dit profiel" om gegevens naar een ander toestel te verhuizen of als back-up (wissen van browserdata wist het profiel).
 
@@ -155,4 +167,4 @@ Google toont bij het verbinden "Google heeft deze app niet geverifieerd". Voor j
 
 Een persoonlijk Microsoft-account heeft soms eerst een (gratis) Azure-directory nodig voor je apps kan registreren.
 
-Alle waarden kunnen ook rechtstreeks in de app ingevuld worden: Koppelingen › *Zelf invullen*. Een iCloud-agenda heeft geen koppeling voor webapps. Gebruik daarvoor Instellingen › Agenda (bestand of link).
+Alle waarden kunnen ook rechtstreeks in de app ingevuld worden: Koppelingen › *Zelf invullen*. Voor de agenda van je iPhone: zie hieronder.

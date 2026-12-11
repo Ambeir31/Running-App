@@ -53,12 +53,14 @@ export function levelSummary(a: Assessment | undefined, drift: string[]): string
 
 /** The agenda row: imported or not, and how many trainings it moved. */
 export function agendaSummary(a: Agenda | undefined, moved: number): string {
-  if (!a) return 'Importeer je agenda: trainingen passen zich aan je afspraken aan';
+  if (!a) return 'Koppel je iPhone-agenda: trainingen passen zich aan je afspraken aan';
+  const old = !!a.linked?.iphone && (Date.now() - Date.parse(a.linked.iphone)) / 86400000 > 7;
+  if (old) return `iPhone-agenda ouder dan een week: werk ze bij · ${a.events.length} afspraken`;
   return [`${a.events.length} afspraken`, a.auto === false ? 'enkel tonen' : `${moved} ${moved === 1 ? 'training' : 'trainingen'} verplaatst`, `${a.window.from}–${a.window.to}`].join(' · ');
 }
 
 /** The connections row: what is linked. */
-export function linksSummary(strava: boolean, google: boolean, outlook: boolean): string {
-  const on = [strava && 'Strava (Garmin)', google && 'Google Agenda', outlook && 'Outlook'].filter(Boolean);
+export function linksSummary(strava: boolean, google: boolean, outlook: boolean, iphone = false): string {
+  const on = [strava && 'Strava (Garmin)', iphone && 'iPhone-agenda', google && 'Google Agenda', outlook && 'Outlook'].filter(Boolean);
   return on.length ? `Gekoppeld: ${on.join(', ')}` : 'Koppel Strava (voor je Garmin) en je agenda';
 }

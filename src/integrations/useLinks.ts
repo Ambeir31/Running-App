@@ -54,7 +54,7 @@ export function useLinks() {
       };
     }
   };
-  const unlink = (src: 'google' | 'outlook') => {
+  const unlink = (src: 'google' | 'outlook' | 'iphone') => {
     if (!agenda) return;
     const next = mergeSource(agenda, src, [], today);
     const linked = { ...(next.linked ?? {}) }; delete linked[src];
