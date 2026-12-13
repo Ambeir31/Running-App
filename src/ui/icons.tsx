@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Animated, Platform, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useResolve } from './ThemeContext';
 
@@ -6,9 +7,16 @@ export type IconName =
   | 'home' | 'today' | 'plan' | 'calendar' | 'progress' | 'goal' | 'settings' | 'coach'
   | 'back' | 'close' | 'chevron' | 'arrow' | 'check' | 'route' | 'clock' | 'heart' | 'flag' | 'pulse' | 'plus' | 'sun' | 'moon' | 'link' | 'user' | 'sparkle';
 
-/** Thin line icons (1.7 px), drawn in the given colour. Accepts theme colours (`colors.x`). */
-export const TabIcon = ({ name, color: raw, size = 22, stroke = 1.7 }: { name: IconName; color: string; size?: number; stroke?: number }) => {
+export type Weight = '300' | '400' | '500' | '600' | '700';
+/** Line width per text weight: an icon next to text gets the stroke that matches that text. */
+export const STROKE: Record<Weight, number> = { '300': 1.35, '400': 1.55, '500': 1.75, '600': 2, '700': 2.25 };
+
+type IconProps = { name: IconName; color: string; size?: number; stroke?: number; weight?: Weight };
+
+/** Line icons, drawn in the given colour. Pass `weight` = the font weight of the text next to it. Accepts theme colours (`colors.x`). */
+export const TabIcon = ({ name, color: raw, size = 22, stroke, weight = '500' }: IconProps) => {
   const color = useResolve()(raw);
+  stroke ??= STROKE[weight];
   const p = { stroke: color, strokeWidth: stroke, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   const dot = (cx: number, cy: number, r = 1.1) => <Circle cx={cx} cy={cy} r={r} fill={color} stroke="none" />;
   return (
@@ -42,3 +50,30 @@ export const TabIcon = ({ name, color: raw, size = 22, stroke = 1.7 }: { name: I
 };
 
 export const Icon = TabIcon;
+
+const web = Platform.OS === 'web';
+/**
+ * An icon that changes (e.g. arrow → check): the outgoing icon fades out while it blurs (blur 4px),
+ * the new one fades in sharp.
+ */
+export function SwapIcon(props: IconProps) {
+  const { name, size = 22 } = props;
+  const [cur, setCur] = useState(name);
+  const [prev, setPrev] = useState<IconName | null>(null);
+  const [t] = useState(() => new Animated.Value(1));
+  if (name !== cur) { setPrev(cur); setCur(name); } // derive during render, animate below
+  useEffect(() => {
+    if (!prev) return;
+    t.setValue(0);
+    const a = Animated.timing(t, { toValue: 1, duration: 240, useNativeDriver: !web });
+    a.start(({ finished }) => finished && setPrev(null));
+    return () => a.stop();
+  }, [cur, prev, t]);
+  const out = { opacity: t.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), ...(web ? { filter: t.interpolate({ inputRange: [0, 1], outputRange: ['blur(0px)', 'blur(4px)'] }) } : {}) };
+  return (
+    <View style={{ width: size, height: size }}>
+      {prev && <Animated.View style={[{ position: 'absolute' }, out as object]}><TabIcon {...props} name={prev} /></Animated.View>}
+      <Animated.View style={{ position: 'absolute', opacity: prev ? t : 1 }}><TabIcon {...props} name={cur} /></Animated.View>
+    </View>
+  );
+}

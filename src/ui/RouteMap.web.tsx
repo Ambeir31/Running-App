@@ -136,7 +136,7 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
   }, [start, markers, accent]);
 
   const dk = !!STYLES[styleIdx].dark;
-  const btn: React.CSSProperties = { background: dk ? 'rgba(20,25,23,.72)' : 'rgba(255,255,255,.78)', color: dk ? '#F2F5F3' : '#101815', border: `1px solid ${dk ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)'}`, borderRadius: 999, padding: '9px 14px', font: '600 13px -apple-system, system-ui, sans-serif', cursor: 'pointer', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as React.CSSProperties;
+  const btn: React.CSSProperties = { background: dk ? 'rgba(20,25,23,.72)' : 'rgba(255,255,255,.78)', color: dk ? '#F2F5F3' : '#101815', border: `1px solid ${dk ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)'}`, borderRadius: 999, padding: '9px 14px', font: '600 13px -apple-system, system-ui, sans-serif', cursor: 'pointer', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as React.CSSProperties;
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       <div ref={box} style={{ position: 'absolute', inset: 0, background: dk ? '#0A0D0C' : '#E8ECEA' }} />

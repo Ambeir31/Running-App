@@ -17,7 +17,7 @@ export default function Instellingen() {
   const [ai, setAi] = useState(false);
   useEffect(() => { loadConfig().then((c) => setAi(!!c.claudeKey)); }, []);
   const open = (section: string) => router.push(`/settings/${section}`);
-  const ic = (n: IconName) => <TabIcon name={n} color={colors.text} size={19} />;
+  const ic = (n: IconName) => <TabIcon name={n} color={colors.text} size={19} weight="600" />;
   const modeLabel = { auto: 'Volgt iPhone', light: 'Licht', dark: 'Donker' }[appearance?.mode ?? 'auto'];
   const accentName = ACCENTS.find((a) => a.id === appearance?.accent)?.name ?? ACCENTS[0].name;
   return (

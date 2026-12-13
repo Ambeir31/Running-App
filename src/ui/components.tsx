@@ -1,6 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { colors, radius } from './theme';
+import { Platform, Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { colors, gradient, radius } from './theme';
 
 /**
  * Page or card title. Sentence case, tight letter spacing. `light` puts a thin lead-in before the bold part,
@@ -20,7 +20,7 @@ export const Kicker = ({ children, color, style }: { children: React.ReactNode; 
 
 /** Rounded block with a hairline edge. `dark` is the deep hero surface. */
 export const Card = ({ children, style, dark }: { children: React.ReactNode; style?: ViewStyle; dark?: boolean }) => (
-  <View style={[s.card, dark ? { backgroundColor: colors.hero, borderColor: colors.hero } : null, style]}>{children}</View>
+  <View style={[s.card, dark ? { backgroundColor: colors.hero, borderColor: colors.heroLine } : null, style]}>{children}</View>
 );
 
 export const Chip = ({ label, tone = 'light' }: { label: string; tone?: 'light' | 'dark' | 'lime' | 'warn' | 'ok' | 'accent' }) => {
@@ -38,7 +38,7 @@ export const Pill = ({ label, onPress, active, solid, onDark, light, style, disa
   const filled = active || solid;
   const bg = filled ? colors.accent : light ? colors.onHero : onDark ? colors.heroFill : colors.surface;
   const fg = filled ? colors.onAccent : light ? '#101815' : onDark ? colors.onHero : colors.text;
-  const edge = filled ? colors.accent : light ? colors.onHero : onDark ? colors.heroLine : colors.line;
+  const edge = filled || light ? 'transparent' : onDark ? colors.heroLine : colors.line;
   return (
     <Pressable
       onPress={onPress}
@@ -74,7 +74,9 @@ export const Stat = ({ label, value, dark }: { label: string; value: string; dar
 
 export const Bar = ({ value, max = 1, color = colors.accent, track = colors.card, height = 6 }: { value: number; max?: number; color?: string; track?: string; height?: number }) => (
   <View style={{ height, backgroundColor: track, borderRadius: height, overflow: 'hidden' }}>
-    <View style={{ width: `${Math.max(0, Math.min(1, max > 0 ? value / max : 0)) * 100}%`, height, backgroundColor: color, borderRadius: height }} />
+    <View style={[{ width: `${Math.max(0, Math.min(1, max > 0 ? value / max : 0)) * 100}%`, height, backgroundColor: color, borderRadius: height },
+      // Web: a soft sheen from a lighter tint to the colour, interpolated in OKLCH so it never turns grey.
+      Platform.OS === 'web' ? ({ backgroundImage: gradient(90, `color-mix(in oklch, ${color}, white 35%)`, color) } as object) : null]} />
   </View>
 );
 

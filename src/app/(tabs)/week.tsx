@@ -13,7 +13,7 @@ import { TabIcon } from '@/ui/icons';
 import { TAB_SPACE } from '@/ui/TabBar';
 import { Dropdown } from '@/ui/Dropdown';
 import { More, MoreText } from '@/ui/More';
-import { colors, shadow } from '@/ui/theme';
+import { colors, nested, shadow } from '@/ui/theme';
 
 type Mode = 'maand' | 'week' | 'dag';
 type ViewRef = React.ComponentRef<typeof View>;
@@ -277,7 +277,7 @@ const s = StyleSheet.create({
   cell: { flex: 1, minHeight: 76, backgroundColor: colors.surface, borderRadius: 14, padding: 4, gap: 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   todayCell: { borderWidth: 1.5, borderColor: colors.accent },
   num: { fontSize: 12, fontWeight: '600', color: colors.text, marginLeft: 2 },
-  dot: { borderRadius: 6, paddingHorizontal: 3, paddingVertical: 1 },
+  dot: { borderRadius: nested(14, 4), paddingHorizontal: 3, paddingVertical: 1 },
   dotTxt: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
   allowOk: { backgroundColor: colors.okSoft, borderWidth: 1.5, borderColor: colors.ok },
   allowTight: { backgroundColor: colors.warnSoft, borderWidth: 1.5, borderColor: colors.warn },
@@ -286,13 +286,13 @@ const s = StyleSheet.create({
   weekRow: { flexDirection: 'row', gap: 10, paddingVertical: 4, borderRadius: 26, marginTop: 6, minHeight: 64 },
   todayRow: {},
   cap: { width: 50, borderRadius: 999, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
-  capToday: { backgroundColor: colors.text, borderColor: colors.text },
+  capToday: { backgroundColor: colors.text, borderColor: 'transparent' },
   wdBig: { color: colors.muted, fontSize: 12, fontWeight: '500' },
   numBig: { color: colors.text, fontSize: 19, fontWeight: '600', marginTop: 1 },
   wCard: { backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  ghost: { position: 'absolute', width: 170, backgroundColor: colors.surface, borderRadius: 18, padding: 12, borderWidth: 2, opacity: 0.96 },
+  ghost: { position: 'absolute', width: 170, backgroundColor: colors.raised, borderRadius: 18, padding: 12, borderWidth: 2, opacity: 0.96 },
   toast: { position: 'absolute', left: 24, right: 24, bottom: TAB_SPACE - 10, backgroundColor: colors.text, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
-  sheet: { position: 'absolute', left: 12, right: 12, bottom: TAB_SPACE - 14, backgroundColor: colors.surface, borderRadius: 30, padding: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  sheet: { position: 'absolute', left: 12, right: 12, bottom: TAB_SPACE - 14, backgroundColor: colors.raised, borderRadius: 30, padding: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   sheetTitle: { color: colors.text, fontSize: 18, fontWeight: '600', letterSpacing: -0.3 },
   act: { flex: 1, paddingVertical: 10 },
 });

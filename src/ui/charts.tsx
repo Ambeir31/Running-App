@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { colors } from './theme';
+import { colors, oklch } from './theme';
 import { useResolve } from './ThemeContext';
 
 export const Ring = ({ value, size = 96, stroke = 8, color = colors.accent, track = colors.card, children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: React.ReactNode }) => {
@@ -43,11 +43,12 @@ export const Bars = ({ data, height = 110, color = colors.accent, hi = colors.hi
 };
 
 export const ZONES = [
-  { key: 'z1', label: 'Z1', name: 'Herstel', color: '#CFE5D8' },
-  { key: 'z2', label: 'Z2', name: 'Rustig', color: '#8CC7A5' },
-  { key: 'z3', label: 'Z3', name: 'Stevig', color: '#4F9E78' },
-  { key: 'z4', label: 'Z4', name: 'Drempel', color: '#1E5A44' },
-  { key: 'z5', label: 'Z5', name: 'Maximaal', color: '#0A2A20' },
+  // Sequential ramp in OKLCH: equal steps in perceived lightness, one hue.
+  { key: 'z1', label: 'Z1', name: 'Herstel', color: oklch(0.9, 0.04, 158) },
+  { key: 'z2', label: 'Z2', name: 'Rustig', color: oklch(0.77, 0.08, 158) },
+  { key: 'z3', label: 'Z3', name: 'Stevig', color: oklch(0.63, 0.1, 158) },
+  { key: 'z4', label: 'Z4', name: 'Drempel', color: oklch(0.47, 0.085, 158) },
+  { key: 'z5', label: 'Z5', name: 'Maximaal', color: oklch(0.3, 0.05, 158) },
 ] as const;
 
 /** Heart-rate zone strip with the training's zone range highlighted. */

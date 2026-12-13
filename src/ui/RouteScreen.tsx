@@ -11,7 +11,7 @@ import { findTracks, Track, trackWorkout } from '@/routes/track';
 import { DEFAULT_PREFS, LatLon, RoutePrefs, RouteResult } from '@/routes/types';
 import { TabIcon } from './icons';
 import RouteMap from './RouteMap';
-import { colors, neonOf } from './theme';
+import { colors, neonOf, nested } from './theme';
 import { useTheme } from './ThemeContext';
 
 const BUILD = (process.env.EXPO_PUBLIC_BUILD ?? 'dev').slice(0, 7);
@@ -199,7 +199,7 @@ const s = StyleSheet.create({
   roundText: { fontSize: 30, lineHeight: 34, color: colors.text, marginTop: -3 },
   titlePill: { backgroundColor: colors.glass, borderRadius: 999, paddingVertical: 11, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, ...({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as object) },
   titleText: { color: colors.text, fontWeight: '600', fontSize: 14 },
-  sheet: { position: 'absolute', left: 8, right: 8, bottom: 8, backgroundColor: colors.surface, borderRadius: 30, paddingHorizontal: 16, paddingTop: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 24, elevation: 12 },
+  sheet: { position: 'absolute', left: 8, right: 8, bottom: 8, backgroundColor: colors.raised, borderRadius: 30, paddingHorizontal: 16, paddingTop: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 24, elevation: 12 },
   handle: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: colors.line, marginBottom: 8 },
   distRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   step: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
@@ -208,7 +208,7 @@ const s = StyleSheet.create({
   kmInput: { minWidth: 30, maxWidth: 70, textAlign: 'right', padding: 0, borderBottomWidth: 1, borderBottomColor: colors.line, ...({ outlineStyle: 'none' } as object) },
   kmUnit: { fontSize: 20, color: colors.muted, fontWeight: '500' },
   cards: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  card: { flex: 1, minHeight: 84, backgroundColor: colors.card, borderRadius: 20, padding: 12, borderWidth: 1.5, borderColor: 'transparent' },
+  card: { flex: 1, minHeight: 84, backgroundColor: colors.card, borderRadius: nested(30, 16), padding: 12, borderWidth: 1.5, borderColor: 'transparent' },
   bar: { height: 5, borderRadius: 3, marginBottom: 6 },
   cardName: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   cardKm: { color: colors.text, fontSize: 21, fontWeight: '300', letterSpacing: -0.5 },
@@ -226,7 +226,7 @@ const s = StyleSheet.create({
   settingsToggle: { alignItems: 'center', paddingVertical: 10 },
   settingsToggleText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   segment: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 20, padding: 3 },
-  seg: { flex: 1, paddingVertical: 9, borderRadius: 17, alignItems: 'center' },
+  seg: { flex: 1, paddingVertical: 9, borderRadius: nested(20, 3), alignItems: 'center' },
   segOn: { backgroundColor: colors.text },
   segText: { color: colors.text, fontWeight: '600' },
   segTextOn: { color: colors.bg },

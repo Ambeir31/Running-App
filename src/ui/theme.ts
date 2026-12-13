@@ -3,24 +3,76 @@ import { Platform } from 'react-native';
 export type ThemeMode = 'light' | 'dark';
 export type ModeChoice = 'auto' | ThemeMode;
 
-/** The accent colours a profile can pick. `light` is used on light backgrounds, `dark` (brighter) in dark mode, `neon` for routes on the map. */
-export const ACCENTS = [
-  { id: 'groen', name: 'Groen', light: '#0F4D36', dark: '#4ADE9A', neon: '#39FF88' },
-  { id: 'petrol', name: 'Petrol', light: '#0E6B66', dark: '#2DD4BF', neon: '#1FFFE1' },
-  { id: 'blauw', name: 'Blauw', light: '#1D4ED8', dark: '#60A5FA', neon: '#33B5FF' },
-  { id: 'paars', name: 'Paars', light: '#6D28D9', dark: '#A78BFA', neon: '#C25BFF' },
-  { id: 'roze', name: 'Roze', light: '#BE185D', dark: '#F472B6', neon: '#FF2FD1' },
-  { id: 'rood', name: 'Rood', light: '#B42318', dark: '#F87171', neon: '#FF3B4E' },
-  { id: 'oranje', name: 'Oranje', light: '#C2410C', dark: '#FB923C', neon: '#FF8A00' },
-  { id: 'grafiet', name: 'Grafiet', light: '#1F2A27', dark: '#E5E9E7', neon: '#D6FF2E' },
+// ---------- OKLCH colour maths ----------
+// Palettes are built in OKLCH (perceptual lightness, chroma, hue) instead of HSL: two colours with the
+// same L really look equally light, whatever their hue. Values are converted to sRGB hex, so they work
+// in SVG, the map and native too.
+const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const enc = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+const hexRgb = (h: string) => { const n = parseInt(h.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgbHex = (c: number[]) => '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+function labToLinear(L: number, a: number, b: number) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+}
+function hexToLab(h: string) {
+  const [r, g, b] = hexRgb(h).map((v) => lin(v / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+const linToHex = (c: number[]) => rgbHex(c.map((v) => enc(Math.max(0, Math.min(1, v))) * 255));
+/** OKLCH → hex. Out-of-gamut colours keep their lightness and hue and lose chroma until they fit. */
+export function oklch(L: number, C: number, H: number): string {
+  let c = C;
+  for (let i = 0; i < 40; i++) {
+    const rad = (H * Math.PI) / 180;
+    const rgb = labToLinear(L, c * Math.cos(rad), c * Math.sin(rad));
+    if (rgb.every((v) => v >= -0.0005 && v <= 1.0005) || c < 0.001) return linToHex(rgb);
+    c *= 0.94;
+  }
+  return linToHex(labToLinear(L, 0, 0));
+}
+/** Same, with transparency (rgba, works everywhere). */
+export const oklcha = (L: number, C: number, H: number, alpha: number) => { const [r, g, b] = hexRgb(oklch(L, C, H)); return `rgba(${r},${g},${b},${alpha})`; };
+/** Lightness of a colour in OKLCH (0–1). */
+export const lightnessOf = (h: string) => hexToLab(h)[0];
+/** Mix colour a into b (t = share of a), in OKLab so the in-between stays clean instead of muddy. */
+export const mix = (a: string, b: string, t: number) => { const x = hexToLab(a), y = hexToLab(b); return linToHex(labToLinear(...(x.map((v, i) => v * t + y[i] * (1 - t)) as [number, number, number]))); };
+/** CSS gradient interpolated in OKLCH (web), so it does not turn grey in the middle. E.g. gradient(90, blue, orange). */
+export const gradient = (deg: number, ...stops: string[]) => `linear-gradient(${deg}deg in oklch, ${stops.join(', ')})`;
+const luminance = (h: string) => { const [r, g, b] = hexRgb(h).map((v) => lin(v / 255)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const readableOn = (h: string) => (luminance(h) > 0.4 ? '#0A0D0C' : '#FFFFFF');
+
+// ---------- Accents ----------
+/** Accent hues. Every accent shares one lightness per use, so no colour looks heavier than another. */
+const HUES = [
+  { id: 'groen', name: 'Groen', h: 158, c: 0.13 },
+  { id: 'petrol', name: 'Petrol', h: 190, c: 0.11 },
+  { id: 'blauw', name: 'Blauw', h: 262, c: 0.19 },
+  { id: 'paars', name: 'Paars', h: 298, c: 0.19 },
+  { id: 'roze', name: 'Roze', h: 352, c: 0.18 },
+  { id: 'rood', name: 'Rood', h: 27, c: 0.17 },
+  { id: 'oranje', name: 'Oranje', h: 50, c: 0.16 },
+  { id: 'grafiet', name: 'Grafiet', h: 165, c: 0.012 },
 ] as const;
-export type AccentId = (typeof ACCENTS)[number]['id'];
+/** `light` on light backgrounds (L 0.45), `dark` (brighter, L 0.80) in dark mode, `neon` (L 0.88, max chroma) for routes on the map. */
+export const ACCENTS = HUES.map((x) => ({
+  id: x.id, name: x.name,
+  light: oklch(0.45, x.c, x.h),
+  dark: oklch(0.8, x.c * 0.85, x.h),
+  neon: x.id === 'grafiet' ? oklch(0.93, 0.22, 122) : oklch(0.86, 0.3, x.h),
+}));
+export type AccentId = (typeof HUES)[number]['id'];
 export const DEFAULT_ACCENT: AccentId = 'groen';
 /** Fluorescent version of a profile's accent, used for routes on the map. */
 export const neonOf = (id: string) => (ACCENTS.find((a) => a.id === id) ?? ACCENTS[0]).neon;
 
 export interface Palette {
-  bg: string; surface: string; card: string; cardAlt: string; line: string; text: string; muted: string;
+  bg: string; surface: string; raised: string; card: string; cardAlt: string; line: string; text: string; muted: string;
   accent: string; accentDark: string; accentSoft: string; accentTint: string; onAccent: string;
   highlight: string; onHighlight: string;
   hero: string; onHero: string; heroMuted: string; heroFill: string; heroLine: string;
@@ -28,46 +80,44 @@ export interface Palette {
   overlay: string; glass: string; busy: string;
 }
 
-const hex = (h: string) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const toHex = (c: number[]) => '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
-/** Mix colour a into b; t = share of a. */
-export const mix = (a: string, b: string, t: number) => { const x = hex(a), y = hex(b); return toHex(x.map((v, i) => v * t + y[i] * (1 - t))); };
-const luminance = (h: string) => { const [r, g, b] = hex(h).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-export const readableOn = (h: string) => (luminance(h) > 0.4 ? '#0A0D0C' : '#FFFFFF');
-
-/** Full colour set for a mode and accent. Neutrals are calm greys with a hint of green. */
+const N = 165; // neutral hue: grey with a hint of green
+/**
+ * Full colour set for a mode and accent, built in OKLCH.
+ * Depth in dark mode comes from lighter surfaces (bg < surface < raised), because shadows barely show there.
+ * Edges are transparent black/white, so they sit right on every background.
+ */
 export function palette(mode: ThemeMode, accentId: string = DEFAULT_ACCENT): Palette {
   const a = ACCENTS.find((x) => x.id === accentId) ?? ACCENTS[0];
   const dark = mode === 'dark';
   const base = dark
-    ? { bg: '#0A0D0C', surface: '#141917', card: '#1C2220', cardAlt: '#28302D', line: 'rgba(255,255,255,0.09)', text: '#EDF1EF', muted: '#8F9A95' }
-    : { bg: '#F4F6F5', surface: '#FFFFFF', card: '#ECEFED', cardAlt: '#DDE3E0', line: 'rgba(16,24,21,0.09)', text: '#101815', muted: '#63706A' };
+    ? { bg: oklch(0.155, 0.006, N), surface: oklch(0.21, 0.008, N), raised: oklch(0.265, 0.009, N), card: oklch(0.25, 0.009, N), cardAlt: oklch(0.3, 0.01, N), line: 'rgba(255,255,255,0.12)', text: oklch(0.95, 0.005, N), muted: oklch(0.7, 0.012, N) }
+    : { bg: oklch(0.972, 0.004, N), surface: '#FFFFFF', raised: '#FFFFFF', card: oklch(0.945, 0.006, N), cardAlt: oklch(0.905, 0.008, N), line: 'rgba(0,0,0,0.12)', text: oklch(0.2, 0.012, N), muted: oklch(0.53, 0.014, N) };
   const accent = dark ? a.dark : a.light;
   return {
     ...base,
     accent,
     accentDark: dark ? mix(accent, '#FFFFFF', 0.8) : mix(accent, '#000000', 0.75),
-    accentSoft: mix(accent, dark ? '#141917' : '#FFFFFF', 0.55),
-    accentTint: mix(accent, dark ? '#141917' : '#FFFFFF', dark ? 0.18 : 0.1),
+    accentSoft: mix(accent, base.surface, 0.55),
+    accentTint: mix(accent, base.surface, dark ? 0.18 : 0.1),
     onAccent: readableOn(accent),
     highlight: a.dark,
     onHighlight: readableOn(a.dark),
-    hero: dark ? '#1A211F' : '#141A18',
+    hero: dark ? oklch(0.25, 0.012, N) : oklch(0.21, 0.012, N),
     onHero: '#FFFFFF',
     heroMuted: 'rgba(255,255,255,0.72)',
     heroFill: 'rgba(255,255,255,0.10)',
     heroLine: 'rgba(255,255,255,0.16)',
-    danger: dark ? '#F87171' : '#B3382B',
-    ok: dark ? '#4ADE80' : '#2E8B57',
-    warn: dark ? '#F5A524' : '#B86E00',
-    okSoft: dark ? 'rgba(74,222,128,0.14)' : '#DDF1E6',
-    okText: dark ? '#86EFAC' : '#17623B',
-    warnSoft: dark ? 'rgba(245,165,36,0.15)' : '#FBEBD3',
-    warnText: dark ? '#FCD34D' : '#7A4500',
-    dangerSoft: dark ? 'rgba(248,113,113,0.15)' : '#FBE3E0',
-    overlay: dark ? 'rgba(0,0,0,0.6)' : 'rgba(10,16,14,0.35)',
-    glass: dark ? 'rgba(24,30,28,0.86)' : 'rgba(255,255,255,0.86)',
-    busy: dark ? '#55615C' : '#9AA6A0',
+    danger: dark ? oklch(0.72, 0.16, 25) : oklch(0.5, 0.17, 28),
+    ok: dark ? oklch(0.8, 0.17, 150) : oklch(0.53, 0.12, 152),
+    warn: dark ? oklch(0.8, 0.15, 75) : oklch(0.58, 0.13, 65),
+    okSoft: dark ? oklcha(0.8, 0.17, 150, 0.14) : oklch(0.94, 0.04, 152),
+    okText: dark ? oklch(0.87, 0.12, 150) : oklch(0.42, 0.09, 152),
+    warnSoft: dark ? oklcha(0.8, 0.15, 75, 0.15) : oklch(0.94, 0.045, 75),
+    warnText: dark ? oklch(0.88, 0.12, 90) : oklch(0.43, 0.09, 65),
+    dangerSoft: dark ? oklcha(0.72, 0.16, 25, 0.15) : oklch(0.93, 0.035, 28),
+    overlay: dark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.32)',
+    glass: dark ? oklcha(0.265, 0.009, N, 0.88) : 'rgba(255,255,255,0.86)',
+    busy: dark ? oklch(0.48, 0.012, N) : oklch(0.7, 0.012, N),
   };
 }
 
@@ -104,6 +154,8 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 }
 
 export const radius = { card: 28, tile: 24, pill: 999, input: 16 };
+/** Nested rounded corners: the inner radius is the outer radius minus the padding between them. */
+export const nested = (outer: number, padding: number) => Math.max(0, outer - padding);
 /** No custom fonts: the system font (SF Pro on iPhone) with weight contrast. Big numbers are light. */
 export const fonts = { heading: undefined, italic: undefined } as { heading?: string; italic?: string };
 export const type = {
@@ -114,4 +166,4 @@ export const type = {
 export const shadow = { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 4 } as const;
 
 /** Profile avatar colours (picker); the active profile's avatar uses its own accent. */
-export const AVATAR_TINTS = ['#0F4D36', '#1D4ED8', '#BE185D', '#C2410C', '#6D28D9', '#0E6B66'];
+export const AVATAR_TINTS = ['groen', 'blauw', 'roze', 'oranje', 'paars', 'petrol'].map((id) => ACCENTS.find((a) => a.id === id)!.light);

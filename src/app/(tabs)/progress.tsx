@@ -58,7 +58,7 @@ export default function Progress() {
           </View>
           <View style={s.heroFoot}>
             <Text style={s.heroMuted}>{Math.round(p.timePct * 100)}% van de weg afgelegd</Text>
-            <View style={s.edit}><Text style={{ color: colors.onHero, fontSize: 13, fontWeight: '600' }}>Doel aanpassen</Text><TabIcon name="chevron" color={colors.onHero} size={14} /></View>
+            <View style={s.edit}><Text style={{ color: colors.onHero, fontSize: 13, fontWeight: '600' }}>Doel aanpassen</Text><TabIcon name="chevron" color={colors.onHero} size={14} weight="600" /></View>
           </View>
         </Pressable>
 
@@ -96,7 +96,7 @@ export default function Progress() {
           <Kicker>Mijlpalen</Kicker>
           <View style={s.miles}>
             {p.milestones.map((m) => (
-              <View key={m.label} style={[s.mile, m.done && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
+              <View key={m.label} style={[s.mile, m.done && { backgroundColor: colors.accent, borderColor: 'transparent' }]}>
                 <Text style={[s.mileTxt, m.done && { color: colors.onAccent }]}>{m.done ? '✓ ' : ''}{m.label}</Text>
               </View>
             ))}

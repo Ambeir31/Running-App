@@ -41,9 +41,9 @@ export function HeaderButtons() {
 const s = StyleSheet.create({
   row: { position: 'absolute', right: 18, flexDirection: 'row', gap: 8, zIndex: 20 },
   btn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  avatar: { backgroundColor: colors.accent, borderColor: colors.accent },
+  avatar: { backgroundColor: colors.accent, borderColor: 'transparent' },
   initial: { fontSize: 17, fontWeight: '700', color: colors.onAccent },
   backdrop: { flex: 1, backgroundColor: colors.overlay },
-  menu: { position: 'absolute', right: 18, width: 240, backgroundColor: colors.surface, borderRadius: 24, padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  menu: { position: 'absolute', right: 18, width: 240, backgroundColor: colors.raised, borderRadius: 24, padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   who: { color: colors.text, fontSize: 17, fontWeight: '700' },
 });

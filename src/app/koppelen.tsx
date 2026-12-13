@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { appBase, callbackUrl, IntegrationConfig, loadConfig, patchConfig } from '@/integrations/config';
+import { appBase, IntegrationConfig, loadConfig, patchConfig } from '@/integrations/config';
 import { stravaApi } from '@/integrations/strava';
 import { LINK_KINDS, LinkKind } from '@/integrations/linkKinds';
 import { useLinks } from '@/integrations/useLinks';
@@ -39,7 +39,7 @@ export default function Koppelen() {
           const on = pick.includes(k.id);
           return (
             <Pressable key={k.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setPick(on ? pick.filter((x) => x !== k.id) : [...pick, k.id])} style={[s.choice, on && s.choiceOn]}>
-              <View style={[s.check, on && { backgroundColor: colors.accent, borderColor: colors.accent }]}>{on && <Text style={{ color: colors.onAccent, fontWeight: '700' }}>✓</Text>}</View>
+              <View style={[s.check, on && { backgroundColor: colors.accent, borderColor: 'transparent' }]}>{on && <Text style={{ color: colors.onAccent, fontWeight: '700' }}>✓</Text>}</View>
               <View style={{ flex: 1 }}><Text style={s.choiceTitle}>{k.label}</Text><Text style={s.muted}>{k.hint}</Text></View>
             </Pressable>
           );

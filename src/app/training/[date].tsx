@@ -8,7 +8,7 @@ import { prettyDate, todayIso } from '@/lib/dates';
 import { amountText, hrText, paceText, TYPE_LABEL } from '@/lib/describe';
 import { usePlan } from '@/state/PlanContext';
 import { Card, Chip, Heading, Stat } from '@/ui/components';
-import { TabIcon } from '@/ui/icons';
+import { SwapIcon, TabIcon } from '@/ui/icons';
 import { LogModal } from '@/ui/LogModal';
 import { ScreenHeader } from '@/ui/ScreenHeader';
 import { colors, radius } from '@/ui/theme';
@@ -42,7 +42,7 @@ export default function TrainingDetail() {
               ) : <Text style={s.big}>{fmtDur(estMinutes(x))}</Text>}
               <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 18 }}>
                 <Pressable onPress={() => setLogging(true)} accessibilityRole="button" style={({ pressed }) => [s.logBtn, pressed && { opacity: 0.85 }]}>
-                  <View style={s.logIc}><TabIcon name={log ? 'check' : 'arrow'} color="#FFFFFF" size={18} /></View>
+                  <View style={s.logIc}><SwapIcon name={log ? 'check' : 'arrow'} color="#FFFFFF" size={18} weight="600" /></View>
                   <Text style={s.logTxt} numberOfLines={1}>{log ? `Gelogd · ${log.km ? log.km + ' km · ' : ''}${log.minutes} min` : 'Gedaan? Log het'}</Text>
                 </Pressable>
                 {run ? (

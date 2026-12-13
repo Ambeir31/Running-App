@@ -13,11 +13,11 @@ import { hrText, paceText, TYPE_LABEL } from '@/lib/describe';
 import { Placed, usePlan } from '@/state/PlanContext';
 import { Ring, ZoneBar } from '@/ui/charts';
 import { Chip, Heading, Kicker } from '@/ui/components';
-import { TabIcon } from '@/ui/icons';
+import { SwapIcon, TabIcon } from '@/ui/icons';
 import { LogModal } from '@/ui/LogModal';
 import { More } from '@/ui/More';
 import { TAB_SPACE } from '@/ui/TabBar';
-import { colors } from '@/ui/theme';
+import { colors, nested } from '@/ui/theme';
 import { WeekStrip } from '@/ui/WeekStrip';
 
 const greet = () => { const h = new Date().getHours(); return h < 6 ? 'Goedenacht,' : h < 12 ? 'Goedemorgen,' : h < 18 ? 'Goedemiddag,' : 'Goedenavond,'; };
@@ -91,7 +91,7 @@ export default function Home() {
               <View style={s.actions}>
                 {canLog && (
                   <Pressable onPress={() => setLogging(x)} accessibilityRole="button" style={({ pressed }) => [s.primary, pressed && { opacity: 0.85 }]}>
-                    <View style={s.primaryIcon}><TabIcon name={log ? 'check' : 'arrow'} color="#FFFFFF" size={18} /></View>
+                    <View style={s.primaryIcon}><SwapIcon name={log ? 'check' : 'arrow'} color="#FFFFFF" size={18} weight="600" /></View>
                     <Text style={s.primaryTxt}>{log ? 'Log aanpassen' : 'Gedaan? Log het'}</Text>
                   </Pressable>
                 )}
@@ -176,13 +176,13 @@ const Meta = ({ icon, text }: { icon: 'clock' | 'arrow' | 'heart' | 'check' | 'c
 const Round = ({ icon, a11y, onPress, label: lbl }: { icon: 'route' | 'chevron'; a11y: string; onPress: () => void; label?: string }) => (
   <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => [s.round, lbl ? { flex: 1, flexDirection: 'row', gap: 8, paddingHorizontal: 18 } : null, pressed && { opacity: 0.75 }]}>
     {lbl ? <Text style={{ color: colors.onHero, fontWeight: '600', fontSize: 15 }}>{lbl}</Text> : null}
-    <TabIcon name={icon} color={colors.onHero} size={20} />
+    <TabIcon name={icon} color={colors.onHero} size={20} weight={lbl ? '600' : '500'} />
   </Pressable>
 );
 
 function Tile({ children, tone, style, onPress }: { children: React.ReactNode; tone?: 'accent' | 'dark'; style?: object; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.tile, tone === 'accent' && { backgroundColor: colors.accent, borderColor: colors.accent }, tone === 'dark' && { backgroundColor: colors.hero, borderColor: colors.hero }, style, pressed && { opacity: 0.85 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.tile, tone === 'accent' && { backgroundColor: colors.accent }, tone === 'dark' && { backgroundColor: colors.hero, borderColor: colors.heroLine }, style, pressed && { opacity: 0.85 }]}>
       {children}
       {onPress && <View style={[s.tileArrow, tone && { backgroundColor: 'rgba(255,255,255,0.16)' }]}><TabIcon name="arrow" color={tone === 'accent' ? colors.onAccent : tone === 'dark' ? colors.onHero : colors.text} size={16} /></View>}
     </Pressable>
@@ -206,7 +206,7 @@ const s = StyleSheet.create({
   round: { height: 56, minWidth: 56, borderRadius: 28, backgroundColor: colors.heroFill, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.heroLine, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
   tile: { flexGrow: 1, flexBasis: '45%', backgroundColor: colors.surface, borderRadius: 28, padding: 18, minHeight: 150, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  tileArrow: { position: 'absolute', right: 14, bottom: 14, width: 34, height: 34, borderRadius: 17, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  tileArrow: { position: 'absolute', right: nested(28, 17), bottom: nested(28, 17), width: 34, height: 34, borderRadius: 17, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   tileLabel: { color: colors.muted, fontSize: 14, fontWeight: '500' },
   tileValue: { color: colors.text, fontSize: 30, fontWeight: '300', letterSpacing: -1, marginTop: 2 },
   tileBig: { color: colors.text, fontSize: 46, fontWeight: '300', letterSpacing: -2, marginTop: 14 },

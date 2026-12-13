@@ -43,7 +43,7 @@ export default function Coach() {
         <View style={s.hero}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={[s.badge, { backgroundColor: warnings.length ? colors.warnSoft : colors.okSoft }]}>
-              <TabIcon name={warnings.length ? 'flag' : 'check'} color={warnings.length ? colors.warnText : colors.okText} size={22} />
+              <TabIcon name={warnings.length ? 'flag' : 'check'} color={warnings.length ? colors.warnText : colors.okText} size={22} weight="600" />
             </View>
             <View style={{ flex: 1 }}>
               <Kicker>Coachcontrole</Kicker>

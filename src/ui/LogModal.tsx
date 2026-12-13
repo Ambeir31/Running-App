@@ -110,7 +110,7 @@ const Field = ({ label, value, onChange, placeholder }: { label: string; value: 
 
 const s = StyleSheet.create({
   wrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  sheet: { backgroundColor: colors.surface, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 26, borderTopLeftRadius: 32, borderTopRightRadius: 32, width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '92%' },
+  sheet: { backgroundColor: colors.raised, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 26, borderTopLeftRadius: 32, borderTopRightRadius: 32, width: '100%', maxWidth: 480, alignSelf: 'center', maxHeight: '92%' },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.cardAlt, marginBottom: 14 },
   sub: { color: colors.muted, fontSize: 14, marginTop: 4 },
   fields: { flexDirection: 'row', gap: 8, marginTop: 18 },
@@ -121,7 +121,7 @@ const s = StyleSheet.create({
   value: { color: colors.muted, fontWeight: '400' },
   scale: { flexDirection: 'row', gap: 4, marginTop: 10 },
   dot: { flex: 1, aspectRatio: 0.8, maxHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.card },
-  dotOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  dotOn: { backgroundColor: colors.accent, borderColor: 'transparent' },
   dotTxt: { color: colors.text, fontSize: 13, fontWeight: '600' },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   chip: { paddingVertical: 9, paddingHorizontal: 14 },

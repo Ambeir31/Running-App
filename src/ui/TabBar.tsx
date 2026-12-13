@@ -18,7 +18,7 @@ export function TabBar({ state, descriptors, navigateToTab, insets }: BottomTabB
           return (
             <Pressable key={r.key} onPress={() => !on && navigateToTab(r.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={title}
               style={({ pressed }) => [on ? s.active : s.item, pressed && { opacity: 0.75 }]}>
-              <TabIcon name={ICON[r.name] ?? 'home'} color={on ? colors.bg : colors.text} size={21} />
+              <TabIcon name={ICON[r.name] ?? 'home'} color={on ? colors.bg : colors.text} size={21} weight={on ? '600' : '500'} />
               {on && <Text style={s.label} numberOfLines={1}>{title}</Text>}
             </Pressable>
           );
@@ -31,7 +31,7 @@ export function TabBar({ state, descriptors, navigateToTab, insets }: BottomTabB
 const s = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 6, borderRadius: 999, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  item: { width: 50, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  item: { width: 50, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   active: { height: 52, borderRadius: 26, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.text },
   label: { color: colors.bg, fontWeight: '600', fontSize: 14.5 },
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, shadow } from './theme';
+import { colors, nested, shadow } from './theme';
 
 /** Compact select: one small button with the current choice, a short list when opened. */
 export function Dropdown<T extends string>({ value, options, onChange, a11y }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; a11y?: string }) {
@@ -27,7 +27,7 @@ export function Dropdown<T extends string>({ value, options, onChange, a11y }: {
 const s = StyleSheet.create({
   btn: { backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   btnTxt: { color: colors.text, fontWeight: '600', fontSize: 14 },
-  menu: { position: 'absolute', top: 46, right: 0, minWidth: 150, backgroundColor: colors.surface, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 6 },
-  item: { paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 },
+  menu: { position: 'absolute', top: 46, right: 0, minWidth: 150, backgroundColor: colors.raised, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 6 },
+  item: { paddingVertical: 11, paddingHorizontal: 14, borderRadius: nested(20, 6) },
   itemTxt: { color: colors.text, fontSize: 15, fontWeight: '500' },
 });

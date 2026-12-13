@@ -24,7 +24,7 @@ export function AppearanceSection() {
           const on = cur.mode === m.id;
           return (
             <Pressable key={m.id} onPress={() => set({ mode: m.id })} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.segItem, on && s.segOn]}>
-              <TabIcon name={m.icon} color={on ? colors.bg : colors.text} size={18} />
+              <TabIcon name={m.icon} color={on ? colors.bg : colors.text} size={18} weight="600" />
               <Text style={[s.segTxt, on && { color: colors.bg }]}>{m.label}</Text>
             </Pressable>
           );
