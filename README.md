@@ -74,7 +74,7 @@ Vijf tabbladen in een zwevende balk onderaan: **Home · Schema · Kaart · Coach
 
 - **Home**: begroeting, een strook met de 7 dagen van deze week (tik een dag om die training te zien), een grote kaart met die training ("Gedaan? Log het", route, details) en blokken met je week, lange loop, wedstrijd, voortgang, coachcontrole en hartslagzone.
 - **Schema**: kalender en weekschema in één. Kies Maand, Week of Dag in het keuzemenu rechtsboven. Swipe links/rechts voor de volgende/vorige periode. Houd een training vast en sleep ze naar een andere dag (binnen dezelfde week, vanaf vandaag); tikken en "Verplaats" kan ook.
-- **Kaart**: de routekaart los van een training. Tik op het getal om zelf een afstand in te typen (of gebruik − en +); onder "Rondje of A→B, voorkeuren" kies je een rondje of van A naar B en rustige/groene wegen.
+- **Kaart**: de routekaart los van een training. Tik op het getal om zelf een afstand in te typen (of gebruik − en +). Bij *Start › Wijzig* kies je waar de ronde begint: je huidige locatie, een adres, of een pin op de kaart (de startpin kan je ook verslepen); onder "Rondje of A→B, voorkeuren" kies je een rondje of van A naar B en rustige/groene wegen.
 - **Coach**: coachcontrole en AI-nakijken, je traject, de opbouw in kilometers, spelregels en bronnen, telkens ingeklapt.
 - **Voortgang**: bovenaan je doel (dagen tot de wedstrijd, streeftijd, "Doel aanpassen"), daarna drie kerncijfers, je voorspelde eindtijd tegenover je doel, kilometers per week en mijlpalen.
 

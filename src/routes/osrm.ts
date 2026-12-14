@@ -43,6 +43,19 @@ export async function geocodeNominatim(fetcher: Fetcher, text: string, near?: La
   return { lat: Number(hit.lat), lon: Number(hit.lon) };
 }
 
+/** Short name (street + number, or place) of a point, for "Start: …". Undefined when unknown. */
+export async function reverseNominatim(fetcher: Fetcher, p: LatLon): Promise<string | undefined> {
+  try {
+    const q = new URLSearchParams({ format: 'json', lat: String(p.lat), lon: String(p.lon), zoom: '18', addressdetails: '1' });
+    const res = await fetcher(`https://nominatim.openstreetmap.org/reverse?${q.toString()}`, { method: 'GET', headers: {} });
+    if (!res.ok) return undefined;
+    const a = (await res.json())?.address ?? {};
+    const street = a.road ?? a.pedestrian ?? a.footway ?? a.path ?? a.square;
+    const place = a.village ?? a.town ?? a.city ?? a.suburb;
+    return [street && [street, a.house_number].filter(Boolean).join(' '), place].filter(Boolean).join(', ') || undefined;
+  } catch { return undefined; }
+}
+
 /** Uses openrouteservice when a key works, otherwise Nominatim. */
 export async function geocodeAny(fetcher: Fetcher, apiKey: string, text: string, near?: LatLon): Promise<LatLon> {
   if (apiKey) {

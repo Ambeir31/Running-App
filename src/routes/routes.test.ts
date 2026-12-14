@@ -195,3 +195,17 @@ test('variants tolerate failures but throw when all fail', async () => {
   const dead: Fetcher = async () => { throw new TypeError('x'); };
   await expect(planVariants(dead, '', { start, distanceKm: 10, prefs: DEFAULT_PREFS })).rejects.toBeTruthy();
 });
+
+describe('start point name (reverse geocoding)', () => {
+  const { reverseNominatim } = require('./osrm');
+  const res = (body: unknown, ok = true) => ({ ok, json: async () => body });
+  it('gives street + number and place', async () => {
+    const f = jest.fn().mockResolvedValue(res({ address: { road: 'Kouter', house_number: '7', city: 'Gent' } }));
+    expect(await reverseNominatim(f, { lat: 51.05, lon: 3.72 })).toBe('Kouter 7, Gent');
+    expect(f.mock.calls[0][0]).toContain('/reverse?');
+  });
+  it('is quiet when it fails', async () => {
+    expect(await reverseNominatim(jest.fn().mockRejectedValue(new Error('x')), { lat: 0, lon: 0 })).toBeUndefined();
+    expect(await reverseNominatim(jest.fn().mockResolvedValue(res({}, false)), { lat: 0, lon: 0 })).toBeUndefined();
+  });
+});

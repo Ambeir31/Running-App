@@ -17,6 +17,10 @@ export interface RouteMapProps {
   /** Space covered by the floating controls, so the route stays visible. */
   topInset?: number;
   bottomInset?: number;
+  /** Lets the person move the start: drag the start pin, or (with `picking`) tap the map. */
+  onPickStart?: (p: LatLon) => void;
+  /** Next tap on the map sets the start. */
+  picking?: boolean;
 }
 
 /** Native fallback: outlines of the routes (the real 3D map is the web version). */

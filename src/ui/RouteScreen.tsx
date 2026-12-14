@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toGpx } from '@/routes/gpx';
-import { geocodeAny } from '@/routes/osrm';
+import { geocodeAny, geocodeNominatim, reverseNominatim } from '@/routes/osrm';
 import { planVariants } from '@/routes/planRoute';
 import { shareGpx } from '@/routes/share';
 import { findTracks, Track, trackWorkout } from '@/routes/track';
@@ -17,6 +17,7 @@ import { useTheme } from './ThemeContext';
 const BUILD = (process.env.EXPO_PUBLIC_BUILD ?? 'dev').slice(0, 7);
 const fetcher = (url: string, init: any) => fetch(url, init) as any;
 const NAMES = ['A', 'B', 'C'];
+const web = Platform.OS === 'web';
 const PREF_LABELS: [keyof RoutePrefs, string][] = [
   ['avoidHighways', 'Geen drukke grote wegen'],
   ['avoidBusy', 'Rustige straten'],
@@ -52,6 +53,13 @@ export function RouteScreen({ tab = false }: { tab?: boolean }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheetH, setSheetH] = useState(300);
   const [retry, setRetry] = useState(0);
+  // Where the loop starts: your location, a pin on the map, or an address.
+  const [startInfo, setStartInfo] = useState<{ p: LatLon; label: string } | null>(null);
+  const [startOpen, setStartOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [addr, setAddr] = useState('');
+  const [addrBusy, setAddrBusy] = useState(false);
+  const [addrErr, setAddrErr] = useState('');
 
   useEffect(() => { locate(); }, []);
 
@@ -60,8 +68,25 @@ export function RouteScreen({ tab = false }: { tab?: boolean }) {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') { setError('Geen toegang tot je locatie. Sta locatie toe in je instellingen.'); return; }
       const p = await Location.getCurrentPositionAsync({});
-      setStart({ lat: p.coords.latitude, lon: p.coords.longitude }); setError('');
-    } catch { setError('Kon je locatie niet bepalen.'); }
+      const here = { lat: p.coords.latitude, lon: p.coords.longitude };
+      setStart(here); setStartInfo({ p: here, label: 'Mijn locatie' }); setError('');
+    } catch { setError('Kon je locatie niet bepalen.'); setStartOpen(true); }
+  }
+
+  /** A start chosen on the map (tap or dragged pin): its street name is looked up afterwards. */
+  function pickStart(p: LatLon) {
+    setPicking(false); setStart(p); setError(''); setStartInfo({ p, label: 'Gekozen punt op de kaart' });
+    reverseNominatim(fetcher, p).then((name) => name && setStartInfo((cur) => (cur?.p === p ? { p, label: name } : cur)));
+  }
+
+  async function findAddress() {
+    const q = addr.trim(); if (!q) return;
+    setAddrBusy(true); setAddrErr('');
+    try {
+      const p = await geocodeNominatim(fetcher, q, start ?? undefined);
+      setStart(p); setStartInfo({ p, label: q }); setError(''); setStartOpen(false);
+    } catch (e: any) { setAddrErr(e?.message ?? 'Adres niet gevonden'); }
+    setAddrBusy(false);
   }
 
   async function generate(nextBatch: number) {
@@ -101,12 +126,20 @@ export function RouteScreen({ tab = false }: { tab?: boolean }) {
 
   return (
     <View style={s.root}>
-      <RouteMap routes={mapRoutes} selectedId={selected} onSelect={setSelected} markers={markers} start={start} accentColor={neon} topInset={tab ? insets.top + 62 : insets.top} bottomInset={sheetH + sheetBottom} />
+      <RouteMap routes={mapRoutes} selectedId={selected} onSelect={setSelected} markers={markers} start={start} accentColor={neon} onPickStart={pickStart} picking={picking} topInset={tab ? insets.top + 62 : insets.top} bottomInset={sheetH + sheetBottom} />
 
       <View style={[s.top, { top: insets.top + 10 }]} pointerEvents="box-none">
         {!tab && <Pressable style={s.round} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityLabel="Terug"><TabIcon name="back" color={colors.text} size={18} /></Pressable>}
         {tab ? <View style={s.titlePill}><Text style={s.titleText}>Kaart</Text></View> : label ? <View style={s.titlePill}><Text style={s.titleText}>{label}</Text></View> : null}
       </View>
+
+      {picking && (
+        <View style={[s.titlePill, s.pickPill, { bottom: sheetBottom + sheetH + 10 }]}>
+          <TabIcon name="flag" color={colors.text} size={16} weight="600" />
+          <Text style={[s.titleText, { flex: 1 }]}>Tik op de kaart waar je wil starten</Text>
+          <Pressable onPress={() => setPicking(false)} accessibilityRole="button" hitSlop={8}><Text style={s.link}>Annuleer</Text></Pressable>
+        </View>
+      )}
 
       <View style={[s.sheet, { bottom: sheetBottom, paddingBottom: tab ? 12 : Math.max(insets.bottom, 12) }]} onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}>
         <View style={s.handle} />
@@ -119,6 +152,29 @@ export function RouteScreen({ tab = false }: { tab?: boolean }) {
           </View>
           <Pressable style={s.step} accessibilityLabel="Kilometer meer" onPress={() => setDistance((d) => Math.min(60, d + 1))}><Text style={s.stepText}>+</Text></Pressable>
         </View>
+
+        <Pressable onPress={() => setStartOpen((o) => !o)} accessibilityRole="button" accessibilityLabel="Startpunt wijzigen" style={s.startRow}>
+          <TabIcon name="flag" color={colors.text} size={16} weight="600" />
+          <Text style={s.startText} numberOfLines={1}>Start: {start ? (startInfo?.p === start ? startInfo.label : 'gekozen punt') : 'nog niet gekozen'}</Text>
+          <Text style={s.startEdit}>{startOpen ? 'Sluit' : 'Wijzig'}</Text>
+        </Pressable>
+        {startOpen && (
+          <View style={{ marginTop: 6 }}>
+            <View style={s.endRow}>
+              <TextInput value={addr} onChangeText={setAddr} onSubmitEditing={findAddress} placeholder="Adres of plaats, bv. Kouter, Gent" placeholderTextColor={colors.muted}
+                style={s.input} returnKeyType="search" autoCorrect={false} accessibilityLabel="Startadres" />
+              <Pressable style={[s.smallBtn, { alignSelf: 'auto' }]} onPress={findAddress} disabled={addrBusy}>
+                {addrBusy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={s.smallBtnText}>Zoek</Text>}
+              </Pressable>
+            </View>
+            {addrErr ? <Text style={s.errorText}>{addrErr}</Text> : null}
+            <View style={s.startBtns}>
+              {web && <Pressable style={s.chip} onPress={() => { setPicking(true); setStartOpen(false); }} accessibilityRole="button"><Text style={s.chipText}>📍 Pin op de kaart</Text></Pressable>}
+              <Pressable style={s.chip} onPress={() => { locate(); setStartOpen(false); }} accessibilityRole="button"><Text style={s.chipText}>Mijn locatie</Text></Pressable>
+            </View>
+            {web && <Text style={s.hint}>Je kan de startpin ook verslepen. De ronde begint en eindigt daar.</Text>}
+          </View>
+        )}
 
         {error ? (
           <View style={s.errorBox}>
@@ -171,7 +227,6 @@ export function RouteScreen({ tab = false }: { tab?: boolean }) {
                 <Pressable style={s.smallBtn} onPress={() => setEndCommitted(endText.trim())}><Text style={s.smallBtnText}>Zoek</Text></Pressable>
               </View>
             )}
-            <Pressable style={s.linkRow} onPress={locate}><Text style={s.link}>📍 Start vanaf mijn huidige locatie</Text></Pressable>
             {trackable && (
               <View style={s.prefRow}>
                 <Text style={s.prefText}>Op de piste (400 m)</Text>
@@ -234,7 +289,13 @@ const s = StyleSheet.create({
   input: { flex: 1, backgroundColor: colors.card, borderRadius: 14, padding: 12, color: colors.text, fontSize: 15 },
   smallBtn: { alignSelf: 'flex-start', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.accent },
   smallBtnText: { color: colors.onAccent, fontWeight: '600', fontSize: 14 },
-  linkRow: { paddingVertical: 12 },
+  startRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.card, borderRadius: nested(30, 16) },
+  startText: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
+  startEdit: { color: colors.accent, fontSize: 14, fontWeight: '600' },
+  startBtns: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' },
+  chip: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, backgroundColor: colors.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  chipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  pickPill: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   link: { color: colors.accent, fontSize: 15, fontWeight: '600' },
   prefRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
   prefText: { flex: 1, color: colors.text, fontSize: 15 },
