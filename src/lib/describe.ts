@@ -6,6 +6,9 @@ export const TYPE_LABEL: Record<Session['type'], string> = {
   strength: 'Krachttraining', race: 'Wedstrijd', rest: 'Rust', runwalk: 'Lopen en wandelen',
 };
 /** Size of a session: minutes for run/walk, otherwise km. */
+/** The training as it was really done: the logged km and minutes replace the planned ones on screen. */
+export const asDone = <T extends Session>(s: T, log?: { km: number; minutes: number }): T =>
+  (log ? { ...s, km: log.km > 0 ? log.km : s.km, minutes: log.minutes > 0 ? log.minutes : s.minutes } : s);
 export const amountText = (s: Session) => (s.type === 'runwalk' && s.minutes ? `${s.minutes} min` : `${s.km} km`);
 export const paceText = (s: Session) => (s.type === 'runwalk' ? 'praattempo' : s.paceRange ? `${fmtPace(s.paceRange[0])}–${fmtPace(s.paceRange[1])} /km` : 'op gevoel');
 /** Heart rate guidance from the person's own max HR; without a watch the plan steers on feel. */

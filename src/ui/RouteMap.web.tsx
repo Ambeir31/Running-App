@@ -1,8 +1,9 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { MapRoute, RouteMapProps } from './RouteMap';
 import { useTheme } from './ThemeContext';
+import { useRemembered } from '@/lib/useRemembered';
 
 const OSM_RASTER: any = {
   version: 8,
@@ -20,7 +21,6 @@ const STYLES: { name: string; style: any; dark?: boolean }[] = [
   { name: 'Satelliet', style: SAT_RASTER },
 ];
 
-let lastStyle = 0; // remembered when the screen redraws
 
 const geo = (r: MapRoute) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: r.points.map((p) => [p.lon, p.lat]) } });
 
@@ -30,11 +30,11 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
   const accent = accentColor ?? themeAccent;
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
-  const [styleIdx, setStyleIdx] = useState(Math.min(lastStyle, STYLES.length - 1));
+  const [styleIdx, setStyleIdx] = useRemembered('kaartstijl', 0, (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < STYLES.length);
   const live = useRef({ routes, selectedId, onSelect, onPickStart, picking, dark: !!STYLES[styleIdx].dark });
   useEffect(() => { live.current = { routes, selectedId, onSelect, onPickStart, picking, dark: !!STYLES[styleIdx].dark }; });
   const pins = useRef<maplibregl.Marker[]>([]);
-  const [tilt, setTilt] = useState(true);
+  const [tilt, setTilt] = useRemembered('kaart-3d', true, (v) => typeof v === 'boolean');
   const fitted = useRef('');
   const canPick = !!onPickStart;
 
@@ -89,7 +89,6 @@ export default function RouteMap({ routes, selectedId, onSelect, markers = [], s
   // style switch
   const firstStyle = useRef(true);
   useEffect(() => {
-    lastStyle = styleIdx;
     live.current.dark = !!STYLES[styleIdx].dark;
     if (firstStyle.current) { firstStyle.current = false; return; }
     map.current?.setStyle(STYLES[styleIdx].style);

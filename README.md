@@ -70,17 +70,17 @@ Dit blijft een automatische toets, geen vervanging van een coach, sportarts of f
 
 ## Tabbladen
 
-Vijf tabbladen in een zwevende balk onderaan: **Home · Schema · Kaart · Coach · Voortgang**. Rechtsboven staan het tandwiel (alle instellingen) en je profielknop.
+Vijf tabbladen in een zwevende balk onderaan: **Home · Kalender · Kaart · Coach · Voortgang**. Rechtsboven staan het tandwiel (alle instellingen) en je profielknop.
 
 - **Home**: begroeting, een strook met de 7 dagen van deze week (tik een dag om die training te zien), een grote kaart met die training ("Gedaan? Log het", route, details) en blokken met je week, lange loop, wedstrijd, voortgang, coachcontrole en hartslagzone.
-- **Schema**: kalender en weekschema in één. Kies Maand, Week of Dag in het keuzemenu rechtsboven. Swipe links/rechts voor de volgende/vorige periode. Houd een training vast en sleep ze naar een andere dag (binnen dezelfde week, vanaf vandaag); tikken en "Verplaats" kan ook.
+- **Kalender**: kalender en weekschema in één. De gekozen weergave (Maand, Week of Dag) wordt onthouden, net als de kaartstijl, 3D, je rondje-instellingen en open- of dichtgeklapte blokken. Kies Maand, Week of Dag in het keuzemenu rechtsboven. Swipe links/rechts voor de volgende/vorige periode. Houd een training vast en sleep ze naar een andere dag (binnen dezelfde week, vanaf vandaag); tikken en "Verplaats" kan ook.
 - **Kaart**: de routekaart los van een training. Tik op het getal om zelf een afstand in te typen (of gebruik − en +). Bij *Start › Wijzig* kies je waar de ronde begint: je huidige locatie, een adres, of een pin op de kaart (de startpin kan je ook verslepen); onder "Rondje of A→B, voorkeuren" kies je een rondje of van A naar B en rustige/groene wegen.
 - **Coach**: coachcontrole en AI-nakijken, je traject, de opbouw in kilometers, spelregels en bronnen, telkens ingeklapt.
 - **Voortgang**: bovenaan je doel (dagen tot de wedstrijd, streeftijd, "Doel aanpassen"), daarna drie kerncijfers, je voorspelde eindtijd tegenover je doel, kilometers per week en mijlpalen.
 
-**Training loggen**: na "Gedaan? Log het" opent één blad met km en minuten al ingevuld, plus "Hoe voelde het?" (inspanning 1–10, hoe je je nu voelt, pijn). Eén tik op Bewaar.
+**Training loggen**: na "Gedaan? Log het" opent één blad met km en minuten al ingevuld (en je gemiddelde hartslag), plus "Hoe voelde het?" (inspanning 1–10, hoe je je nu voelt, pijn). Eén tik op Bewaar.
 
-**Uiterlijk** (Instellingen › Uiterlijk): licht, donker of automatisch (volgt je iPhone), en één van 8 accentkleuren. Dit wordt per profiel bewaard, zodat iedereen meteen ziet wiens schema openstaat.
+**Uiterlijk** (Instellingen › Uiterlijk): een kleurpatroon (60 % hoofdkleur · 30 % tweede kleur · 10 % signaalkleur): **Storm** (storm grey · matte black · safety orange), **Desert** (desert sand · olive drab · signal yellow) of **Polar** (polar white · glacier blue · racing red). Of “Eigen kleur”: licht, donker of automatisch (volgt je iPhone), en één van 8 accentkleuren. Dit wordt per profiel bewaard, zodat iedereen meteen ziet wiens schema openstaat.
 
 ## Meerdere personen
 Iedereen opent dezelfde link, vult bij het eerste bezoek zijn/haar eigen gegevens en doel in (welkomscherm) en krijgt een eigen schema. Alles staat lokaal in de browser van dat toestel: andermans doel wijzigt het jouwe nooit. Op één toestel kunnen meerdere profielen bestaan (profielknop rechtsboven › Profielen beheren). Er is geen account of synchronisatie: gebruik "Exporteer dit profiel" om gegevens naar een ander toestel te verhuizen of als back-up (wissen van browserdata wist het profiel).

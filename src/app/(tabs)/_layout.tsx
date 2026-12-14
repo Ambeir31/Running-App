@@ -10,7 +10,7 @@ export default function TabsLayout() {
     <View style={{ flex: 1 }}>
       <Tabs tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
         <Tabs.Screen name="index" options={{ title: 'Home' }} />
-        <Tabs.Screen name="week" options={{ title: 'Schema' }} />
+        <Tabs.Screen name="week" options={{ title: 'Kalender' }} />
         <Tabs.Screen name="kaart" options={{ title: 'Kaart' }} />
         <Tabs.Screen name="coach" options={{ title: 'Coach' }} />
         <Tabs.Screen name="progress" options={{ title: 'Voortgang' }} />

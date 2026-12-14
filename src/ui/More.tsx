@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useRemembered } from '@/lib/useRemembered';
 import { Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { colors } from './theme';
 
 /** Hidden extra text: shows a small link, the content only appears when you tap it. */
 export function More({ label = 'Lees meer', children, style, onDark }: { label?: string; children: React.ReactNode; style?: ViewStyle; onDark?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const fg = onDark ? colors.heroMuted : colors.accent;
+  const [open, setOpen] = useRemembered(`meer:${label}`, false, (v) => typeof v === 'boolean'); // stays open/closed as you left it
+  const fg = onDark ? colors.heroMuted : colors.accentInk;
   return (
     <View style={style}>
       <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={8}>
@@ -22,7 +23,7 @@ export const MoreText = ({ children, onDark, style }: { children: React.ReactNod
 
 /** A card-like section that shows only its title and a one-line summary until tapped. */
 export function Fold({ title, summary, children, right, initiallyOpen, style }: { title: string; summary?: string; children: React.ReactNode; right?: React.ReactNode; initiallyOpen?: boolean; style?: ViewStyle }) {
-  const [open, setOpen] = useState(!!initiallyOpen);
+  const [open, setOpen] = useRemembered(`blok:${title}`, !!initiallyOpen, (v) => typeof v === 'boolean');
   return (
     <View style={[{ backgroundColor: colors.surface, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 18, marginTop: 10 }, style]}>
       <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

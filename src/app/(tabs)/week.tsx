@@ -3,10 +3,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { keyOf } from '@/domain/progress';
+import { useRemembered } from '@/lib/useRemembered';
 import { addDays, addMonths, dayNum, monthGrid, monthTitle, tinyLabel, TYPE_COLOR, weekDays, weekTitle } from '@/lib/calendar';
 import { estMinutes, PHASE_LABEL } from '@/lib/coachText';
 import { prettyDate, todayIso } from '@/lib/dates';
-import { amountText, TYPE_LABEL } from '@/lib/describe';
+import { amountText, asDone, TYPE_LABEL } from '@/lib/describe';
 import { Placed, usePlan } from '@/state/PlanContext';
 import { Bar, Heading, IconButton, Kicker, Pill } from '@/ui/components';
 import { TabIcon } from '@/ui/icons';
@@ -31,14 +32,15 @@ const amount = (x: Placed) => (x.type === 'strength' ? `${estMinutes(x)} min` : 
 export default function SchemaScreen() {
   const { weeks, sessionsByDate, moveSession, resetMove, goal, logs } = usePlan();
   const today = todayIso();
-  const [mode, setMode] = useState<Mode>('week');
+  const [mode, setMode] = useRemembered<Mode>('kalender', 'week', (v) => MODES.some((m) => m.value === v));
   const [cursor, setCursor] = useState(today);
   const [sel, setSel] = useState<Placed | null>(null);
   const [moving, setMoving] = useState<Placed | null>(null); // tap-to-move mode
   const [drag, setDrag] = useState<{ item: Placed; x: number; y: number; over?: string } | null>(null);
   const [toast, setToast] = useState('');
 
-  const runs = (d: string) => (sessionsByDate[d] ?? []).filter((x) => x.type !== 'rest');
+  // Logged trainings show what was really run (km, minutes), not the plan.
+  const runs = (d: string) => (sessionsByDate[d] ?? []).filter((x) => x.type !== 'rest').map((x) => asDone(x, logs[keyOf(x)]));
   const done = (x: Placed) => !!logs[keyOf(x)];
   const active = drag?.item ?? moving;
 
@@ -194,7 +196,7 @@ export default function SchemaScreen() {
                     {runs(d).map((x) => (
                       <Pressable key={x.type} onPress={() => (moving ? tapDay(d) : setSel(x))} {...dragProps(x)} accessibilityRole="button" accessibilityHint="Houd vast om te verslepen"
                         accessibilityLabel={`${label(x)} ${prettyDate(x.date)}`}
-                        style={({ pressed }) => [s.wCard, noSelect, pressed && { opacity: 0.8 }, drag?.item === x && { opacity: 0.35 }]}>
+                        style={({ pressed }) => [s.wCard, noSelect, pressed && { opacity: 0.8 }, drag && keyOf(drag.item) === keyOf(x) && { opacity: 0.35 }]}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                           <View style={[s.typeDot, { backgroundColor: TYPE_COLOR[x.type].bg }]} />
                           <Text style={[s.bold, { flex: 1 }]} numberOfLines={1}>{label(x)}</Text>
@@ -265,7 +267,7 @@ function DayView({ runs, onSelect, done }: { runs: Placed[]; onSelect: (x: Place
 const s = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
   nav: { paddingHorizontal: 16, paddingVertical: 10 },
-  link: { color: colors.accent, fontWeight: '600', fontSize: 14 },
+  link: { color: colors.accentInk, fontWeight: '600', fontSize: 14 },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   bold: { color: colors.text, fontSize: 15, fontWeight: '600' },
   amount: { color: colors.muted, fontSize: 14, fontWeight: '500' },
@@ -274,11 +276,11 @@ const s = StyleSheet.create({
   moveBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, backgroundColor: colors.okSoft, borderRadius: 20, padding: 10, paddingLeft: 14 },
   gridRow: { flexDirection: 'row', gap: 4, marginBottom: 4 },
   wd: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 12, fontWeight: '500' },
-  cell: { flex: 1, minHeight: 76, backgroundColor: colors.surface, borderRadius: 14, padding: 4, gap: 2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  todayCell: { borderWidth: 1.5, borderColor: colors.accent },
-  num: { fontSize: 12, fontWeight: '600', color: colors.text, marginLeft: 2 },
-  dot: { borderRadius: nested(14, 4), paddingHorizontal: 3, paddingVertical: 1 },
-  dotTxt: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  cell: { flex: 1, minHeight: 54, backgroundColor: colors.surface, borderRadius: 12, padding: 3, gap: 1, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  todayCell: { borderWidth: 1.5, borderColor: colors.accentInk },
+  num: { fontSize: 11, fontWeight: '600', color: colors.text, marginLeft: 2 },
+  dot: { borderRadius: nested(12, 3), paddingHorizontal: 2, paddingVertical: 0 },
+  dotTxt: { fontSize: 10, lineHeight: 14, fontWeight: '700', textAlign: 'center' },
   allowOk: { backgroundColor: colors.okSoft, borderWidth: 1.5, borderColor: colors.ok },
   allowTight: { backgroundColor: colors.warnSoft, borderWidth: 1.5, borderColor: colors.warn },
   over: { borderWidth: 2, borderColor: colors.accent },

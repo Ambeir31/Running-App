@@ -15,7 +15,7 @@ export function AiSection() {
   const save = async () => {
     const k = key.trim();
     if (!/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(k)) return setMsg('Dit lijkt geen Claude-sleutel. Hij begint met sk-ant-.');
-    await patchConfig({ claudeKey: k }); setHas(true); setKey(''); setMsg('Bewaard. Bij Schema › Coachcontrole staat nu de knop “Laat AI nakijken en pas aan”.');
+    await patchConfig({ claudeKey: k }); setHas(true); setKey(''); setMsg('Bewaard. Bij Coach › Coachcontrole staat nu de knop “Laat AI nakijken en pas aan”.');
   };
   return (
     <View>
@@ -40,7 +40,7 @@ export function AiSection() {
       )}
       {msg ? <Text style={st.ok}>{msg}</Text> : null}
       <Text style={[st.muted, { marginTop: 14 }]}>De sleutel blijft enkel op dit toestel en gaat niet mee in een profielexport. Bij elke controle stuurt de app je schema en je doel (zonder je naam) naar Claude.</Text>
-      <Text style={[st.muted, { color: colors.muted }]}>Zonder sleutel kan het ook: Schema › Coachcontrole › “Laat AI nakijken”, plak de vraag in een chat en plak het antwoord terug.</Text>
+      <Text style={[st.muted, { color: colors.muted }]}>Zonder sleutel kan het ook: Coach › Coachcontrole › “Laat AI nakijken”, plak de vraag in een chat en plak het antwoord terug.</Text>
     </View>
   );
 }

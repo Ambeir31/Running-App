@@ -125,7 +125,7 @@ test('testKey explains network and auth failures', async () => {
   expect(await testKey(ok, 'a'.repeat(40))).toMatch(/^✓ Sleutel werkt/);
 });
 
-import { fetchOsrm, geocodeAny, loopWaypoints, osrmUrl } from './osrm';
+import { fetchOsrm, geocodeAny, loopWaypoints, osrmUrl, reverseNominatim } from './osrm';
 import { buildValhallaBody, decodePolyline6 } from './valhalla';
 
 
@@ -197,7 +197,6 @@ test('variants tolerate failures but throw when all fail', async () => {
 });
 
 describe('start point name (reverse geocoding)', () => {
-  const { reverseNominatim } = require('./osrm');
   const res = (body: unknown, ok = true) => ({ ok, json: async () => body });
   it('gives street + number and place', async () => {
     const f = jest.fn().mockResolvedValue(res({ address: { road: 'Kouter', house_number: '7', city: 'Gent' } }));

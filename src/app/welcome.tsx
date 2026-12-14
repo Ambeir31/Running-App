@@ -89,7 +89,7 @@ export default function Welcome() {
       <View style={s.top}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Kicker>{who ? `${who} · ` : ''}Stap {step + 1} van {STEPS.length}</Kicker>
-          <Text onPress={() => setStopAsk(true)} accessibilityRole="button" style={{ color: colors.accent, fontWeight: '700', fontSize: 15 }}>Annuleren</Text>
+          <Text onPress={() => setStopAsk(true)} accessibilityRole="button" style={{ color: colors.accentInk, fontWeight: '700', fontSize: 15 }}>Annuleren</Text>
         </View>
         <View style={s.progress}><View style={[s.progressFill, { width: `${((step + 1) / STEPS.length) * 100}%` }]} /></View>
       </View>

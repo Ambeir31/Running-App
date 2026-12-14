@@ -93,8 +93,8 @@ export function GoalSection() {
       <Pill solid label="Doel opslaan en schema bouwen" disabled={!!problem} style={{ marginTop: 14 }} onPress={save} />
       {saved ? <Text style={st.ok}>{saved}</Text> : null}
       {askReview && (
-        <Card style={{ marginTop: 14, borderColor: colors.accent, borderWidth: 2 }}>
-          <Kicker color={colors.accent}>Onafhankelijke controle</Kicker>
+        <Card style={{ marginTop: 14, borderColor: colors.accentInk, borderWidth: 2 }}>
+          <Kicker color={colors.accentInk}>Onafhankelijke controle</Kicker>
           <Text style={[st.muted, { color: colors.text }]}>Je schema is aangepast. Laat het nu door een onafhankelijke AI nakijken: de aanpassingen komen daarna vanzelf in je schema.</Text>
           <CoachReview review={reviewPlan({ weeks, goal, fitness, feedback, today, maxRunDays: avail.maxRunDays })} />
         </Card>

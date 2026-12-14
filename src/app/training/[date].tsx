@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { keyOf } from '@/domain/progress';
 import { estMinutes, fmtDur, PHASE_LABEL, whyText } from '@/lib/coachText';
 import { prettyDate, todayIso } from '@/lib/dates';
-import { amountText, hrText, paceText, TYPE_LABEL } from '@/lib/describe';
+import { amountText, asDone, hrText, paceText, TYPE_LABEL } from '@/lib/describe';
 import { usePlan } from '@/state/PlanContext';
 import { Card, Chip, Heading, Stat } from '@/ui/components';
 import { SwapIcon, TabIcon } from '@/ui/icons';
@@ -19,9 +19,9 @@ export default function TrainingDetail() {
   const { sessionsByDate, logs, logRun, removeLog, weeks, fitness } = usePlan();
   const [logging, setLogging] = useState(false);
   const all = Object.values(sessionsByDate).flat();
-  const x = all.find((s) => s.origDate === date && (!type || s.type === type));
-
-  const log = x ? logs[keyOf(x)] : undefined;
+  const found = all.find((s) => s.origDate === date && (!type || s.type === type));
+  const log = found ? logs[keyOf(found)] : undefined;
+  const x = found && asDone(found, log); // logged km/minutes replace the planned ones
   const phase = x ? weeks.find((w) => w.sessions.some((q) => q.date === x.origDate && q.type === x.type))?.phase : undefined;
   const today = todayIso();
   const run = x && x.type !== 'strength' && x.type !== 'rest';
@@ -35,7 +35,7 @@ export default function TrainingDetail() {
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {phase ? <Chip tone="dark" label={phase === 'start' ? 'Start to Run' : `${PHASE_LABEL[phase]}fase`} /> : null}
                 {x.date === today ? <Chip tone="lime" label="Vandaag" /> : null}
-                {log ? <Chip tone="dark" label="Gedaan ✓" /> : null}
+                {log ? <Chip tone="dark" label="✓" /> : null}
               </View>
               {x.type !== 'strength' ? (
                 <Text style={s.big}>{amountText(x).replace(/\s*(km|min)$/, '')}<Text style={s.unit}> {/min$/.test(amountText(x)) ? 'min' : 'km'}</Text></Text>

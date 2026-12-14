@@ -72,7 +72,7 @@ export function CoachReview({ review }: { review: Review }) {
               style={{ backgroundColor: colors.card, borderRadius: 14, padding: 12, minHeight: 110, color: colors.text, borderWidth: 1, borderColor: colors.line, marginTop: 8, textAlignVertical: 'top' }} />
             <Pill solid label="Pas toe" style={{ marginTop: 8 }} disabled={!text.trim()} onPress={() => readBack(text)} />
           </>}
-          <Text onPress={() => router.push('/settings/ai')} style={{ color: colors.accent, fontWeight: '700', marginTop: 10 }}>Sneller: met één knop (eigen Claude-sleutel) ›</Text>
+          <Text onPress={() => router.push('/settings/ai')} style={{ color: colors.accentInk, fontWeight: '700', marginTop: 10 }}>Sneller: met één knop (eigen Claude-sleutel) ›</Text>
         </>
       )}
       {msg ? <Text style={{ color: bad ? colors.warn : colors.ok, fontWeight: '700', marginTop: 8 }}>{msg}</Text> : null}
@@ -90,7 +90,7 @@ export function CoachReview({ review }: { review: Review }) {
           {coach.undo && <Pill label="Ongedaan maken" style={{ marginTop: 10 }} onPress={() => { undoCoachAnswer(); setMsg('Aanpassingen teruggezet.'); }} />}
         </View>
       )}
-      <Text onPress={() => shareText('Trainingsschema', planSummary(goal, weeks, review, maxHr, weeklyKm, longestRunKm))} accessibilityRole="button" style={{ color: colors.accent, fontWeight: '700', marginTop: 12 }}>Deel schema met coach / fysio ›</Text>
+      <Text onPress={() => shareText('Trainingsschema', planSummary(goal, weeks, review, maxHr, weeklyKm, longestRunKm))} accessibilityRole="button" style={{ color: colors.accentInk, fontWeight: '700', marginTop: 12 }}>Deel schema met coach / fysio ›</Text>
     </View>
   );
 }

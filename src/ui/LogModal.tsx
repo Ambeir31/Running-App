@@ -62,7 +62,7 @@ function LogForm({ title, planned, existing, strength, onSave, onRemove, onClose
         <View style={s.fields}>
           {!strength && <Field label="Km" value={km} onChange={setKm} />}
           <Field label="Minuten" value={min} onChange={setMin} />
-          {!strength && <Field label="Hartslag" value={hr} onChange={setHr} placeholder="—" />}
+          {!strength && <Field label="Gem. hartslag" value={hr} onChange={setHr} placeholder="—" />}
         </View>
 
         <Text style={s.label}>Inspanning <Text style={s.value}>· {rpe} {FEEL[rpe - 1].toLowerCase()}</Text></Text>
@@ -104,7 +104,7 @@ function LogForm({ title, planned, existing, strength, onSave, onRemove, onClose
 const Field = ({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (t: string) => void; placeholder?: string }) => (
   <View style={s.field}>
     <Text style={s.fieldLabel}>{label}</Text>
-    <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" selectTextOnFocus placeholder={placeholder} style={s.input} placeholderTextColor={colors.muted} accessibilityLabel={label} />
+    <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" selectTextOnFocus placeholder={placeholder} style={s.input} placeholderTextColor={colors.muted} accessibilityLabel={label.replace('Gem.', 'Gemiddelde')} />
   </View>
 );
 

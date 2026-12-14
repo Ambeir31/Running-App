@@ -31,7 +31,7 @@ export function WeekStrip({ anyDay, selected, onSelect, mark }: { anyDay: string
 const s = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
   cap: { flex: 1, maxWidth: 50, alignItems: 'center', paddingTop: 10, paddingBottom: 8, borderRadius: 999, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, gap: 6 },
-  today: { borderColor: colors.accent, borderWidth: 1.5 },
+  today: { borderColor: colors.accentInk, borderWidth: 1.5 },
   on: { backgroundColor: colors.text, borderColor: 'transparent' },
   wd: { color: colors.muted, fontSize: 12.5, fontWeight: '500' },
   num: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },

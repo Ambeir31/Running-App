@@ -15,7 +15,7 @@ export function Dropdown<T extends string>({ value, options, onChange, a11y }: {
         <View style={[s.menu, shadow]} accessibilityRole="menu">
           {options.map((o) => (
             <Pressable key={o.value} accessibilityRole="menuitem" onPress={() => { onChange(o.value); setOpen(false); }} style={({ pressed }) => [s.item, (pressed || o.value === value) && { backgroundColor: colors.card }]}>
-              <Text style={[s.itemTxt, o.value === value && { color: colors.accent }]}>{o.value === value ? '✓ ' : ''}{o.label}</Text>
+              <Text style={[s.itemTxt, o.value === value && { color: colors.accentInk }]}>{o.value === value ? '✓ ' : ''}{o.label}</Text>
             </Pressable>
           ))}
         </View>

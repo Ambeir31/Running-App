@@ -175,7 +175,7 @@ const s = StyleSheet.create({
   big: { color: colors.ok, fontSize: 26, fontWeight: '900' },
   skip: { color: colors.muted, textAlign: 'center', marginTop: 22, fontWeight: '700', textDecorationLine: 'underline' },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: colors.card, marginTop: 10, borderWidth: 2, borderColor: 'transparent' },
-  choiceOn: { borderColor: colors.accent },
+  choiceOn: { borderColor: colors.accentInk },
   choiceTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   check: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   dots: { flexDirection: 'row', gap: 6, marginTop: 14 },

@@ -73,7 +73,7 @@ export const neonOf = (id: string) => (ACCENTS.find((a) => a.id === id) ?? ACCEN
 
 export interface Palette {
   bg: string; surface: string; raised: string; card: string; cardAlt: string; line: string; text: string; muted: string;
-  accent: string; accentDark: string; accentSoft: string; accentTint: string; onAccent: string;
+  accent: string; accentInk: string; accentDark: string; accentSoft: string; accentTint: string; onAccent: string;
   highlight: string; onHighlight: string;
   hero: string; onHero: string; heroMuted: string; heroFill: string; heroLine: string;
   danger: string; ok: string; warn: string; okSoft: string; okText: string; warnSoft: string; warnText: string; dangerSoft: string;
@@ -96,6 +96,7 @@ export function palette(mode: ThemeMode, accentId: string = DEFAULT_ACCENT): Pal
   return {
     ...base,
     accent,
+    accentInk: accent,
     accentDark: dark ? mix(accent, '#FFFFFF', 0.8) : mix(accent, '#000000', 0.75),
     accentSoft: mix(accent, base.surface, 0.55),
     accentTint: mix(accent, base.surface, dark ? 0.18 : 0.1),
@@ -118,6 +119,55 @@ export function palette(mode: ThemeMode, accentId: string = DEFAULT_ACCENT): Pal
     overlay: dark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.32)',
     glass: dark ? oklcha(0.265, 0.009, N, 0.88) : 'rgba(255,255,255,0.86)',
     busy: dark ? oklch(0.48, 0.012, N) : oklch(0.7, 0.012, N),
+  };
+}
+
+// ---------- Colour patterns (60 / 30 / 10) ----------
+// A pattern replaces light/dark and the accent: 60% main colour (background and surfaces),
+// 30% second colour (hero cards, active elements), 10% signal colour (buttons, today, progress).
+export const SCHEMES = [
+  { id: 'storm', name: 'Storm', parts: ['Storm grey', 'Matte black', 'Safety orange'], mode: 'dark' as ThemeMode,
+    main: oklch(0.42, 0.014, 240), second: oklch(0.17, 0.004, 240), signal: oklch(0.69, 0.2, 44) },
+  { id: 'desert', name: 'Desert', parts: ['Desert sand', 'Olive drab', 'Signal yellow'], mode: 'light' as ThemeMode,
+    main: oklch(0.85, 0.05, 80), second: oklch(0.4, 0.07, 118), signal: oklch(0.86, 0.17, 95) },
+  { id: 'polar', name: 'Polar', parts: ['Polar white', 'Glacier blue', 'Racing red'], mode: 'light' as ThemeMode,
+    main: oklch(0.975, 0.006, 230), second: oklch(0.55, 0.09, 235), signal: oklch(0.52, 0.2, 25) },
+] as const;
+export type SchemeId = (typeof SCHEMES)[number]['id'];
+export const schemeOf = (id?: string) => SCHEMES.find((x) => x.id === id);
+
+/** Fluorescent route colour of a pattern's signal colour. */
+export const schemeNeon = (id: string) => ({ storm: oklch(0.78, 0.22, 48), desert: oklch(0.92, 0.2, 100), polar: oklch(0.7, 0.26, 25) } as Record<string, string>)[id];
+
+/** Full colour set for a pattern. */
+export function schemePalette(id: string): Palette {
+  const x = schemeOf(id) ?? SCHEMES[0];
+  const dark = x.mode === 'dark';
+  const [L, C, H] = { storm: [0.42, 0.014, 240], desert: [0.85, 0.05, 80], polar: [0.975, 0.006, 230] }[x.id];
+  const step = (d: number) => oklch(Math.min(1, L + d), C, H); // lighter/darker shades of the main colour
+  const base = palette(x.mode);
+  const text = dark ? oklch(0.97, 0.004, H) : x.id === 'desert' ? oklch(0.25, 0.045, 115) : oklch(0.24, 0.03, 245);
+  const muted = dark ? oklch(0.8, 0.01, H) : x.id === 'desert' ? oklch(0.43, 0.045, 105) : oklch(0.5, 0.03, 240);
+  const onSignal = readableOn(x.signal);
+  return {
+    ...base,
+    bg: x.main,
+    surface: dark ? step(0.05) : x.id === 'polar' ? '#FFFFFF' : step(0.045),
+    raised: dark ? step(0.1) : x.id === 'polar' ? '#FFFFFF' : step(0.08),
+    card: dark ? step(-0.05) : step(-0.04),
+    cardAlt: dark ? step(-0.09) : step(-0.085),
+    line: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)',
+    text, muted,
+    accent: x.signal,
+    // Text and thin lines in the signal colour must stay readable on the main colour.
+    accentInk: x.id === 'desert' ? oklch(0.5, 0.11, 85) : dark ? oklch(0.78, 0.17, 50) : x.signal,
+    accentDark: mix(x.signal, '#000000', 0.75),
+    accentSoft: mix(x.signal, dark ? step(0.05) : '#FFFFFF', 0.55),
+    accentTint: mix(x.signal, dark ? step(0.05) : '#FFFFFF', 0.14),
+    onAccent: onSignal,
+    highlight: x.signal, onHighlight: onSignal,
+    hero: x.second,
+    glass: dark ? oklcha(0.17, 0.004, 240, 0.88) : x.id === 'desert' ? oklcha(0.89, 0.05, 80, 0.88) : 'rgba(255,255,255,0.86)',
   };
 }
 
@@ -148,9 +198,10 @@ export function applyWebTheme(p: Palette, mode: ThemeMode) {
 export const THEME_KEY = 'running-app/theme';
 if (Platform.OS === 'web' && typeof window !== 'undefined') {
   let mode: ThemeMode = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  let accent: string = DEFAULT_ACCENT;
-  try { const saved = JSON.parse(localStorage.getItem(THEME_KEY) ?? 'null'); if (saved?.mode) mode = saved.mode; if (saved?.accent) accent = saved.accent; } catch { /* first visit */ }
-  applyWebTheme(palette(mode, accent), mode);
+  let accent: string = DEFAULT_ACCENT; let scheme: string | undefined;
+  try { const saved = JSON.parse(localStorage.getItem(THEME_KEY) ?? 'null'); if (saved?.mode) mode = saved.mode; if (saved?.accent) accent = saved.accent; scheme = saved?.scheme; } catch { /* first visit */ }
+  const sc = schemeOf(scheme);
+  applyWebTheme(sc ? schemePalette(sc.id) : palette(mode, accent), sc ? sc.mode : mode);
 }
 
 export const radius = { card: 28, tile: 24, pill: 999, input: 16 };

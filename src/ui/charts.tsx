@@ -34,7 +34,7 @@ export const Bars = ({ data, height = 110, color = colors.accent, hi = colors.hi
               {d.planned !== undefined && <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: Math.max(ph, 3), borderRadius: 999, backgroundColor: colors.card }} />}
               <View style={{ height: Math.max(h, d.value > 0 ? 3 : 0), borderRadius: 999, backgroundColor: d.highlight ? hi : d.dim ? colors.cardAlt : color }} />
             </View>
-            <Text style={{ fontSize: 11, color: d.highlight ? colors.accent : colors.muted, fontWeight: d.highlight ? '700' : '500', marginTop: 6 }} numberOfLines={1}>{d.label}</Text>
+            <Text style={{ fontSize: 11, color: d.highlight ? colors.accentInk : colors.muted, fontWeight: d.highlight ? '700' : '500', marginTop: 6 }} numberOfLines={1}>{d.label}</Text>
           </View>
         );
       })}
@@ -52,11 +52,19 @@ export const ZONES = [
 ] as const;
 
 /** Heart-rate zone strip with the training's zone range highlighted. */
-export const ZoneBar = ({ zones, active }: { zones: Record<string, [number, number]>; active: string[] }) => (
+export const ZoneBar = ({ zones, active, quiet }: { zones: Record<string, [number, number]>; active: string[]; quiet?: boolean }) => (
   <View>
-    <View style={{ flexDirection: 'row', gap: 4 }}>
+    <View style={{ flexDirection: 'row', gap: quiet ? 3 : 4 }}>
       {ZONES.map((z) => {
         const on = active.includes(z.key);
+        // quiet: thin and muted, for a calm reference on Home; today's zone a bit stronger
+        if (quiet) return (
+          <View key={z.key} style={{ flex: 1 }}>
+            <View style={{ height: on ? 6 : 4, borderRadius: 3, backgroundColor: z.color, opacity: on ? 0.95 : 0.4, marginTop: on ? 0 : 1 }} />
+            <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: on ? '600' : '500', color: on ? colors.text : colors.muted, marginTop: 5 }}>{z.label} {z.name}</Text>
+            <Text style={{ fontSize: 10, color: colors.muted }}>{zones[z.key][0]}–{zones[z.key][1]}</Text>
+          </View>
+        );
         return (
           <View key={z.key} style={{ flex: 1, opacity: on ? 1 : 0.35 }}>
             <View style={{ height: on ? 16 : 10, borderRadius: 6, backgroundColor: z.color, marginTop: on ? 0 : 3, borderWidth: on ? 2 : 0, borderColor: colors.text }} />

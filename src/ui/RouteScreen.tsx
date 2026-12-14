@@ -11,8 +11,9 @@ import { findTracks, Track, trackWorkout } from '@/routes/track';
 import { DEFAULT_PREFS, LatLon, RoutePrefs, RouteResult } from '@/routes/types';
 import { TabIcon } from './icons';
 import RouteMap from './RouteMap';
-import { colors, neonOf, nested } from './theme';
+import { colors, nested } from './theme';
 import { useTheme } from './ThemeContext';
+import { useRemembered } from '@/lib/useRemembered';
 
 const BUILD = (process.env.EXPO_PUBLIC_BUILD ?? 'dev').slice(0, 7);
 const fetcher = (url: string, init: any) => fetch(url, init) as any;
@@ -33,13 +34,16 @@ type Option = RouteResult & { id: string; name: string };
 export function RouteScreen({ tab = false }: { tab?: boolean }) {
   const { km, label, type } = useLocalSearchParams<{ km?: string; label?: string; type?: string }>();
   const insets = useSafeAreaInsets();
-  const { accent } = useTheme();
-  const neon = neonOf(accent); // one colour for every route: the chosen one lights up, the others are faded
+  const { neon } = useTheme(); // one colour for every route: the chosen one lights up, the others are faded
   const [kmText, setKmText] = useState<string | null>(null);
   const trackable = type === 'interval' || type === 'tempo';
-  const [distance, setDistance] = useState(Number(km) || 10);
-  const [prefs, setPrefs] = useState<RoutePrefs>(DEFAULT_PREFS);
-  const [mode, setMode] = useState<'loop' | 'p2p'>('loop');
+  // Remembered on this device: the Kaart tab's distance, loop or A→B, preferences, open settings.
+  const [kmMem, setKmMem] = useRemembered('kaart-km', 10, (v) => typeof v === 'number' && v >= 1 && v <= 60);
+  const [kmLocal, setKmLocal] = useState(Number(km) || 10);
+  const distance = tab ? kmMem : kmLocal;
+  const setDistance = tab ? setKmMem : setKmLocal;
+  const [prefs, setPrefs] = useRemembered<RoutePrefs>('route-voorkeuren', DEFAULT_PREFS, (v) => !!v && typeof v === 'object');
+  const [mode, setMode] = useRemembered<'loop' | 'p2p'>('route-soort', 'loop', (v) => v === 'loop' || v === 'p2p');
   const [endText, setEndText] = useState('');
   const [endCommitted, setEndCommitted] = useState('');
   const [start, setStart] = useState<LatLon | null>(null);
@@ -50,7 +54,7 @@ export function RouteScreen({ tab = false }: { tab?: boolean }) {
   const [batch, setBatch] = useState(0);
   const [onTrack, setOnTrack] = useState(trackable);
   const [track, setTrack] = useState<Track | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useRemembered('kaart-instellingen-open', false, (v) => typeof v === 'boolean');
   const [sheetH, setSheetH] = useState(300);
   const [retry, setRetry] = useState(0);
   // Where the loop starts: your location, a pin on the map, or an address.
@@ -291,12 +295,12 @@ const s = StyleSheet.create({
   smallBtnText: { color: colors.onAccent, fontWeight: '600', fontSize: 14 },
   startRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.card, borderRadius: nested(30, 16) },
   startText: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
-  startEdit: { color: colors.accent, fontSize: 14, fontWeight: '600' },
+  startEdit: { color: colors.accentInk, fontSize: 14, fontWeight: '600' },
   startBtns: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' },
   chip: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, backgroundColor: colors.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   chipText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   pickPill: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  link: { color: colors.accent, fontSize: 15, fontWeight: '600' },
+  link: { color: colors.accentInk, fontSize: 15, fontWeight: '600' },
   prefRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
   prefText: { flex: 1, color: colors.text, fontSize: 15 },
   version: { color: colors.muted, fontSize: 11, marginTop: 10, marginBottom: 6 },

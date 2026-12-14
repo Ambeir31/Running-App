@@ -9,7 +9,7 @@ import { stageText } from '@/domain/startToRun';
 import { addDays } from '@/lib/calendar';
 import { estMinutes, fmtDur, PHASE_LABEL, whyText, ZONES_OF } from '@/lib/coachText';
 import { daysUntil, prettyDate, todayIso } from '@/lib/dates';
-import { hrText, paceText, TYPE_LABEL } from '@/lib/describe';
+import { asDone, hrText, paceText, TYPE_LABEL } from '@/lib/describe';
 import { Placed, usePlan } from '@/state/PlanContext';
 import { Ring, ZoneBar } from '@/ui/charts';
 import { Chip, Heading, Kicker } from '@/ui/components';
@@ -65,8 +65,9 @@ export default function Home() {
             <Text style={s.heroSub}>Herstel hoort bij het schema.</Text>
             <More onDark label="Tips" style={{ marginTop: 12 }}>Slaap goed, eet voldoende en wandel eventueel licht. Morgen sta je weer fris aan de start.</More>
           </View>
-        ) : sel.map((x) => {
-          const log = logs[keyOf(x)];
+        ) : sel.map((planned) => {
+          const log = logs[keyOf(planned)];
+          const x = asDone(planned, log); // what was really run, once logged
           const strength = x.type === 'strength';
           const mins = estMinutes(x);
           const canLog = x.date <= today;
@@ -74,7 +75,7 @@ export default function Home() {
             <View key={x.type + x.origDate} style={s.hero}>
               <View style={s.heroTop}>
                 <Chip tone="dark" label={day === today ? 'Vandaag' : prettyDate(day)} />
-                {log ? <Chip tone="lime" label="✓ Gedaan" /> : week && day >= week.start && day < addDays(week.start, 7) ? <Chip tone="dark" label={week.phase === 'start' ? 'Start to Run' : `${PHASE_LABEL[week.phase]}fase`} /> : null}
+                {log ? <Chip tone="lime" label="✓" /> : week && day >= week.start && day < addDays(week.start, 7) ? <Chip tone="dark" label={week.phase === 'start' ? 'Start to Run' : `${PHASE_LABEL[week.phase]}fase`} /> : null}
               </View>
               <Text style={s.heroTitle}>{strength ? x.note : label(x)}</Text>
               {!strength && (
@@ -144,13 +145,15 @@ export default function Home() {
             <Text style={[s.tileSub, review.passed < review.total && { color: colors.warn }]}>{review.passed < review.total ? 'Bekijk aandachtspunten' : 'Alles in orde'}</Text>
           </Tile>
 
-          {zoneOf && !!fitness.maxHr && (
-            <View style={[s.tile, { flexBasis: '100%' }]}>
-              <Text style={[s.tileLabel, { marginBottom: 12 }]}>Hartslagzone · {label(zoneOf).toLowerCase()}</Text>
-              <ZoneBar zones={hrZones(maxHr) as unknown as Record<string, [number, number]>} active={ZONES_OF[zoneOf.type]} />
-            </View>
-          )}
         </View>
+
+        {/* Heart-rate zones: always there as a quiet reference, today's zone slightly stronger. */}
+        {!!maxHr && (
+          <View style={s.zones} accessibilityLabel="Hartslagzones">
+            <Text style={s.zonesLabel}>Hartslagzones · max {maxHr} bpm{zoneOf ? ` · ${label(zoneOf).toLowerCase()}: ${ZONES_OF[zoneOf.type].map((z) => z.toUpperCase()).join('–')}` : ''}</Text>
+            <ZoneBar quiet zones={hrZones(maxHr) as unknown as Record<string, [number, number]>} active={zoneOf ? ZONES_OF[zoneOf.type] : []} />
+          </View>
+        )}
       </ScrollView>
 
       <LogModal
@@ -212,5 +215,7 @@ const s = StyleSheet.create({
   tileBig: { color: colors.text, fontSize: 46, fontWeight: '300', letterSpacing: -2, marginTop: 14 },
   tileUnit: { fontSize: 16, fontWeight: '500', letterSpacing: 0 },
   tileSub: { color: colors.muted, fontSize: 13, marginTop: 2, paddingRight: 36 },
+  zones: { marginTop: 18, paddingHorizontal: 6 },
+  zonesLabel: { color: colors.muted, fontSize: 12, fontWeight: '500', marginBottom: 8 },
   ringNum: { fontSize: 24, fontWeight: '300', color: colors.text, letterSpacing: -1 },
 });
