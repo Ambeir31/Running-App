@@ -12,6 +12,7 @@ import { Placed, usePlan } from '@/state/PlanContext';
 import { Bar, Heading, IconButton, Kicker, Pill } from '@/ui/components';
 import { TabIcon } from '@/ui/icons';
 import { TAB_SPACE } from '@/ui/TabBar';
+import { Tile, TileGrid, TileLabel, TileSub, TileValue } from '@/ui/Tile';
 import { Dropdown } from '@/ui/Dropdown';
 import { More, MoreText } from '@/ui/More';
 import { colors, nested, shadow } from '@/ui/theme';
@@ -147,13 +148,18 @@ export default function SchemaScreen() {
 
           <Animated.View style={{ transform: [{ translateX: swipeX }] }}>
             {mode !== 'maand' && wk && (
-              <View style={s.strip}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={s.bold}>{Math.round(wkDone)} / {wk.targetKm} km</Text>
-                  <Text style={s.muted}>{wk.sessions.filter((x) => x.type !== 'rest' && !!logs[keyOf(x)]).length} / {wk.sessions.filter((x) => x.type !== 'rest').length} gedaan</Text>
-                </View>
-                <View style={{ marginTop: 6 }}><Bar value={wkDone} max={Math.max(1, wk.targetKm)} color={colors.accent} /></View>
-              </View>
+              <TileGrid style={{ marginTop: 14 }}>
+                <Tile tone="accent" style={s.small}>
+                  <TileLabel tone="accent">Week {wkIdx + 1}</TileLabel>
+                  <TileValue size="md" tone="accent" unit={`/ ${wk.targetKm} km`}>{Math.round(wkDone)}</TileValue>
+                  <View style={{ marginTop: 8 }}><Bar value={wkDone} max={Math.max(1, wk.targetKm)} color={colors.onAccent} track="rgba(255,255,255,0.22)" /></View>
+                </Tile>
+                <Tile style={s.small}>
+                  <TileLabel>Gedaan</TileLabel>
+                  <TileValue size="md" unit={`/ ${wk.sessions.filter((x) => x.type !== 'rest').length}`}>{wk.sessions.filter((x) => x.type !== 'rest' && !!logs[keyOf(x)]).length}</TileValue>
+                  <TileSub>trainingen</TileSub>
+                </Tile>
+              </TileGrid>
             )}
 
             {mode === 'maand' && (
@@ -272,7 +278,7 @@ const s = StyleSheet.create({
   bold: { color: colors.text, fontSize: 15, fontWeight: '600' },
   amount: { color: colors.muted, fontSize: 14, fontWeight: '500' },
   typeDot: { width: 10, height: 10, borderRadius: 5 },
-  strip: { marginTop: 14, backgroundColor: colors.surface, borderRadius: 22, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  small: { minHeight: 0, paddingVertical: 14 },
   moveBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, backgroundColor: colors.okSoft, borderRadius: 20, padding: 10, paddingLeft: 14 },
   gridRow: { flexDirection: 'row', gap: 4, marginBottom: 4 },
   wd: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 12, fontWeight: '500' },
@@ -291,7 +297,7 @@ const s = StyleSheet.create({
   capToday: { backgroundColor: colors.text, borderColor: 'transparent' },
   wdBig: { color: colors.muted, fontSize: 12, fontWeight: '500' },
   numBig: { color: colors.text, fontSize: 19, fontWeight: '600', marginTop: 1 },
-  wCard: { backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  wCard: { backgroundColor: colors.surface, borderRadius: 22, paddingVertical: 16, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   ghost: { position: 'absolute', width: 170, backgroundColor: colors.raised, borderRadius: 18, padding: 12, borderWidth: 2, opacity: 0.96 },
   toast: { position: 'absolute', left: 24, right: 24, bottom: TAB_SPACE - 10, backgroundColor: colors.text, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: TAB_SPACE - 14, backgroundColor: colors.raised, borderRadius: 30, padding: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },

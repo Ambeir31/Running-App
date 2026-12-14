@@ -5,10 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { loadConfig } from '@/integrations/config';
 import { dataSummary, goalSummary, healthSummary, intakeSummary, levelSummary, linksSummary, runDaysSummary, strengthSummary } from '@/lib/goalSummary';
 import { usePlan } from '@/state/PlanContext';
-import { SettingRow } from '@/ui/components';
 import { IconName, TabIcon } from '@/ui/icons';
 import { ScreenHeader } from '@/ui/ScreenHeader';
 import { Label } from '@/ui/settings/common';
+import { SettingTile, TileGrid } from '@/ui/Tile';
 import { ACCENTS, colors } from '@/ui/theme';
 
 /** Every setting in one list (opened with the gear on each tab). */
@@ -26,23 +26,31 @@ export default function Instellingen() {
         <ScreenHeader kicker="Alles op één plek" title="Instellingen" />
 
         <Label>Koppelingen</Label>
-        <SettingRow icon={ic('link')} title="Apps koppelen" value={linksSummary(!!strava)} onPress={() => open('koppelingen')} />
-        <SettingRow icon={ic('sparkle')} title="AI-coach" value={ai ? 'Eén knop: nakijken en aanpassen' : 'Via kopiëren en plakken'} onPress={() => open('ai')} />
+        <TileGrid>
+          <SettingTile icon={ic('link')} title="Apps koppelen" value={linksSummary(!!strava)} onPress={() => open('koppelingen')} />
+          <SettingTile icon={ic('sparkle')} title="AI-coach" value={ai ? 'Eén knop: nakijken en aanpassen' : 'Via kopiëren en plakken'} onPress={() => open('ai')} />
+        </TileGrid>
 
         <Label>Mijn schema</Label>
-        <SettingRow icon={ic('goal')} title="Doel" value={goalSummary(goal)} onPress={() => open('doel')} />
-        <SettingRow icon={ic('calendar')} title="Loopdagen" value={runDaysSummary(avail)} onPress={() => open('loopdagen')} />
-        <SettingRow icon={ic('pulse')} title="Krachttraining" value={strengthSummary(avail)} onPress={() => open('kracht')} />
+        <TileGrid>
+          <SettingTile icon={ic('goal')} title="Doel" value={goalSummary(goal)} onPress={() => open('doel')} />
+          <SettingTile icon={ic('calendar')} title="Loopdagen" value={runDaysSummary(avail)} onPress={() => open('loopdagen')} />
+          <SettingTile icon={ic('pulse')} title="Krachttraining" value={strengthSummary(avail)} onPress={() => open('kracht')} />
+        </TileGrid>
 
         <Label>Over mij</Label>
-        <SettingRow icon={ic('user')} title="Mijn intake" value={intakeSummary(!!intake, weeks)} onPress={() => router.push('/welcome')} />
-        <SettingRow icon={ic('progress')} title="Niveau & Garmin" value={levelSummary(current, drift)} onPress={() => open('niveau')} />
-        <SettingRow icon={ic('heart')} title="Gezondheid" value={healthSummary(health)} onPress={() => open('gezondheid')} />
-        <SettingRow icon={ic('pulse')} title="Mijn gegevens" value={dataSummary(hrWatch === false ? undefined : maxHr, weeklyKm, longestRunKm)} onPress={() => open('gegevens')} />
+        <TileGrid>
+          <SettingTile icon={ic('user')} title="Mijn intake" value={intakeSummary(!!intake, weeks)} onPress={() => router.push('/welcome')} />
+          <SettingTile icon={ic('progress')} title="Niveau & Garmin" value={levelSummary(current, drift)} onPress={() => open('niveau')} />
+          <SettingTile icon={ic('heart')} title="Gezondheid" value={healthSummary(health)} onPress={() => open('gezondheid')} />
+          <SettingTile icon={ic('pulse')} title="Mijn gegevens" value={dataSummary(hrWatch === false ? undefined : maxHr, weeklyKm, longestRunKm)} onPress={() => open('gegevens')} />
+        </TileGrid>
 
         <Label>Profiel</Label>
-        <SettingRow icon={ic(appearance?.mode === 'dark' ? 'moon' : 'sun')} title="Uiterlijk" value={`${modeLabel} · ${accentName}`} onPress={() => open('uiterlijk')} />
-        <SettingRow icon={ic('user')} title="Profiel" value={profiles.find((p) => p.id === activeId)?.name ?? ''} onPress={() => open('profiel')} />
+        <TileGrid>
+          <SettingTile icon={ic(appearance?.mode === 'dark' ? 'moon' : 'sun')} title="Uiterlijk" value={`${modeLabel} · ${accentName}`} onPress={() => open('uiterlijk')} />
+          <SettingTile icon={ic('user')} title="Profiel" value={profiles.find((p) => p.id === activeId)?.name ?? ''} onPress={() => open('profiel')} />
+        </TileGrid>
       </ScrollView>
     </SafeAreaView>
   );

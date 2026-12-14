@@ -13,6 +13,7 @@ import { Heading, Kicker } from '@/ui/components';
 import { Fold, More, MoreText } from '@/ui/More';
 import { TabIcon } from '@/ui/icons';
 import { TAB_SPACE } from '@/ui/TabBar';
+import { Tile, TileGrid, TileLabel, TileSub, TileValue } from '@/ui/Tile';
 import { colors } from '@/ui/theme';
 
 /** Coach: everything about how and why the plan is built, each part folded until you want to read it. */
@@ -39,32 +40,41 @@ export default function Coach() {
         <Kicker style={{ paddingRight: 104 }}>{goal.name} · {weeks.length} weken</Kicker>
         <Heading size={30} light="Jouw">coach</Heading>
 
-        {/* The check and the AI review are the main action here, so they stay open. */}
-        <View style={s.hero}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[s.badge, { backgroundColor: warnings.length ? colors.warnSoft : colors.okSoft }]}>
-              <TabIcon name={warnings.length ? 'flag' : 'check'} color={warnings.length ? colors.warnText : colors.okText} size={22} weight="600" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Kicker>Coachcontrole</Kicker>
-              <Text style={s.big}>{review.passed}/{review.total} richtlijnen in orde</Text>
-            </View>
-          </View>
-          {warnings.map((c) => <Text key={c.id} style={[s.line, { color: colors.warn }]}>! {c.title}</Text>)}
-          <More label="Alle controles" style={{ marginTop: 8 }}>
-            {review.checks.map((c) => (
-              <View key={c.id} style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-                <Text style={{ color: c.ok ? colors.ok : colors.warn, fontWeight: '900', width: 14 }}>{c.ok ? '✓' : '!'}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.title}>{c.title}</Text>
-                  <MoreText>{c.detail}</MoreText>
-                </View>
+        {/* Key numbers as blocks, then the check with its details and the AI review. */}
+        <TileGrid style={{ marginTop: 16 }}>
+          <Tile tone={warnings.length ? undefined : 'accent'}>
+            <TileLabel tone={warnings.length ? undefined : 'accent'}>Coachcontrole</TileLabel>
+            <TileValue tone={warnings.length ? undefined : 'accent'} unit={`/${review.total}`}>{review.passed}</TileValue>
+            <TileSub tone={warnings.length ? undefined : 'accent'} color={warnings.length ? colors.warn : undefined}>{warnings.length ? `${warnings.length} aandachtspunt${warnings.length > 1 ? 'en' : ''}` : 'Alles in orde'}</TileSub>
+          </Tile>
+          <Tile tone="dark">
+            <TileLabel tone="dark">Traject</TileLabel>
+            <TileValue tone="dark" unit="wk">{weeks.length}</TileValue>
+            <TileSub tone="dark">nu week {cur + 1} · piek {peak} km</TileSub>
+          </Tile>
+          <Tile full>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={[s.badge, { backgroundColor: warnings.length ? colors.warnSoft : colors.okSoft }]}>
+                <TabIcon name={warnings.length ? 'flag' : 'check'} color={warnings.length ? colors.warnText : colors.okText} size={20} weight="600" />
               </View>
-            ))}
-            <MoreText style={{ fontStyle: 'italic' }}>Automatische toets aan gangbare richtlijnen, geen vervanging van een coach of arts.</MoreText>
-          </More>
-          <View style={{ marginTop: 6 }}><CoachReview review={review} /></View>
-        </View>
+              <Text style={[s.big, { flex: 1 }]}>{review.passed}/{review.total} richtlijnen in orde</Text>
+            </View>
+            {warnings.map((c) => <Text key={c.id} style={[s.line, { color: colors.warn }]}>! {c.title}</Text>)}
+            <More label="Alle controles" style={{ marginTop: 8 }}>
+              {review.checks.map((c) => (
+                <View key={c.id} style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+                  <Text style={{ color: c.ok ? colors.ok : colors.warn, fontWeight: '900', width: 14 }}>{c.ok ? '✓' : '!'}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.title}>{c.title}</Text>
+                    <MoreText>{c.detail}</MoreText>
+                  </View>
+                </View>
+              ))}
+              <MoreText style={{ fontStyle: 'italic' }}>Automatische toets aan gangbare richtlijnen, geen vervanging van een coach of arts.</MoreText>
+            </More>
+            <View style={{ marginTop: 6 }}><CoachReview review={review} /></View>
+          </Tile>
+        </TileGrid>
 
         {isCareful(health) && (
           <Fold title="Aangepast aan jou" summary={`Voorzichtig schema · ${carefulReasons(health).join(', ')}`}>
@@ -108,9 +118,8 @@ export default function Coach() {
 }
 
 const s = StyleSheet.create({
-  hero: { marginTop: 18, backgroundColor: colors.surface, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 18 },
-  badge: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  big: { color: colors.text, fontSize: 20, fontWeight: '600', marginTop: 2, letterSpacing: -0.4 },
+  badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  big: { color: colors.text, fontSize: 17, fontWeight: '600', marginTop: 2, letterSpacing: -0.4 },
   line: { fontSize: 14, fontWeight: '700', marginTop: 6 },
   title: { color: colors.text, fontSize: 14, fontWeight: '600' },
   step: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

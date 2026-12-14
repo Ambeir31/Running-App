@@ -17,7 +17,8 @@ import { SwapIcon, TabIcon } from '@/ui/icons';
 import { LogModal } from '@/ui/LogModal';
 import { More } from '@/ui/More';
 import { TAB_SPACE } from '@/ui/TabBar';
-import { colors, nested } from '@/ui/theme';
+import { colors } from '@/ui/theme';
+import { Tile, TileGrid } from '@/ui/Tile';
 import { WeekStrip } from '@/ui/WeekStrip';
 
 const greet = () => { const h = new Date().getHours(); return h < 6 ? 'Goedenacht,' : h < 12 ? 'Goedemorgen,' : h < 18 ? 'Goedemiddag,' : 'Goedenavond,'; };
@@ -52,9 +53,16 @@ export default function Home() {
           <Heading size={30} light={greet()}>{first}</Heading>
         </View>
 
-        <View style={{ marginTop: 20 }}>
+        {/* The week in one slim block, with the heart-rate zones as a quiet reference right below it. */}
+        <View style={s.weekBlock}>
           <WeekStrip anyDay={today} selected={day} onSelect={setDay}
             mark={(d) => (d === goal.raceDate ? 'race' : runs(d).some((x) => logs[keyOf(x)]) ? 'done' : runs(d).length ? 'planned' : 'none')} />
+          {!!maxHr && (
+            <View style={s.zones} accessibilityLabel="Hartslagzones">
+              <Text style={s.zonesLabel} numberOfLines={1}>Hartslagzones · max {maxHr} bpm{zoneOf ? ` · ${label(zoneOf).toLowerCase()}: ${ZONES_OF[zoneOf.type].map((z) => z.toUpperCase()).join('–')}` : ''}</Text>
+              <ZoneBar quiet zones={hrZones(maxHr) as unknown as Record<string, [number, number]>} active={zoneOf ? ZONES_OF[zoneOf.type] : []} />
+            </View>
+          )}
         </View>
 
         {/* The chosen day's training */}
@@ -107,8 +115,8 @@ export default function Home() {
         })}
 
         {/* Big blocks */}
-        <View style={s.grid}>
-          <Tile style={{ flexBasis: '100%' }} onPress={() => router.push('/week')}>
+        <TileGrid style={{ marginTop: 12 }}>
+          <Tile full onPress={() => router.push('/week')}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
               <Ring value={week?.targetKm ? weekDone / week.targetKm : 0} size={86} stroke={8} color={colors.accent}>
                 <Text style={s.ringNum}>{Math.round(weekDone)}</Text>
@@ -144,16 +152,8 @@ export default function Home() {
             <Text style={s.tileBig}>{review.passed}<Text style={s.tileUnit}>/{review.total}</Text></Text>
             <Text style={[s.tileSub, review.passed < review.total && { color: colors.warn }]}>{review.passed < review.total ? 'Bekijk aandachtspunten' : 'Alles in orde'}</Text>
           </Tile>
+        </TileGrid>
 
-        </View>
-
-        {/* Heart-rate zones: always there as a quiet reference, today's zone slightly stronger. */}
-        {!!maxHr && (
-          <View style={s.zones} accessibilityLabel="Hartslagzones">
-            <Text style={s.zonesLabel}>Hartslagzones · max {maxHr} bpm{zoneOf ? ` · ${label(zoneOf).toLowerCase()}: ${ZONES_OF[zoneOf.type].map((z) => z.toUpperCase()).join('–')}` : ''}</Text>
-            <ZoneBar quiet zones={hrZones(maxHr) as unknown as Record<string, [number, number]>} active={zoneOf ? ZONES_OF[zoneOf.type] : []} />
-          </View>
-        )}
       </ScrollView>
 
       <LogModal
@@ -183,15 +183,6 @@ const Round = ({ icon, a11y, onPress, label: lbl }: { icon: 'route' | 'chevron';
   </Pressable>
 );
 
-function Tile({ children, tone, style, onPress }: { children: React.ReactNode; tone?: 'accent' | 'dark'; style?: object; onPress?: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.tile, tone === 'accent' && { backgroundColor: colors.accent }, tone === 'dark' && { backgroundColor: colors.hero, borderColor: colors.heroLine }, style, pressed && { opacity: 0.85 }]}>
-      {children}
-      {onPress && <View style={[s.tileArrow, tone && { backgroundColor: 'rgba(255,255,255,0.16)' }]}><TabIcon name="arrow" color={tone === 'accent' ? colors.onAccent : tone === 'dark' ? colors.onHero : colors.text} size={16} /></View>}
-    </Pressable>
-  );
-}
-
 const s = StyleSheet.create({
   hero: { marginTop: 18, backgroundColor: colors.hero, borderRadius: 32, padding: 22 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -207,15 +198,13 @@ const s = StyleSheet.create({
   primaryIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#101815', alignItems: 'center', justifyContent: 'center' },
   primaryTxt: { color: '#101815', fontSize: 16, fontWeight: '600' },
   round: { height: 56, minWidth: 56, borderRadius: 28, backgroundColor: colors.heroFill, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.heroLine, alignItems: 'center', justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
-  tile: { flexGrow: 1, flexBasis: '45%', backgroundColor: colors.surface, borderRadius: 28, padding: 18, minHeight: 150, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  tileArrow: { position: 'absolute', right: nested(28, 17), bottom: nested(28, 17), width: 34, height: 34, borderRadius: 17, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   tileLabel: { color: colors.muted, fontSize: 14, fontWeight: '500' },
   tileValue: { color: colors.text, fontSize: 30, fontWeight: '300', letterSpacing: -1, marginTop: 2 },
   tileBig: { color: colors.text, fontSize: 46, fontWeight: '300', letterSpacing: -2, marginTop: 14 },
   tileUnit: { fontSize: 16, fontWeight: '500', letterSpacing: 0 },
   tileSub: { color: colors.muted, fontSize: 13, marginTop: 2, paddingRight: 36 },
-  zones: { marginTop: 18, paddingHorizontal: 6 },
-  zonesLabel: { color: colors.muted, fontSize: 12, fontWeight: '500', marginBottom: 8 },
+  weekBlock: { marginTop: 16, backgroundColor: colors.surface, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  zones: { marginTop: 10, paddingTop: 10, paddingHorizontal: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  zonesLabel: { color: colors.muted, fontSize: 11.5, fontWeight: '500', marginBottom: 6 },
   ringNum: { fontSize: 24, fontWeight: '300', color: colors.text, letterSpacing: -1 },
 });

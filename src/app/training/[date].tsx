@@ -7,10 +7,11 @@ import { estMinutes, fmtDur, PHASE_LABEL, whyText } from '@/lib/coachText';
 import { prettyDate, todayIso } from '@/lib/dates';
 import { amountText, asDone, hrText, paceText, TYPE_LABEL } from '@/lib/describe';
 import { usePlan } from '@/state/PlanContext';
-import { Card, Chip, Heading, Stat } from '@/ui/components';
+import { Chip, Heading } from '@/ui/components';
 import { SwapIcon, TabIcon } from '@/ui/icons';
 import { LogModal } from '@/ui/LogModal';
 import { ScreenHeader } from '@/ui/ScreenHeader';
+import { Tile, TileGrid, TileLabel, TileSub, TileValue } from '@/ui/Tile';
 import { colors, radius } from '@/ui/theme';
 
 /** One training: what, how hard, why, and one button to log it (the log sheet also asks how it felt). */
@@ -54,24 +55,24 @@ export default function TrainingDetail() {
             </View>
 
             {x.type !== 'strength' && (
-              <View style={s.grid}>
-                <Stat label="Tempo (indicatief)" value={paceText(x)} />
-                <Stat label="Hartslag" value={hrText(x, fitness.maxHr)} />
-                <Stat label="Duur (ca.)" value={fmtDur(estMinutes(x))} />
-              </View>
+              <TileGrid style={{ marginTop: 12 }}>
+                <Tile><TileLabel>Tempo</TileLabel><TileValue size="md">{paceText(x)}</TileValue><TileSub>indicatief</TileSub></Tile>
+                <Tile tone="accent"><TileLabel tone="accent">Duur</TileLabel><TileValue size="md" tone="accent">{fmtDur(estMinutes(x))}</TileValue><TileSub tone="accent">ongeveer</TileSub></Tile>
+                {hrText(x, fitness.maxHr) !== '—' && <Tile full><TileLabel>Hartslag</TileLabel><TileValue size="md">{hrText(x, fitness.maxHr)}</TileValue><TileSub>gaat voor tempo</TileSub></Tile>}
+              </TileGrid>
             )}
-            {x.type !== 'strength' && x.note && x.note !== TYPE_LABEL[x.type] ? <Card style={{ marginTop: 12 }}><Text style={s.note}>{x.note}</Text></Card> : null}
+            {x.type !== 'strength' && x.note && x.note !== TYPE_LABEL[x.type] ? <TileGrid><Tile full><Text style={s.note}>{x.note}</Text></Tile></TileGrid> : null}
             {x.exercises && (
-              <Card style={{ marginTop: 12 }}>
+              <TileGrid><Tile full>
                 <Heading size={18}>Oefeningen</Heading>
                 {x.exercises.map((e) => <Text key={e} style={s.ex}>{e}</Text>)}
-              </Card>
+              </Tile></TileGrid>
             )}
-            <Card style={{ marginTop: 12 }}>
+            <TileGrid><Tile full>
               <Text style={s.small}>Waarom deze training?</Text>
               <Text style={s.note}>{whyText(x.type, phase)}</Text>
               {(x.type === 'easy' || x.type === 'long') && fitness.maxHr ? <Text style={[s.note, { color: colors.muted, marginTop: 8 }]}>Hartslag gaat voor tempo: kom je boven het plafond, loop dan trager.</Text> : null}
-            </Card>
+            </Tile></TileGrid>
             <LogModal visible={logging} title={`${TYPE_LABEL[x.type]} · ${prettyDate(x.date)}`} strength={x.type === 'strength'} planned={{ km: x.km, minutes: estMinutes(x) }} existing={log} keyId={keyOf(x)} dateIso={x.date <= today ? x.date : today} onSave={logRun} onRemove={() => removeLog(keyOf(x))} onClose={() => setLogging(false)} />
           </>
         )}
@@ -88,7 +89,6 @@ const s = StyleSheet.create({
   logTxt: { color: '#101815', fontWeight: '600', fontSize: 16, flexShrink: 1 },
   logIc: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#101815', alignItems: 'center', justifyContent: 'center' },
   round: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.heroFill, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.heroLine },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
   note: { color: colors.text, fontSize: 15.5, lineHeight: 22 },
   small: { color: colors.muted, fontSize: 13, marginBottom: 6 },
   ex: { color: colors.text, fontSize: 15.5, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },

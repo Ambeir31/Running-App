@@ -7,10 +7,11 @@ import { computeProgress } from '@/domain/progress';
 import { prettyDate, todayIso } from '@/lib/dates';
 import { usePlan } from '@/state/PlanContext';
 import { Bars, Ring } from '@/ui/charts';
-import { Card, Chip, Heading, Kicker } from '@/ui/components';
+import { Chip, Heading, Kicker } from '@/ui/components';
 import { TabIcon } from '@/ui/icons';
 import { More } from '@/ui/More';
 import { TAB_SPACE } from '@/ui/TabBar';
+import { Tile, TileGrid, TileLabel, TileSub, TileValue } from '@/ui/Tile';
 import { colors } from '@/ui/theme';
 
 const FEAS = { safe: ['Ruim haalbaar', 'ok'], realistic: ['Realistisch', 'ok'], ambitious: ['Ambitieus', 'warn'], unrealistic: ['Zeer ambitieus', 'warn'] } as const;
@@ -32,6 +33,7 @@ export default function Progress() {
   const allDone = runLogs.reduce((a, l) => a + l.km, 0);
   const recentFb = [...feedback].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   const avg = (f: (x: (typeof feedback)[number]) => number) => (recentFb.length ? recentFb.reduce((a, x) => a + f(x), 0) / recentFb.length : 0);
+  const tired = avg((x) => x.fatigue) >= 4;
   const nextMile = p.milestones.find((m) => !m.done);
   const target = goal.kind === 'start' ? '30 min lopen' : goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, km) : goal.ambition === 'finish' ? 'Uitlopen' : 'Geen streeftijd';
 
@@ -62,14 +64,15 @@ export default function Progress() {
           </View>
         </Pressable>
 
-        <View style={s.tiles}>
-          <Tile label="Trainingen" value={`${p.doneRuns}`} sub={`van ${p.dueRuns}`} />
-          <Tile label="Kilometers" value={`${Math.round(p.doneKmToDate)}`} sub={`van ${Math.round(p.plannedKmToDate)}`} />
-          <Tile label="Langste" value={`${r1(Math.max(0, p.longestDone))}`} sub={`van ${p.longTarget} km`} />
-        </View>
+        <TileGrid>
+          <Tile><TileLabel>Trainingen</TileLabel><TileValue unit={`/ ${p.dueRuns}`}>{p.doneRuns}</TileValue><TileSub>gelogd tot nu</TileSub></Tile>
+          <Tile tone="accent"><TileLabel tone="accent">Kilometers</TileLabel><TileValue tone="accent" unit={`/ ${Math.round(p.plannedKmToDate)}`}>{Math.round(p.doneKmToDate)}</TileValue><TileSub tone="accent">gelopen vs gepland</TileSub></Tile>
+          <Tile><TileLabel>Langste loop</TileLabel><TileValue unit="km">{r1(Math.max(0, p.longestDone))}</TileValue><TileSub>doel {p.longTarget} km</TileSub></Tile>
+          <Tile><TileLabel>Rustig</TileLabel><TileValue unit="%">{Math.round((allDone > 0 ? easyDone / allDone : p.easyShare) * 100)}</TileValue><TileSub>{allDone > 0 ? 'van je km' : 'gepland'}</TileSub></Tile>
+        </TileGrid>
         {!hasLogs && <Text style={[s.cap, { marginTop: 10, textAlign: 'center' }]}>Nog niets gelogd: tik “Gedaan? Log het” op Home na een training.</Text>}
 
-        <Card style={{ marginTop: 10 }}>
+        <TileGrid><Tile full>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Kicker>Eindtijd {r1(km)} km</Kicker>
             {feas && <Chip tone={feas[1]} label={feas[0]} />}
@@ -80,9 +83,9 @@ export default function Progress() {
           </View>
           {diff !== undefined && <Text style={[s.status, { color: diff <= 0 ? colors.ok : colors.warn }]}>{diff <= 0 ? `${Math.abs(Math.round(diff))} min sneller dan je doel` : `Nog ${Math.round(diff)} min te winnen`}</Text>}
           <More label="Hoe berekend?" style={{ marginTop: 10 }}>{`Bij de start: ${fmtGoalTime(p.startPredMin, km)}${gain > 0.4 ? ` (al ${Math.round(gain)} min beter)` : ''}. Schatting op basis van je startniveau, je gelogde volume, lange lopen en wedstrijden.`}</More>
-        </Card>
+        </Tile></TileGrid>
 
-        <Card style={{ marginTop: 10 }}>
+        <TileGrid><Tile full>
           <Kicker>Kilometers per week</Kicker>
           <View style={s.legend}>
             <View style={[s.sw, { backgroundColor: colors.accent }]} /><Text style={s.cap}>gedaan</Text>
@@ -90,9 +93,9 @@ export default function Progress() {
             <View style={[s.sw, { backgroundColor: colors.highlight }]} /><Text style={s.cap}>deze week</Text>
           </View>
           <Bars height={110} data={volume.map((w) => ({ label: String(p.weekly.indexOf(w) + 1), value: w.future ? 0 : w.done, planned: w.planned, highlight: w.current }))} />
-        </Card>
+        </Tile></TileGrid>
 
-        <Card style={{ marginTop: 10 }}>
+        <TileGrid><Tile full>
           <Kicker>Mijlpalen</Kicker>
           <View style={s.miles}>
             {p.milestones.map((m) => (
@@ -102,13 +105,14 @@ export default function Progress() {
             ))}
           </View>
           {nextMile && <Text style={[s.cap, { marginTop: 10 }]}>Volgende: {nextMile.label}</Text>}
-        </Card>
+        </Tile></TileGrid>
 
-        <View style={s.tiles}>
-          <Tile label="Rustig" value={`${Math.round((allDone > 0 ? easyDone / allDone : p.easyShare) * 100)}%`} sub={allDone > 0 ? 'van je km' : 'gepland'} />
-          {recentFb.length > 0 && <Tile label="Inspanning" value={avg((x) => x.rpe).toFixed(1)} sub="op 10" />}
-          {recentFb.length > 0 && <Tile label="Vermoeid" value={avg((x) => x.fatigue).toFixed(1)} sub="op 5" warn={avg((x) => x.fatigue) >= 4} />}
-        </View>
+        {recentFb.length > 0 && (
+          <TileGrid>
+            <Tile><TileLabel>Inspanning</TileLabel><TileValue unit="/ 10">{avg((x) => x.rpe).toFixed(1)}</TileValue><TileSub>laatste {recentFb.length} logs</TileSub></Tile>
+            <Tile><TileLabel>Vermoeid</TileLabel><TileValue color={tired ? colors.warn : undefined} unit="/ 5">{avg((x) => x.fatigue).toFixed(1)}</TileValue><TileSub>{tired ? 'neem wat rust' : 'gemiddeld'}</TileSub></Tile>
+          </TileGrid>
+        )}
         <More label="Wat betekenen deze cijfers?" style={{ marginTop: 12, paddingHorizontal: 4 }}>
           {`Richtlijn: ongeveer 80% van je kilometers rustig, de rest pittig.${recentFb.length ? ` Inspanning en vermoeidheid zijn het gemiddelde van je laatste ${recentFb.length} logs${avg((x) => x.fatigue) >= 4 ? ': je lijkt vermoeid, overweeg een rustdag of lichtere week.' : '.'}` : ''}`}
         </More>
@@ -116,14 +120,6 @@ export default function Progress() {
     </SafeAreaView>
   );
 }
-
-const Tile = ({ label, value, sub, warn }: { label: string; value: string; sub: string; warn?: boolean }) => (
-  <View style={s.tile}>
-    <Text style={s.tileLabel}>{label}</Text>
-    <Text style={[s.tileValue, warn && { color: colors.warn }]}>{value}</Text>
-    <Text style={s.tileSub}>{sub}</Text>
-  </View>
-);
 
 const TimeCol = ({ label, value, strong }: { label: string; value: string; strong?: boolean }) => (
   <View style={{ flex: 1, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 22, backgroundColor: strong ? colors.accent : colors.card }}>
@@ -141,11 +137,6 @@ const s = StyleSheet.create({
   ringNum: { fontSize: 30, fontWeight: '300', color: colors.onHero, letterSpacing: -1, lineHeight: 32 },
   ringSub: { fontSize: 11, color: colors.heroMuted, fontWeight: '500' },
   cap: { color: colors.muted, fontSize: 13, fontWeight: '500' },
-  tiles: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  tile: { flex: 1, backgroundColor: colors.surface, borderRadius: 24, paddingVertical: 14, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  tileLabel: { color: colors.muted, fontSize: 12.5, fontWeight: '500' },
-  tileValue: { fontSize: 32, fontWeight: '300', letterSpacing: -1.2, color: colors.text, marginTop: 6 },
-  tileSub: { color: colors.muted, fontSize: 12 },
   status: { fontSize: 15, fontWeight: '600', marginTop: 12 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, marginBottom: 10 },
   sw: { width: 10, height: 10, borderRadius: 5, marginLeft: 4 },
