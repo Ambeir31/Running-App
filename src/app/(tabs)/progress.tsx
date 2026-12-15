@@ -19,6 +19,7 @@ import { colors } from '@/ui/theme';
 
 const FEAS = { safe: ['Ruim haalbaar', 'ok'], realistic: ['Realistisch', 'ok'], ambitious: ['Ambitieus', 'warn'], unrealistic: ['Zeer ambitieus', 'warn'] } as const;
 const r1 = (n: number) => Math.round(n * 10) / 10;
+const r2 = (n: number) => Math.round(n * 100) / 100;
 const paceStr = (minPerKm: number) => { const sec = Math.round(minPerKm * 60); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
 
 /** Your goal and how far along you are: key numbers, predicted time, kilometres per week and your latest trainings. */
@@ -34,7 +35,7 @@ export default function Progress() {
   // Everything since the start of this goal.
   const since = planStart ?? weeks[0]?.start ?? today;
   const sinceStart = Object.values(logs).filter((l) => l.date >= since && l.date <= today);
-  const kmSince = r1(sinceStart.reduce((a, l) => a + l.km, 0));
+  const kmSince = r2(sinceStart.reduce((a, l) => a + l.km, 0));
   const shortSince = prettyDate(since).split(' ').slice(1).join(' ');
   const shownWeeks = p.weekly.filter((w) => !w.future).slice(-8);
   const latest = [...sinceStart].sort((a, b) => b.date.localeCompare(a.date) || b.key.localeCompare(a.key)).slice(0, 5);
@@ -76,7 +77,7 @@ export default function Progress() {
         <TileGrid>
           <Tile><TileLabel>Trainingen</TileLabel><TileValue>{sinceStart.length}</TileValue><TileSub>gelogd sinds {shortSince}</TileSub></Tile>
           <Tile tone="accent"><TileLabel tone="accent">Kilometers</TileLabel><TileValue tone="accent" unit="km">{kmSince}</TileValue><TileSub tone="accent">gelopen sinds {shortSince}</TileSub></Tile>
-          <Tile><TileLabel>Langste loop</TileLabel><TileValue unit="km">{r1(Math.max(0, p.longestDone))}</TileValue><TileSub>doel {p.longTarget} km</TileSub></Tile>
+          <Tile><TileLabel>Langste loop</TileLabel><TileValue unit="km">{r2(Math.max(0, p.longestDone))}</TileValue><TileSub>doel {p.longTarget} km</TileSub></Tile>
           <Tile><TileLabel>Rustig</TileLabel><TileValue unit="%">{Math.round((allDone > 0 ? easyDone / allDone : p.easyShare) * 100)}</TileValue><TileSub>{allDone > 0 ? 'van je km' : 'gepland'}</TileSub></Tile>
         </TileGrid>
         {!hasLogs && <Text style={[s.cap, { marginTop: 10, textAlign: 'center' }]}>Nog niets gelogd: tik “Gedaan? Log het” op Home na een training.</Text>}
@@ -104,10 +105,10 @@ export default function Progress() {
               const pct = w.planned > 0 ? Math.min(1, w.done / w.planned) : 0;
               const reached = w.planned > 0 && w.done >= w.planned;
               return (
-                <View key={w.start} accessibilityLabel={`Week ${n}: ${r1(w.done)} van ${w.planned} kilometer`}>
+                <View key={w.start} accessibilityLabel={`Week ${n}: ${r2(w.done)} van ${w.planned} kilometer`}>
                   <View style={s.wkHead}>
                     <Text style={[s.wkName, w.current && { color: colors.accentInk }]}>Week {n}{w.current ? ' · nu' : ''}</Text>
-                    <Text style={s.wkVal}><Text style={s.wkDone}>{r1(w.done)}</Text> / {w.planned} km{reached ? ' ✓' : ''}</Text>
+                    <Text style={s.wkVal}><Text style={s.wkDone}>{r2(w.done)}</Text> / {w.planned} km{reached ? ' ✓' : ''}</Text>
                   </View>
                   <View style={s.track}><View style={[s.fill, { width: `${pct * 100}%` }, w.current && { backgroundColor: colors.accentInk }]} /></View>
                 </View>
@@ -130,7 +131,7 @@ export default function Progress() {
                   <Text style={s.cap}>{prettyDate(l.date)}{pace ? ` · ${paceStr(pace)} /km` : ''}{l.avgHr ? ` · ${l.avgHr} bpm` : ''}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={s.logKm}>{l.km ? `${r1(l.km)} km` : fmtDur(l.minutes)}</Text>
+                  <Text style={s.logKm}>{l.km ? `${r2(l.km)} km` : fmtDur(l.minutes)}</Text>
                   {l.km > 0 && <Text style={s.cap}>{fmtDur(l.minutes)}</Text>}
                 </View>
               </View>

@@ -9,7 +9,7 @@ const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(
 describe('Strava in the app', () => {
   it('keeps only runs and reads local time as written', () => {
     expect(fromStrava({ id: 1, sport_type: 'Run', start_date_local: '2026-12-08T07:30:00Z', distance: 10020, moving_time: 3300, average_heartrate: 147.6, max_heartrate: 165 }))
-      .toEqual({ date: '2026-12-08', km: 10.02, minutes: 55, avgHr: 148, maxHr: 165, trail: false, source: 'strava' });
+      .toEqual({ date: '2026-12-08', km: 10.02, minutes: 55, avgHr: 148, maxHr: 165, trail: false, source: 'strava', id: '1' });
     expect(fromStrava({ id: 2, sport_type: 'Ride', start_date_local: '2026-12-08T07:30:00Z', distance: 40000, moving_time: 4000 })).toBeUndefined();
     expect(fromStrava({ id: 3, sport_type: 'TrailRun', start_date_local: '2026-12-27T09:00:00Z', distance: 18000, moving_time: 7200 })?.trail).toBe(true);
   });
@@ -35,12 +35,27 @@ describe('Strava in the app', () => {
     expect(r.strava).toMatchObject({ access_token: 'new', refresh_token: 'r2' });
     expect(r.strava.lastSync).toBeGreaterThan(0);
     expect(r.activities).toHaveLength(1);
-    expect(r.newLogs).toEqual([{ key: '2026-12-08|easy', date: '2026-12-08', km: 8, minutes: 45, avgHr: 146 }]);
+    expect(r.newLogs).toEqual([{ key: '2026-12-08|easy', date: '2026-12-08', km: 8, minutes: 45, avgHr: 146, src: '1' }]);
   });
   it('does not overwrite something already logged', () => {
     const acts = [{ date: '2026-12-08', km: 8, minutes: 45, source: 'strava' as const }];
     expect(autoLogs(acts, [{ date: '2026-12-08', origDate: '2026-12-07', type: 'easy' }], { '2026-12-07|easy': {} })).toEqual([]);
     expect(autoLogs(acts, [{ date: '2026-12-08', origDate: '2026-12-07', type: 'easy' }], {})[0].key).toBe('2026-12-07|easy');
+  });
+  it('logs a run on a rest day as an extra training, once', () => {
+    const placed = [{ date: '2026-12-07', origDate: '2026-12-07', type: 'easy' }, { date: '2026-12-09', origDate: '2026-12-09', type: 'strength' }];
+    const acts = [
+      { date: '2026-11-20', km: 9, minutes: 50, source: 'strava' as const, id: '7' }, // before the plan: history only
+      { date: '2026-12-07', km: 6, minutes: 36, source: 'strava' as const, id: '8' },
+      { date: '2026-12-08', km: 16.4, minutes: 98, source: 'strava' as const, id: '9', avgHr: 140 },
+    ];
+    const first = autoLogs(acts, placed, {}, '2026-12-10');
+    expect(first.map((l) => l.key)).toEqual(['2026-12-07|easy', '2026-12-08#s9|long']);
+    const logs = Object.fromEntries(first.map((l) => [l.key, l]));
+    expect(autoLogs(acts, placed, logs, '2026-12-10')).toEqual([]); // next sync: nothing new
+    // A run you already logged yourself (as an extra, same distance) is not added again.
+    const own = { '2026-12-08#me|long': { key: '2026-12-08#me|long', date: '2026-12-08', km: 16.5, minutes: 100 } };
+    expect(autoLogs(acts, placed, { '2026-12-07|easy': first[0], ...own }, '2026-12-10')).toEqual([]);
   });
 });
 

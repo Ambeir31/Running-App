@@ -33,7 +33,8 @@ const soft = (tone?: TileTone): TextStyle => (tone === 'accent' ? { color: color
 export const TileLabel = ({ children, tone }: { children: React.ReactNode; tone?: TileTone }) => <Text style={[s.label, soft(tone)]} numberOfLines={1}>{children}</Text>;
 /** Big light number; `unit` is set smaller after it. `size` 'md' for longer values (times, text). */
 export const TileValue = ({ children, unit, tone, size = 'lg', color }: { children: React.ReactNode; unit?: string; tone?: TileTone; size?: 'lg' | 'md'; color?: string }) => (
-  <Text style={[size === 'lg' ? s.big : s.value, { color: color ?? fg(tone) }]} numberOfLines={size === 'lg' ? 1 : 2}>
+  // Long numbers (e.g. 32.97) step down a size so they never get cut off in a half-width tile.
+  <Text style={[size === 'lg' ? s.big : s.value, size === 'lg' && String(children).length > 4 && { fontSize: 34, letterSpacing: -1.2, marginTop: 18 }, { color: color ?? fg(tone) }]} numberOfLines={size === 'lg' ? 1 : 2}>
     {children}{unit ? <Text style={s.unit}> {unit}</Text> : null}
   </Text>
 );

@@ -155,7 +155,7 @@ export default function SchemaScreen() {
               <TileGrid style={{ marginTop: 14 }}>
                 <Tile tone="accent" style={s.small}>
                   <TileLabel tone="accent">Week {wkIdx + 1}</TileLabel>
-                  <TileValue size="md" tone="accent" unit={`/ ${wk.targetKm} km`}>{Math.round(wkDone)}</TileValue>
+                  <TileValue size="md" tone="accent" unit={`/ ${wk.targetKm} km`}>{Math.round(wkDone * 100) / 100}</TileValue>
                   <View style={{ marginTop: 8 }}><Bar value={wkDone} max={Math.max(1, wk.targetKm)} color={colors.onAccent} track="rgba(255,255,255,0.22)" /></View>
                 </Tile>
                 <Tile style={s.small}>

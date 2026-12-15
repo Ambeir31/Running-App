@@ -22,7 +22,8 @@ export function useStravaSync(auto = false) {
       const r = await syncStrava(api, strava, activities, Object.values(sessionsByDate).flat(), logs, todayIso());
       update({ strava: r.strava, activities: r.activities });
       r.newLogs.forEach(logRun);
-      setMsg(r.found ? `${r.found} ${r.found === 1 ? 'loop' : 'loopjes'} opgehaald${r.newLogs.length ? `, ${r.newLogs.length} ${r.newLogs.length === 1 ? 'training' : 'trainingen'} afgevinkt` : ''}.` : 'Geen nieuwe loopjes.');
+      const extra = r.newLogs.filter((l) => l.key.includes('#')).length; const ticked = r.newLogs.length - extra;
+      setMsg(r.found ? `${r.found} ${r.found === 1 ? 'loop' : 'loopjes'} opgehaald${ticked ? `, ${ticked} ${ticked === 1 ? 'training' : 'trainingen'} afgevinkt` : ''}${extra ? `, ${extra} extra ${extra === 1 ? 'training' : 'trainingen'} gelogd` : ''}.` : 'Geen nieuwe loopjes.');
     } catch (e) {
       setMsg(stravaError(e));
       if (e instanceof Error && e.message === 'relink') update({ strava: undefined });

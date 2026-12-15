@@ -19,7 +19,7 @@ export function fromStrava(a: StravaActivity): Activity | undefined {
   return {
     date: a.start_date_local.slice(0, 10), km: Math.round(a.distance / 10) / 100, minutes: Math.round(a.moving_time / 6) / 10,
     avgHr: a.average_heartrate ? Math.round(a.average_heartrate) : undefined, maxHr: a.max_heartrate ? Math.round(a.max_heartrate) : undefined,
-    trail: a.sport_type === 'TrailRun', source: 'strava',
+    trail: a.sport_type === 'TrailRun', source: 'strava', id: String(a.id),
   };
 }
 

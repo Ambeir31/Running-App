@@ -1,3 +1,4 @@
+import { extraKey } from '../lib/extraRuns';
 import { vdotFromRace } from './fitness';
 import { Level } from './health';
 
@@ -13,6 +14,8 @@ export interface Activity {
   maxHr?: number;
   trail?: boolean;
   source: 'csv' | 'gpx' | 'fit' | 'log' | 'strava';
+  /** Id at the source (Strava), so a synced run is logged only once. */
+  id?: string;
 }
 
 export interface Assessment {
@@ -153,23 +156,42 @@ export function levelDrift(a: Assessment, plan: { weeklyKm: number; longestRunKm
   return out;
 }
 
+type AutoLog = { key: string; date: string; km: number; minutes: number; avgHr?: number; src?: string };
+const sameRun = (a: Activity, l: { date?: string; km?: number }) =>
+  l.date === a.date && typeof l.km === 'number' && Math.abs(l.km - a.km) <= Math.max(0.2, a.km * 0.05);
+
 /**
- * Synced runs → "done" logs for the planned trainings of that day (only where nothing was logged
- * yet), so the progress screen fills itself. One run per planned training.
+ * Synced runs → logs, so the progress screen fills itself:
+ * 1. a run on a day with a planned training (not logged yet) marks that training as done;
+ * 2. any other run since the start of the plan (e.g. on a rest day) becomes an extra training.
+ * A run is never logged twice: logs remember the run's id (`src`), and a run that matches an
+ * existing log of that day (same distance, ±5%) is treated as already logged.
  */
 export function autoLogs(
-  acts: Activity[], placed: { date: string; origDate: string; type: string }[], logs: Record<string, unknown>,
-): { key: string; date: string; km: number; minutes: number; avgHr?: number }[] {
-  const out: { key: string; date: string; km: number; minutes: number; avgHr?: number }[] = [];
+  acts: Activity[], placed: { date: string; origDate: string; type: string }[], logs: Record<string, unknown>, today?: string,
+): AutoLog[] {
+  const out: AutoLog[] = [];
+  // Every existing log already stands for one run of its day: by id, by distance, or else any run that day.
   const used = new Set<Activity>();
+  const covered = new Set<string>();
+  const take = (pick: (a: Activity) => boolean) => { const a = acts.find((x) => !used.has(x) && pick(x)); if (a) used.add(a); return a; };
+  Object.entries(logs as Record<string, { date?: string; km?: number; src?: string }>).forEach(([key, l]) => {
+    if (!l?.date || key.endsWith('|strength')) return;
+    if (take((a) => !!a.id && a.id === l.src) || take((a) => sameRun(a, l)) || take((a) => a.date === l.date)) covered.add(key);
+  });
   for (const p of placed) {
     if (p.type === 'strength' || p.type === 'rest') continue;
     const key = `${p.origDate}|${p.type}`;
-    if (logs[key]) continue;
-    const a = acts.find((x) => x.date === p.date && !used.has(x));
+    if (logs[key]) { if (!covered.has(key)) take((x) => x.date === p.date); continue; }
+    const a = take((x) => x.date === p.date);
     if (!a) continue;
-    used.add(a);
-    out.push({ key, date: a.date, km: a.km, minutes: Math.round(a.minutes), avgHr: a.avgHr });
+    out.push({ key, date: a.date, km: a.km, minutes: Math.round(a.minutes), avgHr: a.avgHr, ...(a.id ? { src: a.id } : {}) });
   }
+  // Runs outside the plan: only from the plan's first day on, never history from before the goal.
+  const start = placed.reduce((m, p) => (p.date < m ? p.date : m), '9999');
+  acts.filter((a) => !used.has(a) && a.date >= start && (!today || a.date <= today)).forEach((a, i) => {
+    const type = a.km >= 15 || a.minutes >= 80 ? 'long' : 'easy';
+    out.push({ key: extraKey(a.date, type, a.id ? `s${a.id}` : `s${a.date.replace(/-/g, '')}${i}`), date: a.date, km: a.km, minutes: Math.round(a.minutes), avgHr: a.avgHr, ...(a.id ? { src: a.id } : {}) });
+  });
   return out;
 }

@@ -43,7 +43,7 @@ export function computeProgress(args: { weeks: Week[]; logs: Record<string, RunL
   const weekly: WeekProgress[] = weeks.map((w, i) => {
     const end = addDays(w.start, 7);
     const done = logList.filter((l) => l.date >= w.start && l.date < end).reduce((a, l) => a + l.km, 0);
-    return { start: w.start, planned: w.targetKm, done: Math.round(done * 10) / 10, current: i === curIdx, future: w.start > today };
+    return { start: w.start, planned: w.targetKm, done: Math.round(done * 100) / 100, current: i === curIdx, future: w.start > today };
   });
 
   const plannedKmToDate = due.reduce((a, s) => a + s.km, 0);

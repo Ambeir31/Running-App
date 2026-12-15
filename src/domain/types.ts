@@ -94,4 +94,6 @@ export interface RunLog {
   km: number;
   minutes: number;
   avgHr?: number;
+  /** Id of the synced run (Strava/Garmin) this log came from. */
+  src?: string;
 }
