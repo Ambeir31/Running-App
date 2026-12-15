@@ -125,8 +125,9 @@ export function assess(all: Activity[], today: string, maxHr?: number): Assessme
 }
 
 /** The in-app log as activities (logged runs count for the level too). */
-export const logsToActivities = (logs: Record<string, { date: string; km: number; minutes: number; avgHr?: number }>): Activity[] =>
-  Object.values(logs).map((l) => ({ date: l.date, km: l.km, minutes: l.minutes, avgHr: l.avgHr, source: 'log' as const }));
+/** Logs as runs for the level, except logs that came from a synced/imported run (that run is already counted). */
+export const logsToActivities = (logs: Record<string, { date: string; km: number; minutes: number; avgHr?: number; src?: string }>): Activity[] =>
+  Object.values(logs).filter((l) => !l.src).map((l) => ({ date: l.date, km: l.km, minutes: l.minutes, avgHr: l.avgHr, source: 'log' as const }));
 
 /**
  * What the plan expected someone to be doing in the last 4 weeks: the planned km of those days
@@ -156,28 +157,32 @@ export function levelDrift(a: Assessment, plan: { weeklyKm: number; longestRunKm
   return out;
 }
 
-type AutoLog = { key: string; date: string; km: number; minutes: number; avgHr?: number; src?: string };
+type AutoLog = { key: string; date: string; km: number; minutes: number; avgHr?: number; src: string };
 const sameRun = (a: Activity, l: { date?: string; km?: number }) =>
   l.date === a.date && typeof l.km === 'number' && Math.abs(l.km - a.km) <= Math.max(0.2, a.km * 0.05);
+/** Stable id of a run: the source id (Strava), otherwise day + distance (files). */
+export const runId = (a: Activity) => a.id ?? `${a.date}|${a.km}`;
 
 /**
- * Synced runs → logs, so the progress screen fills itself:
+ * Runs (Strava sync or imported Garmin files) → logs, so the plan and progress fill themselves:
  * 1. a run on a day with a planned training (not logged yet) marks that training as done;
  * 2. any other run since the start of the plan (e.g. on a rest day) becomes an extra training.
- * A run is never logged twice: logs remember the run's id (`src`), and a run that matches an
- * existing log of that day (same distance, ±5%) is treated as already logged.
+ * A run is never logged twice: logs remember the run (`src`), a run that matches an existing log of
+ * that day is treated as already logged, and runs whose log you deleted (`ignored`) stay away.
  */
 export function autoLogs(
-  acts: Activity[], placed: { date: string; origDate: string; type: string }[], logs: Record<string, unknown>, today?: string,
+  all: Activity[], placed: { date: string; origDate: string; type: string }[], logs: Record<string, unknown>, today?: string, ignored: string[] = [],
 ): AutoLog[] {
   const out: AutoLog[] = [];
+  // The same run from two sources (Strava and a file) counts once.
+  const acts = all.filter((a, i) => a.source !== 'log' && !ignored.includes(runId(a)) && !all.slice(0, i).some((b) => b.source !== 'log' && sameRun(b, a)));
   // Every existing log already stands for one run of its day: by id, by distance, or else any run that day.
   const used = new Set<Activity>();
   const covered = new Set<string>();
   const take = (pick: (a: Activity) => boolean) => { const a = acts.find((x) => !used.has(x) && pick(x)); if (a) used.add(a); return a; };
   Object.entries(logs as Record<string, { date?: string; km?: number; src?: string }>).forEach(([key, l]) => {
     if (!l?.date || key.endsWith('|strength')) return;
-    if (take((a) => !!a.id && a.id === l.src) || take((a) => sameRun(a, l)) || take((a) => a.date === l.date)) covered.add(key);
+    if (take((a) => runId(a) === l.src) || take((a) => sameRun(a, l)) || take((a) => a.date === l.date)) covered.add(key);
   });
   for (const p of placed) {
     if (p.type === 'strength' || p.type === 'rest') continue;
@@ -185,13 +190,13 @@ export function autoLogs(
     if (logs[key]) { if (!covered.has(key)) take((x) => x.date === p.date); continue; }
     const a = take((x) => x.date === p.date);
     if (!a) continue;
-    out.push({ key, date: a.date, km: a.km, minutes: Math.round(a.minutes), avgHr: a.avgHr, ...(a.id ? { src: a.id } : {}) });
+    out.push({ key, date: a.date, km: a.km, minutes: Math.round(a.minutes), avgHr: a.avgHr, src: runId(a) });
   }
   // Runs outside the plan: only from the plan's first day on, never history from before the goal.
   const start = placed.reduce((m, p) => (p.date < m ? p.date : m), '9999');
-  acts.filter((a) => !used.has(a) && a.date >= start && (!today || a.date <= today)).forEach((a, i) => {
+  acts.filter((a) => !used.has(a) && a.date >= start && (!today || a.date <= today)).forEach((a) => {
     const type = a.km >= 15 || a.minutes >= 80 ? 'long' : 'easy';
-    out.push({ key: extraKey(a.date, type, a.id ? `s${a.id}` : `s${a.date.replace(/-/g, '')}${i}`), date: a.date, km: a.km, minutes: Math.round(a.minutes), avgHr: a.avgHr, ...(a.id ? { src: a.id } : {}) });
+    out.push({ key: extraKey(a.date, type, a.id ? `s${a.id}` : `f${a.date.replace(/-/g, '')}${Math.round(a.km * 100)}`), date: a.date, km: a.km, minutes: Math.round(a.minutes), avgHr: a.avgHr, src: runId(a) });
   });
   return out;
 }

@@ -21,6 +21,8 @@ export interface Stored {
   hrWatch?: boolean;
   /** Runs imported from Garmin exports (CSV, GPX, FIT), last 12 months. */
   activities?: Activity[];
+  /** Runs whose automatic log you deleted: never logged again. */
+  ignoredRuns?: string[];
   /** Strava connection (tokens stay on this device; never exported). */
   strava?: StravaLink;
   /** Changes from the coach check, applied on top of the generated plan. */

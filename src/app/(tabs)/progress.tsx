@@ -8,6 +8,7 @@ import { fmtDur } from '@/lib/coachText';
 import { prettyDate, todayIso } from '@/lib/dates';
 import { TYPE_LABEL } from '@/lib/describe';
 import { SessionType } from '@/domain/types';
+import { useStravaSync } from '@/integrations/useSync';
 import { usePlan } from '@/state/PlanContext';
 import { Ring } from '@/ui/charts';
 import { Chip, Heading, Kicker } from '@/ui/components';
@@ -24,7 +25,8 @@ const paceStr = (minPerKm: number) => { const sec = Math.round(minPerKm * 60); r
 
 /** Your goal and how far along you are: key numbers, predicted time, kilometres per week and your latest trainings. */
 export default function Progress() {
-  const { weeks, logs, goal, fitness, feedback, planStart } = usePlan();
+  const { weeks, logs, goal, fitness, feedback, planStart, strava } = usePlan();
+  const sync = useStravaSync();
   const today = todayIso();
   const p = useMemo(() => computeProgress({ weeks, logs, goal, fitness, today }), [weeks, logs, goal, fitness, today]);
   const km = goal.distanceKm;
@@ -120,6 +122,18 @@ export default function Progress() {
         {/* Latest trainings */}
         <TileGrid><Tile full>
           <Kicker>Laatste trainingen</Kicker>
+          {/* Where the runs come from: Strava (with your Garmin) syncs by itself; this shows when and lets you fetch now. */}
+          {strava ? (
+            <View style={s.syncRow}>
+              <Text style={[s.cap, { flex: 1 }]} numberOfLines={2}>{sync.busy ? 'Loopjes ophalen…' : sync.msg || (strava.lastSync ? `Strava bijgewerkt ${new Date(strava.lastSync).toLocaleString('nl-BE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Strava nog niet bijgewerkt')}</Text>
+              <Pressable onPress={sync.run} disabled={sync.busy} accessibilityRole="button" hitSlop={6}><Text style={s.syncLink}>Nu ophalen</Text></Pressable>
+            </View>
+          ) : (
+            <Pressable onPress={() => router.push('/settings/koppelingen')} accessibilityRole="button" style={s.syncRow}>
+              <Text style={[s.cap, { flex: 1 }]}>Koppel Strava (waar je Garmin naartoe stuurt) om je loopjes automatisch te loggen.</Text>
+              <Text style={s.syncLink}>Koppelen</Text>
+            </Pressable>
+          )}
           {latest.length === 0 && <Text style={[s.cap, { marginTop: 8 }]}>Nog niets gelogd sinds {shortSince}.</Text>}
           {latest.map((l, i) => {
             const type = l.key.split('|')[1] as SessionType;
@@ -176,6 +190,8 @@ const s = StyleSheet.create({
   wkDone: { color: colors.text, fontSize: 15, fontWeight: '600' },
   track: { height: 10, borderRadius: 5, backgroundColor: colors.card, overflow: 'hidden' },
   fill: { height: 10, borderRadius: 5, backgroundColor: colors.accent },
+  syncRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6, marginBottom: 2 },
+  syncLink: { color: colors.accentInk, fontSize: 14, fontWeight: '600' },
   logRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   logLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   logTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },

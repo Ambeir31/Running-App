@@ -49,8 +49,8 @@ function LogForm({ title, planned, existing, strength: plannedStrength, onSave, 
 
   const save = () => {
     const key = extra ? (existing ? retype(existing.key, type) : extraKey(dateIso, type)) : keyId;
+    onSave({ key, date: dateIso, km: strength ? 0 : num(km), minutes: num(min), avgHr: num(hr) || undefined, ...(existing?.src ? { src: existing.src } : {}) });
     if (existing && key !== existing.key) removeLog(existing.key);
-    onSave({ key, date: dateIso, km: strength ? 0 : num(km), minutes: num(min), avgHr: num(hr) || undefined });
     addFeedback({ date: dateIso, rpe, fatigue, pain, note });
     onClose();
   };

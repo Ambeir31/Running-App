@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { assess, Assessment, expectedNow, levelDrift, logsToActivities } from '@/domain/activities';
+import { assess, Assessment, autoLogs, expectedNow, levelDrift, logsToActivities } from '@/domain/activities';
 import { applyEdits, CoachAnswer } from '@/domain/adjust';
 import { buildPlan } from '@/domain/planner';
 import { applyCoach, CoachResult, undoCoach } from './coach';
@@ -117,7 +117,23 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
   const addFeedback = useCallback((f: Feedback) => setS((p) => ({ ...p, feedback: [...p.feedback.filter((x) => x.date !== f.date), f] })), []);
 
   const logRun = useCallback((l: RunLog) => setS((p) => ({ ...p, logs: { ...p.logs, [l.key]: l } })), []);
-  const removeLog = useCallback((key: string) => setS((p) => { const logs = { ...p.logs }; delete logs[key]; return { ...p, logs }; }), []);
+  // Deleting a log that came from a synced/imported run also tells the auto-logging to leave that run alone.
+  const removeLog = useCallback((key: string) => setS((p) => {
+    const logs = { ...p.logs }; const src = logs[key]?.src; delete logs[key];
+    const still = src && Object.values(logs).some((l) => l.src === src); // retyped: the run is still logged
+    return { ...p, logs, ...(src && !still ? { ignoredRuns: [...(p.ignoredRuns ?? []), src].slice(-200) } : {}) };
+  }), []);
+
+  // Runs from Strava/Garmin (synced or imported) are logged by themselves: planned trainings ticked off, other runs as extras.
+  useEffect(() => {
+    if (!ready || !s.activities?.length) return;
+    const today = todayIso();
+    const add = autoLogs(s.activities, Object.values(sessionsByDate).flat().filter((x) => x.date <= today), s.logs, today, s.ignoredRuns)
+      .filter((l) => !s.logs[l.key]);
+    if (!add.length) return;
+    const t = setTimeout(() => setS((p) => ({ ...p, logs: { ...p.logs, ...Object.fromEntries(add.filter((l) => !p.logs[l.key]).map((l) => [l.key, l])) } })), 0);
+    return () => clearTimeout(t);
+  }, [ready, s.activities, s.logs, s.ignoredRuns, sessionsByDate]);
   const setGoal = useCallback((g: Goal, archive = true) => setS((p) => ({
     ...p, goal: g, moves: {}, edits: undefined, planStart: todayIso(),
     goalHistory: archive ? [p.goal, ...p.goalHistory].slice(0, 10) : p.goalHistory,
