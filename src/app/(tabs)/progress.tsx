@@ -4,9 +4,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { feasibility, fmtGoalTime } from '@/domain/fitness';
 import { computeProgress } from '@/domain/progress';
+import { fmtDur } from '@/lib/coachText';
 import { prettyDate, todayIso } from '@/lib/dates';
+import { TYPE_LABEL } from '@/lib/describe';
+import { SessionType } from '@/domain/types';
 import { usePlan } from '@/state/PlanContext';
-import { Bars, Ring } from '@/ui/charts';
+import { Ring } from '@/ui/charts';
 import { Chip, Heading, Kicker } from '@/ui/components';
 import { TabIcon } from '@/ui/icons';
 import { More } from '@/ui/More';
@@ -16,10 +19,11 @@ import { colors } from '@/ui/theme';
 
 const FEAS = { safe: ['Ruim haalbaar', 'ok'], realistic: ['Realistisch', 'ok'], ambitious: ['Ambitieus', 'warn'], unrealistic: ['Zeer ambitieus', 'warn'] } as const;
 const r1 = (n: number) => Math.round(n * 10) / 10;
+const paceStr = (minPerKm: number) => { const sec = Math.round(minPerKm * 60); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
 
-/** Your goal and how far along you are: key numbers, predicted time, kilometres and milestones. */
+/** Your goal and how far along you are: key numbers, predicted time, kilometres per week and your latest trainings. */
 export default function Progress() {
-  const { weeks, logs, goal, fitness, feedback } = usePlan();
+  const { weeks, logs, goal, fitness, feedback, planStart } = usePlan();
   const today = todayIso();
   const p = useMemo(() => computeProgress({ weeks, logs, goal, fitness, today }), [weeks, logs, goal, fitness, today]);
   const km = goal.distanceKm;
@@ -27,14 +31,19 @@ export default function Progress() {
   const diff = p.targetMin ? p.nowPredMin - p.targetMin : undefined;
   const gain = p.startPredMin - p.nowPredMin;
   const feas = p.targetMin ? FEAS[feasibility(p.targetMin, p.nowPredMin)] : undefined;
-  const volume = p.weekly.slice(Math.max(0, p.weekNumber - 7), Math.min(weeks.length, p.weekNumber + 2));
+  // Everything since the start of this goal.
+  const since = planStart ?? weeks[0]?.start ?? today;
+  const sinceStart = Object.values(logs).filter((l) => l.date >= since && l.date <= today);
+  const kmSince = r1(sinceStart.reduce((a, l) => a + l.km, 0));
+  const shortSince = prettyDate(since).split(' ').slice(1).join(' ');
+  const shownWeeks = p.weekly.filter((w) => !w.future).slice(-8);
+  const latest = [...sinceStart].sort((a, b) => b.date.localeCompare(a.date) || b.key.localeCompare(a.key)).slice(0, 5);
   const runLogs = Object.values(logs).filter((l) => !l.key.endsWith('|strength'));
   const easyDone = runLogs.filter((l) => /\|(easy|long)$/.test(l.key)).reduce((a, l) => a + l.km, 0);
   const allDone = runLogs.reduce((a, l) => a + l.km, 0);
   const recentFb = [...feedback].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   const avg = (f: (x: (typeof feedback)[number]) => number) => (recentFb.length ? recentFb.reduce((a, x) => a + f(x), 0) / recentFb.length : 0);
   const tired = avg((x) => x.fatigue) >= 4;
-  const nextMile = p.milestones.find((m) => !m.done);
   const target = goal.kind === 'start' ? '30 min lopen' : goal.targetTimeMin ? fmtGoalTime(goal.targetTimeMin, km) : goal.ambition === 'finish' ? 'Uitlopen' : 'Geen streeftijd';
 
   return (
@@ -65,8 +74,8 @@ export default function Progress() {
         </Pressable>
 
         <TileGrid>
-          <Tile><TileLabel>Trainingen</TileLabel><TileValue unit={`/ ${p.dueRuns}`}>{p.doneRuns}</TileValue><TileSub>gelogd tot nu</TileSub></Tile>
-          <Tile tone="accent"><TileLabel tone="accent">Kilometers</TileLabel><TileValue tone="accent" unit={`/ ${Math.round(p.plannedKmToDate)}`}>{Math.round(p.doneKmToDate)}</TileValue><TileSub tone="accent">gelopen vs gepland</TileSub></Tile>
+          <Tile><TileLabel>Trainingen</TileLabel><TileValue>{sinceStart.length}</TileValue><TileSub>gelogd sinds {shortSince}</TileSub></Tile>
+          <Tile tone="accent"><TileLabel tone="accent">Kilometers</TileLabel><TileValue tone="accent" unit="km">{kmSince}</TileValue><TileSub tone="accent">gelopen sinds {shortSince}</TileSub></Tile>
           <Tile><TileLabel>Langste loop</TileLabel><TileValue unit="km">{r1(Math.max(0, p.longestDone))}</TileValue><TileSub>doel {p.longTarget} km</TileSub></Tile>
           <Tile><TileLabel>Rustig</TileLabel><TileValue unit="%">{Math.round((allDone > 0 ? easyDone / allDone : p.easyShare) * 100)}</TileValue><TileSub>{allDone > 0 ? 'van je km' : 'gepland'}</TileSub></Tile>
         </TileGrid>
@@ -85,26 +94,48 @@ export default function Progress() {
           <More label="Hoe berekend?" style={{ marginTop: 10 }}>{`Bij de start: ${fmtGoalTime(p.startPredMin, km)}${gain > 0.4 ? ` (al ${Math.round(gain)} min beter)` : ''}. Schatting op basis van je startniveau, je gelogde volume, lange lopen en wedstrijden.`}</More>
         </Tile></TileGrid>
 
+        {/* One row per week: the bar fills towards that week's planned kilometres. */}
         <TileGrid><Tile full>
           <Kicker>Kilometers per week</Kicker>
-          <View style={s.legend}>
-            <View style={[s.sw, { backgroundColor: colors.accent }]} /><Text style={s.cap}>gedaan</Text>
-            <View style={[s.sw, { backgroundColor: colors.card }]} /><Text style={s.cap}>gepland</Text>
-            <View style={[s.sw, { backgroundColor: colors.highlight }]} /><Text style={s.cap}>deze week</Text>
+          <Text style={[s.cap, { marginTop: 2 }]}>Gelopen tegenover gepland, de volle balk is het weekdoel</Text>
+          <View style={{ marginTop: 12, gap: 12 }}>
+            {shownWeeks.map((w) => {
+              const n = p.weekly.indexOf(w) + 1;
+              const pct = w.planned > 0 ? Math.min(1, w.done / w.planned) : 0;
+              const reached = w.planned > 0 && w.done >= w.planned;
+              return (
+                <View key={w.start} accessibilityLabel={`Week ${n}: ${r1(w.done)} van ${w.planned} kilometer`}>
+                  <View style={s.wkHead}>
+                    <Text style={[s.wkName, w.current && { color: colors.accentInk }]}>Week {n}{w.current ? ' · nu' : ''}</Text>
+                    <Text style={s.wkVal}><Text style={s.wkDone}>{r1(w.done)}</Text> / {w.planned} km{reached ? ' ✓' : ''}</Text>
+                  </View>
+                  <View style={s.track}><View style={[s.fill, { width: `${pct * 100}%` }, w.current && { backgroundColor: colors.accentInk }]} /></View>
+                </View>
+              );
+            })}
           </View>
-          <Bars height={110} data={volume.map((w) => ({ label: String(p.weekly.indexOf(w) + 1), value: w.future ? 0 : w.done, planned: w.planned, highlight: w.current }))} />
         </Tile></TileGrid>
 
+        {/* Latest trainings */}
         <TileGrid><Tile full>
-          <Kicker>Mijlpalen</Kicker>
-          <View style={s.miles}>
-            {p.milestones.map((m) => (
-              <View key={m.label} style={[s.mile, m.done && { backgroundColor: colors.accent, borderColor: 'transparent' }]}>
-                <Text style={[s.mileTxt, m.done && { color: colors.onAccent }]}>{m.done ? '✓ ' : ''}{m.label}</Text>
+          <Kicker>Laatste trainingen</Kicker>
+          {latest.length === 0 && <Text style={[s.cap, { marginTop: 8 }]}>Nog niets gelogd sinds {shortSince}.</Text>}
+          {latest.map((l, i) => {
+            const type = l.key.split('|')[1] as SessionType;
+            const pace = l.km > 0 && l.minutes > 0 ? l.minutes / l.km : 0;
+            return (
+              <View key={l.key} style={[s.logRow, i > 0 && s.logLine]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.logTitle} numberOfLines={1}>{TYPE_LABEL[type] ?? 'Training'}{l.key.includes('#') ? ' · extra' : ''}</Text>
+                  <Text style={s.cap}>{prettyDate(l.date)}{pace ? ` · ${paceStr(pace)} /km` : ''}{l.avgHr ? ` · ${l.avgHr} bpm` : ''}</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={s.logKm}>{l.km ? `${r1(l.km)} km` : fmtDur(l.minutes)}</Text>
+                  {l.km > 0 && <Text style={s.cap}>{fmtDur(l.minutes)}</Text>}
+                </View>
               </View>
-            ))}
-          </View>
-          {nextMile && <Text style={[s.cap, { marginTop: 10 }]}>Volgende: {nextMile.label}</Text>}
+            );
+          })}
         </Tile></TileGrid>
 
         {recentFb.length > 0 && (
@@ -138,9 +169,14 @@ const s = StyleSheet.create({
   ringSub: { fontSize: 11, color: colors.heroMuted, fontWeight: '500' },
   cap: { color: colors.muted, fontSize: 13, fontWeight: '500' },
   status: { fontSize: 15, fontWeight: '600', marginTop: 12 },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, marginBottom: 10 },
-  sw: { width: 10, height: 10, borderRadius: 5, marginLeft: 4 },
-  miles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-  mile: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.card, paddingVertical: 8, paddingHorizontal: 13 },
-  mileTxt: { color: colors.text, fontSize: 13, fontWeight: '500' },
+  wkHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 5 },
+  wkName: { color: colors.muted, fontSize: 13, fontWeight: '500' },
+  wkVal: { color: colors.muted, fontSize: 13 },
+  wkDone: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  track: { height: 10, borderRadius: 5, backgroundColor: colors.card, overflow: 'hidden' },
+  fill: { height: 10, borderRadius: 5, backgroundColor: colors.accent },
+  logRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  logLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  logTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  logKm: { color: colors.text, fontSize: 16, fontWeight: '600' },
 });

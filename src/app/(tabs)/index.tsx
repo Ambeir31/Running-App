@@ -155,11 +155,11 @@ export default function Home() {
           <Tile full onPress={() => router.push('/week')}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
               <Ring value={week?.targetKm ? weekDone / week.targetKm : 0} size={86} stroke={8} color={colors.accent}>
-                <Text style={s.ringNum}>{Math.round(weekDone)}</Text>
+                <Text style={s.ringNum}>{Math.round(weekDone * 10) / 10}</Text>
               </Ring>
               <View style={{ flex: 1 }}>
                 <Text style={s.tileLabel}>Deze week</Text>
-                <Text style={s.tileValue}>{Math.round(weekDone)}<Text style={s.tileUnit}> / {week?.targetKm ?? 0} km</Text></Text>
+                <Text style={s.tileValue}>{Math.round(weekDone * 10) / 10}<Text style={s.tileUnit}> / {week?.targetKm ?? 0} km</Text></Text>
                 <Text style={s.tileSub}>{weekDoneCount} van {weekSessions.length} trainingen gedaan</Text>
               </View>
             </View>
