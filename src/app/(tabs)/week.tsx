@@ -3,12 +3,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { keyOf } from '@/domain/progress';
+import { extrasOn, extraType } from '@/lib/extraRuns';
 import { useRemembered } from '@/lib/useRemembered';
 import { addDays, addMonths, dayNum, monthGrid, monthTitle, tinyLabel, TYPE_COLOR, weekDays, weekTitle } from '@/lib/calendar';
 import { estMinutes, PHASE_LABEL } from '@/lib/coachText';
 import { prettyDate, todayIso } from '@/lib/dates';
 import { amountText, asDone, TYPE_LABEL } from '@/lib/describe';
+import { RunLog } from '@/domain/types';
 import { Placed, usePlan } from '@/state/PlanContext';
+import { LogModal } from '@/ui/LogModal';
 import { Bar, Heading, IconButton, Kicker, Pill } from '@/ui/components';
 import { TabIcon } from '@/ui/icons';
 import { TAB_SPACE } from '@/ui/TabBar';
@@ -31,7 +34,8 @@ const amount = (x: Placed) => (x.type === 'strength' ? `${estMinutes(x)} min` : 
  * Swipe left/right for the next/previous period, hold a training and drag it to another day.
  */
 export default function SchemaScreen() {
-  const { weeks, sessionsByDate, moveSession, resetMove, goal, logs } = usePlan();
+  const { weeks, sessionsByDate, moveSession, resetMove, goal, logs, logRun, removeLog } = usePlan();
+  const [extra, setExtra] = useState<{ date: string; log?: RunLog } | null>(null); // a training outside the plan
   const today = todayIso();
   const [mode, setMode] = useRemembered<Mode>('kalender', 'week', (v) => MODES.some((m) => m.value === v));
   const [cursor, setCursor] = useState(today);
@@ -176,6 +180,7 @@ export default function SchemaScreen() {
                           style={[s.cell, noSelect, out && { opacity: 0.45 }, d === today && s.todayCell, dayTint(d), isOver && s.over]}>
                           <Text style={[s.num, d === goal.raceDate && { color: colors.danger }]}>{dayNum(d)}{d === goal.raceDate ? ' ⚑' : ''}</Text>
                           {runs(d).slice(0, 2).map((x) => <View key={x.type} style={[s.dot, { backgroundColor: TYPE_COLOR[x.type].bg }]}><Text style={[s.dotTxt, { color: TYPE_COLOR[x.type].fg }]} numberOfLines={1}>{done(x) ? '✓' : ''}{tinyLabel(x)}</Text></View>)}
+                          {extrasOn(logs, d).slice(0, runs(d).length ? 1 : 2).map((l) => <View key={l.key} style={[s.dot, s.extraDot]}><Text style={[s.dotTxt, { color: colors.text }]} numberOfLines={1}>✓+{l.km ? Math.round(l.km) : 'Kr'}</Text></View>)}
                         </Pressable>
                       );
                     })}
@@ -211,7 +216,13 @@ export default function SchemaScreen() {
                         {x.manual && <Text style={s.muted} numberOfLines={1}>verplaatst</Text>}
                       </Pressable>
                     ))}
-                    {!runs(d).length && <Text style={[s.muted, { paddingVertical: 6 }]}>Rust</Text>}
+                    {extrasOn(logs, d).map((l) => <ExtraCard key={l.key} log={l} onPress={() => setExtra({ date: d, log: l })} />)}
+                    {!runs(d).length && !extrasOn(logs, d).length && <Text style={[s.muted, { paddingVertical: 6 }]}>Rust</Text>}
+                    {d <= today && !active && (
+                      <Pressable onPress={() => setExtra({ date: d })} accessibilityRole="button" accessibilityLabel={`Extra training toevoegen op ${prettyDate(d)}`} hitSlop={6} style={{ alignSelf: 'flex-start', paddingVertical: 2 }}>
+                        <Text style={s.link}>+ Training toevoegen</Text>
+                      </Pressable>
+                    )}
                   </View>
                   {moving && allowed.has(d) && <Pressable onPress={() => tapDay(d)} accessibilityRole="button" accessibilityLabel={`Verplaats naar ${prettyDate(d)}`} style={StyleSheet.absoluteFill} />}
                 </View>
@@ -219,6 +230,8 @@ export default function SchemaScreen() {
             })}
 
             {mode === 'dag' && <DayView runs={runs(cursor)} onSelect={setSel} done={done} />}
+            {mode === 'dag' && extrasOn(logs, cursor).map((l) => <View key={l.key} style={{ marginTop: 6 }}><ExtraCard log={l} onPress={() => setExtra({ date: cursor, log: l })} /></View>)}
+            {mode === 'dag' && cursor <= today && <Pill label="+ Training toevoegen" onPress={() => setExtra({ date: cursor })} style={{ marginTop: 10 }} />}
 
             <Text style={[s.muted, { marginTop: 14, textAlign: 'center' }]}>Swipe voor {mode === 'maand' ? 'een andere maand' : mode === 'week' ? 'een andere week' : 'een andere dag'}{mode !== 'dag' ? ' · houd een training vast om te verslepen' : ''}</Text>
           </Animated.View>
@@ -233,6 +246,19 @@ export default function SchemaScreen() {
 
         {toast ? <View pointerEvents="none" style={s.toast}><Text style={{ color: colors.bg, fontWeight: '600' }}>{toast}</Text></View> : null}
       </View>
+
+      <LogModal
+        extra
+        visible={!!extra}
+        title={extra ? `Buiten je schema · ${prettyDate(extra.date)}` : ''}
+        planned={{ km: 0, minutes: 0 }}
+        existing={extra?.log}
+        keyId=""
+        dateIso={extra?.date ?? today}
+        onSave={logRun}
+        onRemove={() => extra?.log && removeLog(extra.log.key)}
+        onClose={() => setExtra(null)}
+      />
 
       {sel && !moving && !drag && (
         <View style={[s.sheet, shadow]}>
@@ -250,6 +276,18 @@ export default function SchemaScreen() {
     </SafeAreaView>
   );
 }
+
+/** A training you logged yourself, outside the plan. Tap to change or remove it. */
+const ExtraCard = ({ log, onPress }: { log: RunLog; onPress: () => void }) => (
+  <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Extra ${TYPE_LABEL[extraType(log)]} aanpassen`} style={({ pressed }) => [s.wCard, s.extraCard, pressed && { opacity: 0.8 }]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={[s.typeDot, { backgroundColor: TYPE_COLOR[extraType(log)].bg }]} />
+      <Text style={[s.bold, { flex: 1 }]} numberOfLines={1}>{extraType(log) === 'strength' ? 'Kracht' : TYPE_LABEL[extraType(log)]}</Text>
+      <Text style={s.amount}>✓ {log.km ? `${log.km} km` : `${log.minutes} min`}</Text>
+    </View>
+    <Text style={s.muted}>extra, buiten je schema</Text>
+  </Pressable>
+);
 
 /** One day: the trainings of that day as cards. */
 function DayView({ runs, onSelect, done }: { runs: Placed[]; onSelect: (x: Placed) => void; done: (x: Placed) => boolean }) {
@@ -298,6 +336,8 @@ const s = StyleSheet.create({
   wdBig: { color: colors.muted, fontSize: 12, fontWeight: '500' },
   numBig: { color: colors.text, fontSize: 19, fontWeight: '600', marginTop: 1 },
   wCard: { backgroundColor: colors.surface, borderRadius: 22, paddingVertical: 16, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  extraCard: { borderStyle: 'dashed', borderColor: colors.accentInk, borderWidth: 1 },
+  extraDot: { backgroundColor: colors.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   ghost: { position: 'absolute', width: 170, backgroundColor: colors.raised, borderRadius: 18, padding: 12, borderWidth: 2, opacity: 0.96 },
   toast: { position: 'absolute', left: 24, right: 24, bottom: TAB_SPACE - 10, backgroundColor: colors.text, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center' },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: TAB_SPACE - 14, backgroundColor: colors.raised, borderRadius: 30, padding: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },

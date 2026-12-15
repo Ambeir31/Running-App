@@ -6,10 +6,12 @@ import { hrZones } from '@/domain/hrzones';
 import { computeProgress, keyOf } from '@/domain/progress';
 import { reviewPlan } from '@/domain/review';
 import { stageText } from '@/domain/startToRun';
-import { addDays } from '@/lib/calendar';
+import { addDays, TYPE_COLOR } from '@/lib/calendar';
 import { estMinutes, fmtDur, PHASE_LABEL, whyText, ZONES_OF } from '@/lib/coachText';
 import { daysUntil, prettyDate, todayIso } from '@/lib/dates';
+import { extrasOn, extraType } from '@/lib/extraRuns';
 import { asDone, hrText, paceText, TYPE_LABEL } from '@/lib/describe';
+import { RunLog } from '@/domain/types';
 import { Placed, usePlan } from '@/state/PlanContext';
 import { Ring, ZoneBar } from '@/ui/charts';
 import { Chip, Heading, Kicker } from '@/ui/components';
@@ -30,11 +32,14 @@ export default function Home() {
   const today = todayIso();
   const [day, setDay] = useState(today);
   const [logging, setLogging] = useState<Placed | null>(null);
+  const [extra, setExtra] = useState<{ date: string; log?: RunLog } | null>(null); // a training outside the plan
   const name = profiles.find((p) => p.id === activeId)?.name ?? '';
   const first = name && name !== 'Mijn profiel' ? name.trim().split(' ')[0] : 'loper';
 
   const runs = (d: string) => (sessionsByDate[d] ?? []).filter((x) => x.type !== 'rest');
   const sel = runs(day);
+  const extras = extrasOn(logs, day);
+  const canAdd = day <= today;
   const week = weeks.find((w) => w.start <= today && today < addDays(w.start, 7));
   const weekDone = Object.values(logs).filter((l) => week && l.date >= week.start && l.date < addDays(week.start, 7)).reduce((a, l) => a + l.km, 0);
   const left = daysUntil(goal.raceDate);
@@ -56,7 +61,7 @@ export default function Home() {
         {/* The week in one slim block, with the heart-rate zones as a quiet reference right below it. */}
         <View style={s.weekBlock}>
           <WeekStrip anyDay={today} selected={day} onSelect={setDay}
-            mark={(d) => (d === goal.raceDate ? 'race' : runs(d).some((x) => logs[keyOf(x)]) ? 'done' : runs(d).length ? 'planned' : 'none')} />
+            mark={(d) => (d === goal.raceDate ? 'race' : runs(d).some((x) => logs[keyOf(x)]) || extrasOn(logs, d).length ? 'done' : runs(d).length ? 'planned' : 'none')} />
           {!!maxHr && (
             <View style={s.zones} accessibilityLabel="Hartslagzones">
               <Text style={s.zonesLabel} numberOfLines={1}>Hartslagzones · max {maxHr} bpm{zoneOf ? ` · ${label(zoneOf).toLowerCase()}: ${ZONES_OF[zoneOf.type].map((z) => z.toUpperCase()).join('–')}` : ''}</Text>
@@ -71,6 +76,14 @@ export default function Home() {
             <Chip tone="dark" label={day === today ? 'Vandaag' : prettyDate(day)} />
             <Text style={s.heroTitle}>Rustdag</Text>
             <Text style={s.heroSub}>Herstel hoort bij het schema.</Text>
+            {canAdd && (
+              <View style={s.actions}>
+                <Pressable onPress={() => setExtra({ date: day })} accessibilityRole="button" style={({ pressed }) => [s.primary, pressed && { opacity: 0.85 }]}>
+                  <View style={s.primaryIcon}><TabIcon name="plus" color="#FFFFFF" size={18} weight="600" /></View>
+                  <Text style={s.primaryTxt}>{extras.length ? 'Nog een training loggen' : 'Toch getraind? Log het'}</Text>
+                </Pressable>
+              </View>
+            )}
             <More onDark label="Tips" style={{ marginTop: 12 }}>Slaap goed, eet voldoende en wandel eventueel licht. Morgen sta je weer fris aan de start.</More>
           </View>
         ) : sel.map((planned) => {
@@ -113,6 +126,29 @@ export default function Home() {
             </View>
           );
         })}
+
+        {/* Trainings you did yourself, outside the plan */}
+        {(extras.length > 0 || (canAdd && sel.length > 0)) && (
+          <TileGrid style={{ marginTop: 12 }}>
+            {extras.map((l) => (
+              <Tile key={l.key} full onPress={() => setExtra({ date: l.date, log: l })} a11y={`Extra training aanpassen`} style={{ paddingVertical: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 40 }}>
+                  <View style={[s.extraDot, { backgroundColor: TYPE_COLOR[extraType(l)].bg }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.tileLabel}>Extra · {TYPE_LABEL[extraType(l)]}</Text>
+                    <Text style={s.extraVal}>✓ {l.km ? `${l.km} km · ` : ''}{l.minutes} min{l.avgHr ? ` · ${l.avgHr} bpm` : ''}</Text>
+                  </View>
+                </View>
+              </Tile>
+            ))}
+            {canAdd && sel.length > 0 && (
+              <Pressable onPress={() => setExtra({ date: day })} accessibilityRole="button" style={({ pressed }) => [s.addExtra, pressed && { opacity: 0.7 }]}>
+                <TabIcon name="plus" color={colors.accentInk} size={16} weight="600" />
+                <Text style={s.addExtraTxt}>Extra training toevoegen</Text>
+              </Pressable>
+            )}
+          </TileGrid>
+        )}
 
         {/* Big blocks */}
         <TileGrid style={{ marginTop: 12 }}>
@@ -168,6 +204,18 @@ export default function Home() {
         onRemove={() => logging && removeLog(keyOf(logging))}
         onClose={() => setLogging(null)}
       />
+      <LogModal
+        extra
+        visible={!!extra}
+        title={extra ? `Buiten je schema · ${prettyDate(extra.date)}` : ''}
+        planned={{ km: 0, minutes: 0 }}
+        existing={extra?.log}
+        keyId=""
+        dateIso={extra?.date ?? today}
+        onSave={logRun}
+        onRemove={() => extra?.log && removeLog(extra.log.key)}
+        onClose={() => setExtra(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -206,5 +254,9 @@ const s = StyleSheet.create({
   weekBlock: { marginTop: 16, backgroundColor: colors.surface, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   zones: { marginTop: 10, paddingTop: 10, paddingHorizontal: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   zonesLabel: { color: colors.muted, fontSize: 11.5, fontWeight: '500', marginBottom: 6 },
+  extraDot: { width: 12, height: 12, borderRadius: 6 },
+  extraVal: { color: colors.text, fontSize: 18, fontWeight: '500', marginTop: 2, letterSpacing: -0.3 },
+  addExtra: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 28, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line },
+  addExtraTxt: { color: colors.accentInk, fontSize: 15, fontWeight: '600' },
   ringNum: { fontSize: 24, fontWeight: '300', color: colors.text, letterSpacing: -1 },
 });
