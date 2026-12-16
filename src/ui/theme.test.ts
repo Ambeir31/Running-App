@@ -1,5 +1,5 @@
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
-import { ACCENTS, gradient, lightnessOf, mix, nested, oklch, palette } from './theme';
+import { ACCENTS, gradient, lightnessOf, mix, nested, oklch, palette, SCHEMES, schemePalette } from './theme';
 
 describe('OKLCH palette', () => {
   it('converts OKLCH to the same sRGB as CSS', () => {
@@ -21,9 +21,13 @@ describe('OKLCH palette', () => {
   it('edges are transparent, dark mode lifts floating surfaces', () => {
     expect(palette('light').line).toMatch(/^rgba\(0,0,0,/);
     expect(palette('dark').line).toMatch(/^rgba\(255,255,255,/);
-    const d = palette('dark');
-    expect(lightnessOf(d.raised)).toBeGreaterThan(lightnessOf(d.surface));
-    expect(lightnessOf(d.surface)).toBeGreaterThan(lightnessOf(d.bg));
+  });
+  it('builds depth: darkest layer at the bottom, lightest on top, in every mode and pattern', () => {
+    const layers = ['bg', 'surface', 'card', 'cardAlt', 'raised'] as const;
+    for (const p of [palette('light'), palette('dark'), ...SCHEMES.map((x) => schemePalette(x.id))]) {
+      const L = layers.map((k) => lightnessOf(p[k]));
+      for (let i = 1; i < L.length; i++) expect(L[i]).toBeGreaterThan(L[i - 1]);
+    }
   });
   it('helpers', () => {
     expect(gradient(90, 'blue', 'orange')).toBe('linear-gradient(90deg in oklch, blue, orange)');

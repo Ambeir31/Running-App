@@ -89,9 +89,11 @@ const N = 165; // neutral hue: grey with a hint of green
 export function palette(mode: ThemeMode, accentId: string = DEFAULT_ACCENT): Palette {
   const a = ACCENTS.find((x) => x.id === accentId) ?? ACCENTS[0];
   const dark = mode === 'dark';
+  // Depth: every layer is lighter than the one below it. Background (bottom, darkest) → blocks → elements
+  // inside a block → floating sheets and menus (top, lightest), in light and dark mode alike.
   const base = dark
-    ? { bg: oklch(0.155, 0.006, N), surface: oklch(0.21, 0.008, N), raised: oklch(0.265, 0.009, N), card: oklch(0.25, 0.009, N), cardAlt: oklch(0.3, 0.01, N), line: 'rgba(255,255,255,0.12)', text: oklch(0.95, 0.005, N), muted: oklch(0.7, 0.012, N) }
-    : { bg: oklch(0.972, 0.004, N), surface: '#FFFFFF', raised: '#FFFFFF', card: oklch(0.945, 0.006, N), cardAlt: oklch(0.905, 0.008, N), line: 'rgba(0,0,0,0.12)', text: oklch(0.2, 0.012, N), muted: oklch(0.53, 0.014, N) };
+    ? { bg: oklch(0.155, 0.006, N), surface: oklch(0.205, 0.008, N), card: oklch(0.245, 0.009, N), cardAlt: oklch(0.285, 0.01, N), raised: oklch(0.32, 0.01, N), line: 'rgba(255,255,255,0.12)', text: oklch(0.95, 0.005, N), muted: oklch(0.7, 0.012, N) }
+    : { bg: oklch(0.915, 0.006, N), surface: oklch(0.958, 0.004, N), card: oklch(0.978, 0.003, N), cardAlt: oklch(0.99, 0.002, N), raised: '#FFFFFF', line: 'rgba(0,0,0,0.12)', text: oklch(0.2, 0.012, N), muted: oklch(0.53, 0.014, N) };
   const accent = dark ? a.dark : a.light;
   return {
     ...base,
@@ -117,7 +119,7 @@ export function palette(mode: ThemeMode, accentId: string = DEFAULT_ACCENT): Pal
     warnText: dark ? oklch(0.88, 0.12, 90) : oklch(0.43, 0.09, 65),
     dangerSoft: dark ? oklcha(0.72, 0.16, 25, 0.15) : oklch(0.93, 0.035, 28),
     overlay: dark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.32)',
-    glass: dark ? oklcha(0.265, 0.009, N, 0.88) : 'rgba(255,255,255,0.86)',
+    glass: dark ? oklcha(0.32, 0.01, N, 0.88) : 'rgba(255,255,255,0.86)',
     busy: dark ? oklch(0.48, 0.012, N) : oklch(0.7, 0.012, N),
   };
 }
@@ -151,11 +153,12 @@ export function schemePalette(id: string): Palette {
   const onSignal = readableOn(x.signal);
   return {
     ...base,
-    bg: x.main,
-    surface: dark ? step(0.05) : x.id === 'polar' ? '#FFFFFF' : step(0.045),
-    raised: dark ? step(0.1) : x.id === 'polar' ? '#FFFFFF' : step(0.08),
-    card: dark ? step(-0.05) : step(-0.04),
-    cardAlt: dark ? step(-0.09) : step(-0.085),
+    // Same depth order as the base palette: the main colour is the bottom layer, every layer above is lighter.
+    bg: dark ? x.main : step(x.id === 'polar' ? -0.06 : 0),
+    surface: dark ? step(0.05) : step(x.id === 'polar' ? -0.018 : 0.04),
+    card: dark ? step(0.09) : step(x.id === 'polar' ? 0.003 : 0.07),
+    cardAlt: dark ? step(0.13) : step(x.id === 'polar' ? 0.015 : 0.095),
+    raised: dark ? step(0.17) : x.id === 'polar' ? '#FFFFFF' : step(0.12),
     line: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)',
     text, muted,
     accent: x.signal,
