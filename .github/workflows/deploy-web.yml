@@ -37,6 +37,8 @@ jobs:
             url=$(scripts/cf-bridge.sh | sed -n 's/^url=//p' || true)
           fi
           if [ -n "$url" ] && { [ -n "$FIXED" ] || [ -n "$SEC" ]; }; then echo "EXPO_PUBLIC_STRAVA_WORKER=$url" >> "$GITHUB_ENV"; fi
+          # Garmin uses the same bridge, also when Strava is not set up on it.
+          if [ -n "$url" ]; then echo "EXPO_PUBLIC_BRIDGE=$url" >> "$GITHUB_ENV"; fi
           echo "Bridge: ${url:-none}"
       - run: npm run build:web
         env:

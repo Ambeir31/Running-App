@@ -75,7 +75,7 @@ export function useGarminSync(auto = false) {
 
   const run = useCallback(async () => {
     if (!garmin) return;
-    const worker = (await loadConfig()).stravaWorker;
+    const worker = (await loadConfig()).bridge;
     if (!worker) { setMsg('Het adres van de tussenserver ontbreekt (Instellen onderaan).'); return; }
     setBusy(true); setMsg(''); last.current = Date.now();
     try {

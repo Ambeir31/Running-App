@@ -8,6 +8,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export interface IntegrationConfig {
   /** Strava through the bridge: only set when the bridge has the Strava keys. */
   stravaWorker: string;
+  /** The bridge address for Garmin (also when Strava is not set up on it). */
+  bridge: string;
   /** Own Strava app, direct mode without the bridge. Only ever stored on this device, never built in. */
   stravaClientId?: string; stravaSecret?: string;
   /** Own Claude API key for the one-tap coach check. Only on this device. */
@@ -17,6 +19,7 @@ const KEY = 'running-app/integrations';
 
 export const BUILT_IN: IntegrationConfig = {
   stravaWorker: process.env.EXPO_PUBLIC_STRAVA_WORKER ?? '',
+  bridge: process.env.EXPO_PUBLIC_BRIDGE ?? process.env.EXPO_PUBLIC_STRAVA_WORKER ?? '',
 };
 
 export async function loadConfig(): Promise<IntegrationConfig> {
@@ -25,6 +28,7 @@ export async function loadConfig(): Promise<IntegrationConfig> {
     const own = raw ? (JSON.parse(raw) as Partial<IntegrationConfig>) : {};
     return {
       stravaWorker: (own.stravaWorker?.trim() || BUILT_IN.stravaWorker).replace(/\/$/, ''),
+      bridge: (own.stravaWorker?.trim() || BUILT_IN.bridge).replace(/\/$/, ''),
       stravaClientId: own.stravaClientId?.trim() || undefined, stravaSecret: own.stravaSecret?.trim() || undefined,
       claudeKey: own.claudeKey?.trim() || undefined,
     };

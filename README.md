@@ -143,6 +143,8 @@ Alle waarden kunnen ook rechtstreeks in de app ingevuld worden: Koppelingen › 
 
 Hiermee komt **alles van je horloge** binnen: loopjes, andere sporten (fietsen, zwemmen, kracht…), slaap, HRV, rusthartslag en stress. Garmin geeft deze toegang alleen na goedkeuring.
 
+> **Makkelijkst:** open in de app *Instellingen › Koppelingen*. Daar staat een stappenplan met alle adressen klaar om te kopiëren (callback-URL, push-URL met een zelf gemaakte push-sleutel) en knoppen die de juiste GitHub-pagina's openen. Je vult enkel je eigen Consumer Key en Secret in, en tikt daarna op *Controleer*.
+
 1. **Aanvragen:** https://developer.garmin.com/gc-developer-program/ › *Request access*. Vraag de **Health API** en **Activity API** aan. Beschrijf het als een persoonlijke trainingsapp. Goedkeuring kan enkele weken duren en is niet gegarandeerd.
 2. **Na goedkeuring, in het Garmin developer portal:**
    - Maak een app en noteer de **Consumer Key** (client ID) en het **Consumer Secret** (geheim).
