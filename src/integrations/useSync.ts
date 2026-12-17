@@ -5,6 +5,8 @@ import { usePlan } from '../state/PlanContext';
 import { loadConfig } from './config';
 import { stravaApi, stravaError } from './strava';
 import { syncStrava } from './sync';
+import { fetchGarmin, fromGarmin } from './garmin';
+import { mergeActivities } from '../state/profiles';
 
 const EVERY = 15 * 60_000;
 
@@ -59,4 +61,53 @@ export function useStravaSync(auto = false) {
 }
 
 /** Invisible: keeps Strava up to date while the app is used. */
-export function AutoSync() { useStravaSync(true); return null; }
+export function AutoSync() { useStravaSync(true); useGarminSync(true); return null; }
+
+/**
+ * Garmin Connect: empty the bridge's mailbox (activities, sleep, HRV, resting HR) on opening, on coming
+ * back to the app (at most every 15 minutes) and on the button. Runs are logged by PlanContext.
+ */
+export function useGarminSync(auto = false) {
+  const { garmin, activities, wellness, update, ready } = usePlan();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const last = useRef(0);
+
+  const run = useCallback(async () => {
+    if (!garmin) return;
+    const worker = (await loadConfig()).stravaWorker;
+    if (!worker) { setMsg('Het adres van de tussenserver ontbreekt (Instellen onderaan).'); return; }
+    setBusy(true); setMsg(''); last.current = Date.now();
+    try {
+      const { items, now } = await fetchGarmin(worker, garmin.key, garmin.lastSync ?? 0);
+      const g = fromGarmin(items);
+      const days = { ...(wellness ?? {}) };
+      for (const [d, w] of Object.entries(g.wellness)) days[d] = { ...days[d], ...w };
+      update({ garmin: { ...garmin, lastSync: now }, activities: mergeActivities(activities, g.activities, todayIso()), wellness: days });
+      const n = g.activities.length;
+      setMsg(items.length ? `${n} ${n === 1 ? 'activiteit' : 'activiteiten'}${Object.keys(g.wellness).length ? ` en herstelgegevens van ${Object.keys(g.wellness).length} ${Object.keys(g.wellness).length === 1 ? 'dag' : 'dagen'}` : ''} opgehaald.` : 'Niets nieuws van Garmin.');
+    } catch (e) {
+      const relink = e instanceof Error && e.message === 'relink';
+      setMsg(relink ? 'Garmin vraagt om opnieuw te koppelen.' : 'Kon de tussenserver niet bereiken. Controleer je verbinding.');
+      if (relink) update({ garmin: undefined });
+    } finally { setBusy(false); }
+  }, [garmin, activities, wellness, update]);
+
+  const live = useRef(run);
+  useEffect(() => { live.current = run; });
+  const due = useCallback(() => !!garmin && Date.now() - Math.max(last.current, garmin.lastSync ?? 0) >= EVERY, [garmin]);
+  useEffect(() => {
+    if (!auto || !ready || !due()) return;
+    const t = setTimeout(() => live.current(), 0);
+    return () => clearTimeout(t);
+  }, [auto, ready, due]);
+  useEffect(() => {
+    if (!auto || !ready) return;
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && due()) live.current(); });
+    const onVis = () => { if (typeof document !== 'undefined' && document.visibilityState === 'visible' && due()) live.current(); };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+    return () => { sub.remove(); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis); };
+  }, [auto, ready, due]);
+
+  return { run, busy, msg };
+}

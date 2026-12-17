@@ -5,11 +5,15 @@
  *   GET  /callback?code&state   → swap the code for tokens, send them back to the app (URL fragment)
  *   POST /refresh {refresh_token} → new access token
  *   GET  /activities?after=…&page=… (Bearer token) → the person's activities, trimmed
- *   GET  /status                → whether Strava is set up
- * It stores nothing: tokens live only in the person's browser.
+ *   GET  /status                → whether Strava and Garmin are set up
+ *   /garmin/…                   → Garmin Connect (see garmin.ts)
+ * For Strava it stores nothing: tokens live only in the person's browser. Garmin pushes its data,
+ * so that part keeps a 30-day mailbox per linked person (Cloudflare KV).
  * The Strava routes only work when STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET are set.
  */
-export interface Env { STRAVA_CLIENT_ID?: string; STRAVA_CLIENT_SECRET?: string; APP_URL: string }
+import { garminReady, GarminEnv, handleGarmin } from './garmin';
+
+export interface Env extends GarminEnv { STRAVA_CLIENT_ID?: string; STRAVA_CLIENT_SECRET?: string; APP_URL: string }
 
 const STRAVA = 'https://www.strava.com';
 type Fetch = typeof fetch;
@@ -34,6 +38,7 @@ export async function handle(req: Request, env: Env, f: Fetch = fetch): Promise<
   const url = new URL(req.url);
   const back = env.APP_URL.replace(/\/$/, '') + '/koppeling';
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
+  if (url.pathname.startsWith('/garmin/')) return handleGarmin(req, env, f, (b, s) => json(env, b, s));
 
   const stravaReady = !!env.STRAVA_CLIENT_ID && !!env.STRAVA_CLIENT_SECRET;
   if (!stravaReady && ['/login', '/callback', '/refresh', '/activities'].includes(url.pathname)) {
@@ -41,7 +46,7 @@ export async function handle(req: Request, env: Env, f: Fetch = fetch): Promise<
     return json(env, { error: 'Strava is nog niet ingesteld op de tussenserver.' }, 503);
   }
 
-  if (url.pathname === '/status' && req.method === 'GET') return json(env, { strava: stravaReady });
+  if (url.pathname === '/status' && req.method === 'GET') return json(env, { strava: stravaReady, garmin: garminReady(env) });
 
   if (url.pathname === '/login' && req.method === 'GET') {
     const auth = new URL(`${STRAVA}/oauth/authorize`);

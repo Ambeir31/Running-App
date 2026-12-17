@@ -1,5 +1,6 @@
 import { Activity, Assessment } from '../domain/activities';
 import type { StravaLink } from '../integrations/strava';
+import type { GarminLink, Wellness } from '../integrations/garmin';
 import type { PlanEdits } from '../domain/adjust';
 import type { CoachResult } from './coach';
 import { vdotFromRace } from '../domain/fitness';
@@ -21,6 +22,10 @@ export interface Stored {
   hrWatch?: boolean;
   /** Runs imported from Garmin exports (CSV, GPX, FIT), last 12 months. */
   activities?: Activity[];
+  /** Garmin Connect through the bridge (official program). */
+  garmin?: GarminLink;
+  /** Recovery per day from the watch (resting HR, HRV, sleep, stress). */
+  wellness?: Record<string, Wellness>;
   /** Runs whose automatic log you deleted: never logged again. */
   ignoredRuns?: string[];
   /** Strava connection (tokens stay on this device; never exported). */
@@ -87,7 +92,7 @@ export function fitnessOf(s: Stored): Fitness {
 export function mergeActivities(old: Activity[] | undefined, add: Activity[], today: string): Activity[] {
   const from = new Date(Date.parse(today) - 365 * 86400000).toISOString().slice(0, 10);
   const map = new Map<string, Activity>();
-  for (const a of [...(old ?? []), ...add]) if (a.date >= from) map.set(`${a.date}|${Math.round(a.km * 2) / 2}`, a);
+  for (const a of [...(old ?? []), ...add]) if (a.date >= from) map.set(`${a.date}|${a.sport ?? 'run'}|${Math.round(a.km * 2) / 2}${a.sport ? `|${a.id ?? a.minutes}` : ''}`, a);
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -106,4 +111,4 @@ export function applyAssessment(s: Stored, a: Assessment, today: string): Partia
 }
 
 /** A profile as JSON for moving to another device: without login tokens. */
-export const exportable = (s: Stored) => JSON.stringify({ ...s, strava: undefined });
+export const exportable = (s: Stored) => JSON.stringify({ ...s, strava: undefined, garmin: undefined });

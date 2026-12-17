@@ -4,13 +4,14 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { INITIAL_URL, loadConfig } from '@/integrations/config';
 import { LINK_RETURN } from '@/integrations/useLinks';
+import { GARMIN_STATE, parseGarminCallback } from '@/integrations/garmin';
 import { exchangeCode, parseCallback, stravaApi, STRAVA_STATE } from '@/integrations/strava';
 import { todayIso } from '@/lib/dates';
 import { usePlan } from '@/state/PlanContext';
 import { Heading, Kicker, Pill } from '@/ui/components';
 import { colors } from '@/ui/theme';
 
-/** Landing page after signing in at Strava: store the connection, then back to Koppelingen. */
+/** Landing page after signing in at Strava or Garmin: store the connection, then back to Koppelingen. */
 export default function Koppeling() {
   const { ready, update, pickProfile, activeId } = usePlan();
   const [msg, setMsg] = useState('Koppeling afronden…');
@@ -22,11 +23,17 @@ export default function Koppeling() {
     done.current = true;
     (async () => {
       const today = todayIso();
+      const garmin = parseGarminCallback(INITIAL_URL.hash, localStorage.getItem(GARMIN_STATE));
       const cfg = await loadConfig();
       const api = stravaApi(cfg);
-      const strava = parseCallback(INITIAL_URL.hash, localStorage.getItem(STRAVA_STATE))
+      const strava = garmin ? undefined : parseCallback(INITIAL_URL.hash, localStorage.getItem(STRAVA_STATE))
         ?? (api && 'clientId' in api ? await exchangeCode(api, INITIAL_URL.search, localStorage.getItem(STRAVA_STATE)) : undefined);
-      if (strava) {
+      if (garmin) {
+        localStorage.removeItem(GARMIN_STATE);
+        if (garmin.error || !garmin.key) { setError(true); setMsg(garmin.error ?? 'Koppelen mislukt.'); return; }
+        update({ garmin: { key: garmin.key, connectedAt: today } });
+        setMsg('Garmin Connect gekoppeld. Garmin stuurt je laatste 30 dagen binnen enkele minuten door.');
+      } else if (strava) {
         localStorage.removeItem(STRAVA_STATE);
         if (strava.error || !strava.tokens) { setError(true); setMsg(strava.error ?? 'Koppelen mislukt.'); return; }
         update({ strava: { ...strava.tokens, connectedAt: today } });

@@ -8,6 +8,7 @@ import { fmtDur } from '@/lib/coachText';
 import { prettyDate, todayIso } from '@/lib/dates';
 import { TYPE_LABEL } from '@/lib/describe';
 import { SessionType } from '@/domain/types';
+import { sportName } from '@/integrations/garmin';
 import { useStravaSync } from '@/integrations/useSync';
 import { usePlan } from '@/state/PlanContext';
 import { Ring } from '@/ui/charts';
@@ -25,7 +26,7 @@ const paceStr = (minPerKm: number) => { const sec = Math.round(minPerKm * 60); r
 
 /** Your goal and how far along you are: key numbers, predicted time, kilometres per week and your latest trainings. */
 export default function Progress() {
-  const { weeks, logs, goal, fitness, feedback, planStart, strava } = usePlan();
+  const { weeks, logs, goal, fitness, feedback, planStart, strava, garmin, activities } = usePlan();
   const sync = useStravaSync();
   const today = todayIso();
   const p = useMemo(() => computeProgress({ weeks, logs, goal, fitness, today }), [weeks, logs, goal, fitness, today]);
@@ -40,7 +41,11 @@ export default function Progress() {
   const kmSince = r2(sinceStart.reduce((a, l) => a + l.km, 0));
   const shortSince = prettyDate(since).split(' ').slice(1).join(' ');
   const shownWeeks = p.weekly.filter((w) => !w.future).slice(-8);
-  const latest = [...sinceStart].sort((a, b) => b.date.localeCompare(a.date) || b.key.localeCompare(a.key)).slice(0, 5);
+  // Logged runs plus other sports from the watch (cycling, swimming…), newest first.
+  const others = (activities ?? []).filter((a) => a.sport && a.date >= since && a.date <= today)
+    .map((a) => ({ key: `sport-${a.id ?? a.date + a.minutes}`, date: a.date, km: a.km, minutes: Math.round(a.minutes), avgHr: a.avgHr, sport: a.sport }));
+  const latest = [...sinceStart.map((l) => ({ ...l, sport: undefined as string | undefined })), ...others]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.key.localeCompare(a.key)).slice(0, 6);
   const runLogs = Object.values(logs).filter((l) => !l.key.endsWith('|strength'));
   const easyDone = runLogs.filter((l) => /\|(easy|long)$/.test(l.key)).reduce((a, l) => a + l.km, 0);
   const allDone = runLogs.reduce((a, l) => a + l.km, 0);
@@ -128,20 +133,22 @@ export default function Progress() {
               <Text style={[s.cap, { flex: 1 }]} numberOfLines={2}>{sync.busy ? 'Loopjes ophalen…' : sync.msg || (strava.lastSync ? `Strava bijgewerkt ${new Date(strava.lastSync).toLocaleString('nl-BE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Strava nog niet bijgewerkt')}</Text>
               <Pressable onPress={sync.run} disabled={sync.busy} accessibilityRole="button" hitSlop={6}><Text style={s.syncLink}>Nu ophalen</Text></Pressable>
             </View>
+          ) : garmin ? (
+            <Text style={[s.cap, { marginTop: 6 }]}>Garmin Connect bijgewerkt {garmin.lastSync ? new Date(garmin.lastSync).toLocaleString('nl-BE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'nog niet'}</Text>
           ) : (
             <Pressable onPress={() => router.push('/settings/koppelingen')} accessibilityRole="button" style={s.syncRow}>
-              <Text style={[s.cap, { flex: 1 }]}>Koppel Strava (waar je Garmin naartoe stuurt) om je loopjes automatisch te loggen.</Text>
+              <Text style={[s.cap, { flex: 1 }]}>Koppel Garmin of Strava om je loopjes automatisch te loggen.</Text>
               <Text style={s.syncLink}>Koppelen</Text>
             </Pressable>
           )}
           {latest.length === 0 && <Text style={[s.cap, { marginTop: 8 }]}>Nog niets gelogd sinds {shortSince}.</Text>}
           {latest.map((l, i) => {
             const type = l.key.split('|')[1] as SessionType;
-            const pace = l.km > 0 && l.minutes > 0 ? l.minutes / l.km : 0;
+            const pace = !l.sport && l.km > 0 && l.minutes > 0 ? l.minutes / l.km : 0;
             return (
               <View key={l.key} style={[s.logRow, i > 0 && s.logLine]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.logTitle} numberOfLines={1}>{TYPE_LABEL[type] ?? 'Training'}{l.key.includes('#') ? ' · extra' : ''}</Text>
+                  <Text style={s.logTitle} numberOfLines={1}>{l.sport ? sportName(l.sport) : `${TYPE_LABEL[type] ?? 'Training'}${l.key.includes('#') ? ' · extra' : ''}`}</Text>
                   <Text style={s.cap}>{prettyDate(l.date)}{pace ? ` · ${paceStr(pace)} /km` : ''}{l.avgHr ? ` · ${l.avgHr} bpm` : ''}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>

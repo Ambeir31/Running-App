@@ -9,6 +9,7 @@ import { stageText } from '@/domain/startToRun';
 import { addDays, TYPE_COLOR } from '@/lib/calendar';
 import { estMinutes, fmtDur, PHASE_LABEL, whyText, ZONES_OF } from '@/lib/coachText';
 import { daysUntil, prettyDate, todayIso } from '@/lib/dates';
+import { latestWellness } from '@/integrations/garmin';
 import { extrasOn, extraType } from '@/lib/extraRuns';
 import { asDone, hrText, paceText, TYPE_LABEL } from '@/lib/describe';
 import { RunLog } from '@/domain/types';
@@ -28,7 +29,8 @@ const label = (x: Placed) => (x.type === 'strength' ? 'Krachttraining' : TYPE_LA
 
 /** Home: greeting, the week as day capsules, the chosen day's training and a few big blocks. */
 export default function Home() {
-  const { sessionsByDate, goal, weeks, logs, logRun, removeLog, maxHr, fitness, profiles, activeId, feedback, avail } = usePlan();
+  const { sessionsByDate, goal, weeks, logs, logRun, removeLog, maxHr, fitness, profiles, activeId, feedback, avail, wellness } = usePlan();
+  const rec = latestWellness(wellness); // recovery from the watch (Garmin Connect)
   const today = todayIso();
   const [day, setDay] = useState(today);
   const [logging, setLogging] = useState<Placed | null>(null);
@@ -165,6 +167,17 @@ export default function Home() {
             </View>
           </Tile>
 
+          {rec && (rec.rhr || rec.hrv || rec.sleepMin) ? (
+            <Tile full onPress={() => router.push('/progress')} a11y="Herstel">
+              <Text style={s.tileLabel}>Herstel · Garmin</Text>
+              <View style={s.recRow}>
+                {rec.sleepMin ? <View style={s.recCol}><Text style={s.recVal}>{Math.floor(rec.sleepMin / 60)}u{String(rec.sleepMin % 60).padStart(2, '0')}</Text><Text style={s.recLbl}>slaap{rec.sleepScore ? ` · ${rec.sleepScore}` : ''}</Text></View> : null}
+                {rec.rhr ? <View style={s.recCol}><Text style={s.recVal}>{rec.rhr}</Text><Text style={s.recLbl}>rusthartslag</Text></View> : null}
+                {rec.hrv ? <View style={s.recCol}><Text style={s.recVal}>{rec.hrv}</Text><Text style={s.recLbl}>HRV (ms)</Text></View> : null}
+              </View>
+            </Tile>
+          ) : null}
+
           <Tile tone="accent" onPress={() => nextLong && router.push(`/training/${nextLong.origDate}?type=long`)}>
             <Text style={[s.tileLabel, { color: colors.onAccent, opacity: 0.8 }]}>Lange loop</Text>
             <Text style={[s.tileBig, { color: colors.onAccent }]}>{nextLong ? nextLong.km : '—'}<Text style={s.tileUnit}> km</Text></Text>
@@ -258,5 +271,9 @@ const s = StyleSheet.create({
   extraVal: { color: colors.text, fontSize: 18, fontWeight: '500', marginTop: 2, letterSpacing: -0.3 },
   addExtra: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 28, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line },
   addExtraTxt: { color: colors.accentInk, fontSize: 15, fontWeight: '600' },
+  recRow: { flexDirection: 'row', gap: 18, marginTop: 8, paddingRight: 40 },
+  recCol: { flexShrink: 1 },
+  recLbl: { color: colors.muted, fontSize: 13 },
+  recVal: { color: colors.text, fontSize: 30, fontWeight: '300', letterSpacing: -1 },
   ringNum: { fontSize: 24, fontWeight: '300', color: colors.text, letterSpacing: -1 },
 });

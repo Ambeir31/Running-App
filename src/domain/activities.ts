@@ -13,7 +13,9 @@ export interface Activity {
   avgHr?: number;
   maxHr?: number;
   trail?: boolean;
-  source: 'csv' | 'gpx' | 'fit' | 'log' | 'strava';
+  source: 'csv' | 'gpx' | 'fit' | 'log' | 'strava' | 'garmin';
+  /** Not a run (Garmin type, e.g. CYCLING): kept to show, never counted as running. */
+  sport?: string;
   /** Id at the source (Strava), so a synced run is logged only once. */
   id?: string;
 }
@@ -86,7 +88,7 @@ export function dedupe(acts: Activity[]): Activity[] {
  * `maxHr`: the known or estimated maximum (used for heart-rate based VDOT).
  */
 export function assess(all: Activity[], today: string, maxHr?: number): Assessment | undefined {
-  const acts = dedupe(all.filter((a) => a.km > 0.3 && a.minutes > 2 && a.date <= today));
+  const acts = dedupe(all.filter((a) => !a.sport && a.km > 0.3 && a.minutes > 2 && a.date <= today));
   if (!acts.length) return undefined;
   const ago = (a: Activity) => days(a.date, today);
   const last4 = acts.filter((a) => ago(a) < 28);
@@ -175,7 +177,7 @@ export function autoLogs(
 ): AutoLog[] {
   const out: AutoLog[] = [];
   // The same run from two sources (Strava and a file) counts once.
-  const acts = all.filter((a, i) => a.source !== 'log' && !ignored.includes(runId(a)) && !all.slice(0, i).some((b) => b.source !== 'log' && sameRun(b, a)));
+  const acts = all.filter((a, i) => a.source !== 'log' && !a.sport && !ignored.includes(runId(a)) && !all.slice(0, i).some((b) => b.source !== 'log' && sameRun(b, a)));
   // Every existing log already stands for one run of its day: by id, by distance, or else any run that day.
   const used = new Set<Activity>();
   const covered = new Set<string>();

@@ -59,6 +59,6 @@ describe('without Strava settings', () => {
     const login = await handle(new Request(`${W}/login?state=abcDEF123`), bare);
     expect(login.headers.get('Location')).toContain('#strava_error=setup');
     expect((await handle(new Request(`${W}/refresh`, { method: 'POST', body: '{}' }), bare)).status).toBe(503);
-    expect(await (await handle(new Request(`${W}/status`), bare)).json()).toEqual({ strava: false });
+    expect(await (await handle(new Request(`${W}/status`), bare)).json()).toEqual({ strava: false, garmin: false });
   });
 });
