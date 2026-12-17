@@ -4,6 +4,8 @@ import { Activity } from '../domain/activities';
  * Garmin Connect through the bridge (server/strava-worker/src/garmin.ts). The bridge holds Garmin's
  * tokens and a 30-day mailbox; the app only has its own random key and empties the mailbox.
  */
+/** Where the app goes after the Garmin sign-in (which leaves the app). */
+export const LINK_RETURN = 'running-app/link-return';
 export const GARMIN_STATE = 'running-app/garmin-state';
 export interface GarminLink { key: string; connectedAt: string; lastSync?: number }
 /** One day of recovery data from the watch. */

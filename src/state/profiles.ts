@@ -1,6 +1,6 @@
 import { Activity, Assessment } from '../domain/activities';
-import type { StravaLink } from '../integrations/strava';
 import type { GarminLink, Wellness } from '../integrations/garmin';
+import type { AccountLink } from '../integrations/account';
 import type { PlanEdits } from '../domain/adjust';
 import type { CoachResult } from './coach';
 import { vdotFromRace } from '../domain/fitness';
@@ -28,8 +28,6 @@ export interface Stored {
   wellness?: Record<string, Wellness>;
   /** Runs whose automatic log you deleted: never logged again. */
   ignoredRuns?: string[];
-  /** Strava connection (tokens stay on this device; never exported). */
-  strava?: StravaLink;
   /** Changes from the coach check, applied on top of the generated plan. */
   edits?: PlanEdits;
   /** The last coach check (verdict, what changed, how to undo it). */
@@ -37,7 +35,9 @@ export interface Stored {
   /** Look of the app for this profile: light/dark (or follow the phone) and accent colour. */
   appearance?: { mode: 'auto' | 'light' | 'dark'; accent: string; /** Colour pattern (storm, desert, polar); replaces mode + accent. */ scheme?: string };
 }
-export interface ProfileMeta { id: string; name: string }
+export interface ProfileMeta { id: string; name: string; /** Account this profile syncs with (login stays on this device). */ account?: AccountLink }
+/** What an account stores online: the profile's name and data. */
+export interface SyncPayload { name: string; stored: Stored }
 export interface ProfileList { active: string; list: ProfileMeta[] }
 
 export const MAIN_ID = 'main';
@@ -64,8 +64,8 @@ export function neutralData(today: string): Stored {
 export function normalize(raw: unknown, today: string): Stored {
   const base = neutralData(today);
   if (!raw || typeof raw !== 'object') return base;
-  // `agenda` came from older versions (agenda link, removed): dropped so it no longer takes space.
-  const { agenda: _old, ...r } = raw as Partial<Stored> & { agenda?: unknown };
+  // `agenda` and `strava` came from older versions (removed): dropped so it no longer takes space.
+  const { agenda: _old, strava: _strava, ...r } = raw as Partial<Stored> & { agenda?: unknown; strava?: unknown };
   return { ...base, ...r, onboarded: r.onboarded ?? true, health: { ...base.health, ...(r.health ?? {}) } };
 }
 
@@ -111,4 +111,23 @@ export function applyAssessment(s: Stored, a: Assessment, today: string): Partia
 }
 
 /** A profile as JSON for moving to another device: without login tokens. */
-export const exportable = (s: Stored) => JSON.stringify({ ...s, strava: undefined, garmin: undefined });
+export const exportable = (s: Stored) => JSON.stringify({ ...s, garmin: undefined });
+
+/**
+ * Two devices changed the profile at the same time: the newer online copy wins for settings, but no
+ * training is lost: logs, feedback, runs and recovery days of both are kept.
+ */
+export function mergeStored(local: Stored, remote: Stored, today: string): Stored {
+  const g = remote.garmin && local.garmin && remote.garmin.key === local.garmin.key
+    ? { ...remote.garmin, lastSync: Math.max(remote.garmin.lastSync ?? 0, local.garmin.lastSync ?? 0) || undefined }
+    : remote.garmin ?? local.garmin;
+  return {
+    ...remote,
+    logs: { ...local.logs, ...remote.logs },
+    feedback: [...remote.feedback, ...local.feedback.filter((f) => !remote.feedback.some((r) => r.date === f.date))].sort((a, b) => a.date.localeCompare(b.date)),
+    activities: local.activities || remote.activities ? mergeActivities(local.activities, remote.activities ?? [], today) : undefined,
+    wellness: local.wellness || remote.wellness ? { ...local.wellness, ...remote.wellness } : undefined,
+    ignoredRuns: local.ignoredRuns || remote.ignoredRuns ? [...new Set([...(local.ignoredRuns ?? []), ...(remote.ignoredRuns ?? [])])].slice(-200) : undefined,
+    ...(g ? { garmin: g } : {}),
+  };
+}

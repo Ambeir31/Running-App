@@ -1,4 +1,4 @@
-import { applyAssessment, mergeActivities, neutralData, normalize, parseImport, profileKey, MAIN_ID } from './profiles';
+import { applyAssessment, mergeActivities, mergeStored, neutralData, normalize, parseImport, profileKey, MAIN_ID } from './profiles';
 
 const TODAY = '2026-12-09';
 const OLD = { // data saved before profiles existed (no `onboarded`)
@@ -52,5 +52,20 @@ describe('Garmin data in the profile', () => {
     const p = applyAssessment(s, { runs: 10, weeklyKm: 30, perWeek: 4, longestKm: 14, longestMin: 80, vdot: 45, maxHrSeen: 196, daysSinceLast: 1, historyWeeks: 50, level: 'recreational', continuousMin: 45 }, today);
     expect(p).toMatchObject({ weeklyKm: 30, longestRunKm: 14, vdot: 45, maxHr: 196, planStart: today });
     expect(p.health?.level).toBe('recreational');
+  });
+});
+
+describe('mergeStored (two devices changed the profile)', () => {
+  it('takes the newer settings but keeps every training of both', () => {
+    const base = neutralData('2026-12-10');
+    const local = { ...base, weeklyKm: 20, logs: { 'a|easy': { key: 'a|easy', date: '2026-12-08', km: 5, minutes: 30 } }, feedback: [{ date: '2026-12-08', rpe: 4, fatigue: 2, pain: [], note: '' }],
+      garmin: { key: 'k'.repeat(24), connectedAt: '2026-12-01', lastSync: 500 } };
+    const remote = { ...base, weeklyKm: 30, logs: { 'b|long': { key: 'b|long', date: '2026-12-09', km: 12, minutes: 70 } }, feedback: [],
+      garmin: { key: 'k'.repeat(24), connectedAt: '2026-12-01', lastSync: 300 } };
+    const m = mergeStored(local, remote, '2026-12-10');
+    expect(m.weeklyKm).toBe(30);
+    expect(Object.keys(m.logs).sort()).toEqual(['a|easy', 'b|long']);
+    expect(m.feedback).toHaveLength(1);
+    expect(m.garmin?.lastSync).toBe(500);
   });
 });

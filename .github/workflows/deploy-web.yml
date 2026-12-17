@@ -29,15 +29,12 @@ jobs:
         env:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SEC: ${{ secrets.STRAVA_CLIENT_SECRET }}
-          FIXED: ${{ vars.STRAVA_WORKER_URL }}
+          FIXED: ${{ vars.BRIDGE_URL || vars.STRAVA_WORKER_URL }}
         run: |
           url="$FIXED"
           if [ -z "$url" ] && [ -n "$CF" ]; then
             url=$(scripts/cf-bridge.sh | sed -n 's/^url=//p' || true)
           fi
-          if [ -n "$url" ] && { [ -n "$FIXED" ] || [ -n "$SEC" ]; }; then echo "EXPO_PUBLIC_STRAVA_WORKER=$url" >> "$GITHUB_ENV"; fi
-          # Garmin uses the same bridge, also when Strava is not set up on it.
           if [ -n "$url" ]; then echo "EXPO_PUBLIC_BRIDGE=$url" >> "$GITHUB_ENV"; fi
           echo "Bridge: ${url:-none}"
       - run: npm run build:web

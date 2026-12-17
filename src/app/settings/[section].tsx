@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/ui/ScreenHeader';
+import { AccountSection } from '@/ui/settings/AccountSection';
 import { AppearanceSection } from '@/ui/settings/AppearanceSection';
 import { AiSection } from '@/ui/settings/AiSection';
 import { DataSection } from '@/ui/settings/DataSection';
@@ -18,7 +19,8 @@ const SECTIONS: Record<string, { title: string; Body: () => React.JSX.Element }>
   loopdagen: { title: 'Loopdagen', Body: RunDaysSection },
   kracht: { title: 'Krachttraining', Body: StrengthSection },
   gezondheid: { title: 'Gezondheid', Body: HealthSection },
-  koppelingen: { title: 'Koppelingen', Body: LinksSection },
+  koppelingen: { title: 'Garmin Connect', Body: LinksSection },
+  account: { title: 'Account', Body: AccountSection },
   ai: { title: 'AI-coach', Body: AiSection },
   niveau: { title: 'Niveau & Garmin', Body: LevelSection },
   gegevens: { title: 'Mijn gegevens', Body: DataSection },

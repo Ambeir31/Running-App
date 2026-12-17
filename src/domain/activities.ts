@@ -13,10 +13,10 @@ export interface Activity {
   avgHr?: number;
   maxHr?: number;
   trail?: boolean;
-  source: 'csv' | 'gpx' | 'fit' | 'log' | 'strava' | 'garmin';
+  source: 'csv' | 'gpx' | 'fit' | 'log' | 'garmin' | /** older data, Strava was removed */ 'strava';
   /** Not a run (Garmin type, e.g. CYCLING): kept to show, never counted as running. */
   sport?: string;
-  /** Id at the source (Strava), so a synced run is logged only once. */
+  /** Id at the source (Garmin), so a synced run is logged only once. */
   id?: string;
 }
 
@@ -162,11 +162,11 @@ export function levelDrift(a: Assessment, plan: { weeklyKm: number; longestRunKm
 type AutoLog = { key: string; date: string; km: number; minutes: number; avgHr?: number; src: string };
 const sameRun = (a: Activity, l: { date?: string; km?: number }) =>
   l.date === a.date && typeof l.km === 'number' && Math.abs(l.km - a.km) <= Math.max(0.2, a.km * 0.05);
-/** Stable id of a run: the source id (Strava), otherwise day + distance (files). */
+/** Stable id of a run: the source id (Garmin), otherwise day + distance (files). */
 export const runId = (a: Activity) => a.id ?? `${a.date}|${a.km}`;
 
 /**
- * Runs (Strava sync or imported Garmin files) → logs, so the plan and progress fill themselves:
+ * Runs (Garmin Connect or imported Garmin files) → logs, so the plan and progress fill themselves:
  * 1. a run on a day with a planned training (not logged yet) marks that training as done;
  * 2. any other run since the start of the plan (e.g. on a rest day) becomes an extra training.
  * A run is never logged twice: logs remember the run (`src`), a run that matches an existing log of
@@ -176,7 +176,7 @@ export function autoLogs(
   all: Activity[], placed: { date: string; origDate: string; type: string }[], logs: Record<string, unknown>, today?: string, ignored: string[] = [],
 ): AutoLog[] {
   const out: AutoLog[] = [];
-  // The same run from two sources (Strava and a file) counts once.
+  // The same run from two sources (Garmin Connect and a file) counts once.
   const acts = all.filter((a, i) => a.source !== 'log' && !a.sport && !ignored.includes(runId(a)) && !all.slice(0, i).some((b) => b.source !== 'log' && sameRun(b, a)));
   // Every existing log already stands for one run of its day: by id, by distance, or else any run that day.
   const used = new Set<Activity>();

@@ -19,7 +19,7 @@ export function ProfileSection() {
       <Pill label="Hernoemen" style={{ marginTop: 10 }} onPress={() => { renameProfile(activeId, name); setMsg('Naam bijgewerkt.'); }} />
 
       <Label>Meeverhuizen of back-up</Label>
-      <Text style={st.muted}>Je gegevens staan alleen in deze browser. Exporteer ze om ze op een ander toestel te zetten.</Text>
+      <Text style={st.muted}>Op elk toestel inloggen kan met een account (Instellingen › Account). Zonder account kan je hier een back-up maken en die op een ander toestel importeren.</Text>
       <Pill label="Exporteer dit profiel" style={{ marginTop: 10 }} onPress={() => copyText('Mijn profiel', exportProfile()).then((ok) => setMsg(ok ? 'Profiel gekopieerd: plak het op je andere toestel bij Importeer.' : 'Profiel gedeeld of gedownload.'))} />
       <TextInput value={importText} onChangeText={setImportText} multiline placeholder="Plak hier een geëxporteerd profiel" placeholderTextColor={colors.muted} style={[st.input, { marginTop: 14, minHeight: 70 }]} />
       <Pill label="Importeer (vervangt dit profiel)" disabled={!importText.trim()} style={{ marginTop: 10 }} onPress={() => { setMsg(importProfile(importText) ? 'Profiel geïmporteerd.' : 'Dat is geen geldig profiel.'); setImportText(''); }} />

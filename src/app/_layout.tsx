@@ -15,7 +15,7 @@ function Shell() {
   const params = useGlobalSearchParams();
   // Remember where a link pointed, so choosing a profile continues there instead of on Vandaag.
   const query = Object.entries(params).filter(([k]) => !path.includes(`/${String(params[k])}`)).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
-  const back = path !== '/' && seg[0] !== 'profiles' && seg[0] !== 'welcome' ? `?na=${encodeURIComponent(path + (query ? `?${query}` : ''))}` : '';
+  const back = path !== '/' && seg[0] !== 'profiles' && seg[0] !== 'welcome' && seg[0] !== 'inloggen' ? `?na=${encodeURIComponent(path + (query ? `?${query}` : ''))}` : '';
   return (
     <>
     <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
@@ -27,10 +27,10 @@ function Shell() {
       <Stack.Screen name="settings/[section]" options={{ presentation: 'card' }} />
       <Stack.Screen name="route" />
       <Stack.Screen name="koppeling" />
-      <Stack.Screen name="koppelen" />
+      <Stack.Screen name="inloggen" />
       <Stack.Screen name="instellingen" options={{ presentation: 'card' }} />
     </Stack>
-    {!ready ? <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, backgroundColor: colors.bg }} /></View> : seg[0] === 'koppeling' ? null : !picked ? (seg[0] !== 'profiles' ? <Redirect href={`/profiles${back}`} /> : null) : !onboarded && seg[0] !== 'welcome' ? <Redirect href="/welcome" /> : null}
+    {!ready ? <View style={StyleSheet.absoluteFill}><View style={{ flex: 1, backgroundColor: colors.bg }} /></View> : seg[0] === 'koppeling' ? null : !picked ? (seg[0] !== 'profiles' && seg[0] !== 'inloggen' ? <Redirect href={`/profiles${back}`} /> : null) : !onboarded && seg[0] !== 'welcome' && seg[0] !== 'inloggen' ? <Redirect href="/welcome" /> : null}
     </>
   );
 }

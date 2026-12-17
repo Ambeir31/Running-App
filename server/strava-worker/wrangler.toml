@@ -1,9 +1,9 @@
-# Cloudflare Worker that keeps the Strava client secret off the phone.
+# Cloudflare Worker: accounts (profiles on every device) and Garmin Connect.
 # Deployed by .github/workflows/deploy-strava-worker.yml (or `npx wrangler deploy` here).
 name = "running-coach-strava"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
-# STRAVA_CLIENT_ID and APP_URL are passed with --var at deploy time;
-# STRAVA_CLIENT_SECRET is a secret (never in this file).
+# APP_URL and GARMIN_CLIENT_ID are passed with --var at deploy time;
+# GARMIN_CLIENT_SECRET is a secret (never in this file). The KV store is added by the workflow.
 workers_dev = true

@@ -12,7 +12,7 @@ import { buildPlan } from '@/domain/planner';
 import { prettyDate, todayIso, weekdayShort } from '@/lib/dates';
 import { pickActivityFiles } from '@/lib/pickActivityFiles';
 import { usePlan } from '@/state/PlanContext';
-import { LINK_KINDS, LinkKind } from '@/integrations/linkKinds';
+import { CreateAccountForm } from '@/ui/settings/AccountSection';
 import { mergeActivities } from '@/state/profiles';
 import { AssessmentCard } from '@/ui/settings/LevelSection';
 import { Card, Chip, Heading, Kicker, Pill } from '@/ui/components';
@@ -36,7 +36,7 @@ const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y
 
 /** Intake quiz: one topic per screen. The answers build the profile and the plan. */
 export default function Welcome() {
-  const { update, profiles, activeId, intake: saved, activities: savedActs, onboarded, deleteProfile, openPicker } = usePlan();
+  const { update, profiles, activeId, intake: saved, activities: savedActs, onboarded, deleteProfile, openPicker, account } = usePlan();
   const [stopAsk, setStopAsk] = useState(false);
   const today = todayIso();
   const [i, setI] = useState<Intake>(() => saved ?? defaultIntake());
@@ -48,7 +48,7 @@ export default function Welcome() {
     elev: saved?.elevationM ? String(saved.elevationM) : '', hr: saved?.maxHr ? String(saved.maxHr) : '',
   }));
   const [acts, setActs] = useState<Activity[]>(() => savedActs ?? []);
-  const [wantLinks, setWantLinks] = useState<LinkKind[]>([]);
+  const [wantGarmin, setWantGarmin] = useState(false);
   const [importMsg, setImportMsg] = useState('');
   const set = (p: Partial<Intake>) => setI((x) => ({ ...x, ...p }));
   const importGarmin = async () => {
@@ -80,7 +80,7 @@ export default function Welcome() {
   const next = () => { if (!problem) setStep((s) => Math.min(STEPS.length - 1, s + 1)); };
   const finish = () => {
     update({ ...intakeToProfile(i, today), activities: acts });
-    router.replace(wantLinks.length ? (`/koppelen?wat=${wantLinks.join(',')}&na=%2F` as never) : '/');
+    router.replace(wantGarmin ? '/settings/koppelingen' : '/');
   };
   const setInjuries = (injuries: string[], injuryNow: string[]) => { set({ injuries, injuryNow }); if (!focusTouched) set({ focus: focusFor(injuryNow.length ? injuryNow : injuries) }); };
 
@@ -97,7 +97,14 @@ export default function Welcome() {
         <Heading size={42}>{cur.title}</Heading>
 
         {cur.id === 'you' && <>
-          <Text style={s.muted}>Een paar vragen om een schema te maken dat bij jou past: wie je bent, wat je wil en hoe je er wil geraken. Alles blijft op dit toestel.</Text>
+          {!onboarded && !account && (
+            <Card style={{ marginTop: 12 }}>
+              <Text style={s.q}>Al een account?</Text>
+              <Text style={s.muted}>Log in en je profiel, schema en logboek staan meteen hier.</Text>
+              <Pill label="Inloggen" style={{ marginTop: 10 }} onPress={() => router.push('/inloggen')} />
+            </Card>
+          )}
+          <Text style={s.muted}>Een paar vragen om een schema te maken dat bij jou past: wie je bent, wat je wil en hoe je er wil geraken. Met een account vind je alles terug op elk toestel.</Text>
           <Q label="Leeftijd"><TextInput value={txt.age} onChangeText={num('age', 'age')} keyboardType="number-pad" placeholder="bv. 34" placeholderTextColor={colors.muted} style={s.input} /></Q>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}><Q label="Lengte (cm, optioneel)"><TextInput value={txt.height} onChangeText={num('height', 'heightCm')} keyboardType="number-pad" placeholder="bv. 175" placeholderTextColor={colors.muted} style={s.input} /></Q></View>
@@ -223,17 +230,15 @@ export default function Welcome() {
         </>}
 
         {cur.id === 'links' && <>
-          <Text style={s.muted}>Wil je je horloge koppelen? Dan komen je loopjes vanzelf binnen. Na “Bouw mijn schema” helpt de app je stap voor stap. Overslaan mag: het kan later via ⚙ Instellingen.</Text>
-          {LINK_KINDS.map((k) => (
-            <Card key={k.id} style={{ marginTop: 10 }}>
-              <Text style={s.q}>{k.label}</Text>
-              <Text style={s.muted}>{k.hint}</Text>
-              <View style={s.wrap}>
-                <Pill label="Nee" active={!wantLinks.includes(k.id)} style={s.small} onPress={() => setWantLinks(wantLinks.filter((x) => x !== k.id))} />
-                <Pill label="Ja, koppel" active={wantLinks.includes(k.id)} style={s.small} onPress={() => setWantLinks(wantLinks.includes(k.id) ? wantLinks : [...wantLinks, k.id])} />
-              </View>
-            </Card>
-          ))}
+          <Text style={s.muted}>Wil je je horloge koppelen? Dan komen je loopjes vanzelf binnen. Na “Bouw mijn schema” ga je meteen naar de koppeling. Overslaan mag: het kan later via ⚙ Instellingen.</Text>
+          <Card style={{ marginTop: 10 }}>
+            <Text style={s.q}>Garmin Connect</Text>
+            <Text style={s.muted}>Je loopjes, slaap en herstel van je horloge komen vanzelf binnen.</Text>
+            <View style={s.wrap}>
+              <Pill label="Nee" active={!wantGarmin} style={s.small} onPress={() => setWantGarmin(false)} />
+              <Pill label="Ja, koppel" active={wantGarmin} style={s.small} onPress={() => setWantGarmin(true)} />
+            </View>
+          </Card>
         </>}
 
         {cur.id === 'summary' && <>
@@ -262,7 +267,15 @@ export default function Welcome() {
             {a.vdotEstimated ? <Chip label="Tempo's geschat" /> : <Chip label={i.raceTime ? "Tempo's uit je wedstrijd" : "Tempo's uit je loopjes"} />}
             {i.hrWatch ? <Chip label={`Max. hartslag ${a.maxHr}${a.maxHrEstimated ? ' (schatting)' : ''}`} /> : <Chip label="Sturen op gevoel" />}
           </View>
-          <Pill solid label={wantLinks.length ? 'Bouw mijn schema en koppel' : 'Bouw mijn schema'} style={{ marginTop: 16 }} onPress={finish} />
+          {!account && (
+            <Card style={{ marginTop: 14 }}>
+              <Text style={s.q}>Bewaar je profiel online (aanbevolen)</Text>
+              <Text style={s.muted}>Met een account log je op elk toestel in en vind je alles terug. Overslaan mag: later kan het via ⚙ Instellingen › Account.</Text>
+              <CreateAccountForm intro={false} />
+            </Card>
+          )}
+          {account && <Text style={[s.muted, { marginTop: 12 }]}>✓ Online bewaard als {account.user}.</Text>}
+          <Pill solid label={wantGarmin ? 'Bouw mijn schema en koppel' : 'Bouw mijn schema'} style={{ marginTop: 16 }} onPress={finish} />
           <Text style={[s.muted, { marginTop: 12 }]}>Een schema volgens gangbare trainingsplannen, geen vervanging van een coach of arts. Je kan alles later aanpassen via ⚙ Instellingen.</Text>
         </>}
 

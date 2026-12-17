@@ -1,43 +1,36 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * Settings for the direct connections. Mostly public identifiers: the address of the Strava bridge. Normally they are baked in at build
- * time from GitHub repository variables; they can also be filled in on the device (Koppelingen ›
- * Instellen), which wins.
+ * Settings for the bridge (accounts and Garmin). The bridge address is baked in at build time; it can
+ * also be filled in on the device (Koppelingen › Gevorderd), which wins.
  */
 export interface IntegrationConfig {
-  /** Strava through the bridge: only set when the bridge has the Strava keys. */
-  stravaWorker: string;
-  /** The bridge address for Garmin (also when Strava is not set up on it). */
+  /** Address of the bridge (Cloudflare Worker): accounts and Garmin Connect. */
   bridge: string;
-  /** Own Strava app, direct mode without the bridge. Only ever stored on this device, never built in. */
-  stravaClientId?: string; stravaSecret?: string;
   /** Own Claude API key for the one-tap coach check. Only on this device. */
   claudeKey?: string;
 }
+type Own = Partial<IntegrationConfig> & { stravaWorker?: string };
 const KEY = 'running-app/integrations';
 
 export const BUILT_IN: IntegrationConfig = {
-  stravaWorker: process.env.EXPO_PUBLIC_STRAVA_WORKER ?? '',
   bridge: process.env.EXPO_PUBLIC_BRIDGE ?? process.env.EXPO_PUBLIC_STRAVA_WORKER ?? '',
 };
 
 export async function loadConfig(): Promise<IntegrationConfig> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    const own = raw ? (JSON.parse(raw) as Partial<IntegrationConfig>) : {};
+    const own = raw ? (JSON.parse(raw) as Own) : {};
     return {
-      stravaWorker: (own.stravaWorker?.trim() || BUILT_IN.stravaWorker).replace(/\/$/, ''),
-      bridge: (own.stravaWorker?.trim() || BUILT_IN.bridge).replace(/\/$/, ''),
-      stravaClientId: own.stravaClientId?.trim() || undefined, stravaSecret: own.stravaSecret?.trim() || undefined,
+      bridge: (own.bridge?.trim() || own.stravaWorker?.trim() || BUILT_IN.bridge).replace(/\/$/, ''),
       claudeKey: own.claudeKey?.trim() || undefined,
     };
   } catch { return BUILT_IN; }
 }
-export const saveConfig = (c: Partial<IntegrationConfig>) => AsyncStorage.setItem(KEY, JSON.stringify(c));
+export const saveConfig = (c: Own) => AsyncStorage.setItem(KEY, JSON.stringify(c));
 /** Change some values and keep the rest. */
-export async function patchConfig(c: Partial<IntegrationConfig>) { await saveConfig({ ...(await ownConfig()), ...c }); }
-export async function ownConfig(): Promise<Partial<IntegrationConfig>> {
+export async function patchConfig(c: Own) { await saveConfig({ ...(await ownConfig()), ...c }); }
+export async function ownConfig(): Promise<Own> {
   try { const raw = await AsyncStorage.getItem(KEY); return raw ? JSON.parse(raw) : {}; } catch { return {}; }
 }
 

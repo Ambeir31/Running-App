@@ -9,7 +9,7 @@ import { prettyDate, todayIso } from '@/lib/dates';
 import { TYPE_LABEL } from '@/lib/describe';
 import { SessionType } from '@/domain/types';
 import { sportName } from '@/integrations/garmin';
-import { useStravaSync } from '@/integrations/useSync';
+import { useGarminSync } from '@/integrations/useSync';
 import { usePlan } from '@/state/PlanContext';
 import { Ring } from '@/ui/charts';
 import { Chip, Heading, Kicker } from '@/ui/components';
@@ -26,8 +26,8 @@ const paceStr = (minPerKm: number) => { const sec = Math.round(minPerKm * 60); r
 
 /** Your goal and how far along you are: key numbers, predicted time, kilometres per week and your latest trainings. */
 export default function Progress() {
-  const { weeks, logs, goal, fitness, feedback, planStart, strava, garmin, activities } = usePlan();
-  const sync = useStravaSync();
+  const { weeks, logs, goal, fitness, feedback, planStart, garmin, activities } = usePlan();
+  const sync = useGarminSync();
   const today = todayIso();
   const p = useMemo(() => computeProgress({ weeks, logs, goal, fitness, today }), [weeks, logs, goal, fitness, today]);
   const km = goal.distanceKm;
@@ -127,17 +127,15 @@ export default function Progress() {
         {/* Latest trainings */}
         <TileGrid><Tile full>
           <Kicker>Laatste trainingen</Kicker>
-          {/* Where the runs come from: Strava (with your Garmin) syncs by itself; this shows when and lets you fetch now. */}
-          {strava ? (
+          {/* Where the runs come from: Garmin Connect syncs by itself; this shows when and lets you fetch now. */}
+          {garmin ? (
             <View style={s.syncRow}>
-              <Text style={[s.cap, { flex: 1 }]} numberOfLines={2}>{sync.busy ? 'Loopjes ophalen…' : sync.msg || (strava.lastSync ? `Strava bijgewerkt ${new Date(strava.lastSync).toLocaleString('nl-BE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Strava nog niet bijgewerkt')}</Text>
+              <Text style={[s.cap, { flex: 1 }]} numberOfLines={2}>{sync.busy ? 'Ophalen…' : sync.msg || `Garmin bijgewerkt ${garmin.lastSync ? new Date(garmin.lastSync).toLocaleString('nl-BE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'nog niet'}`}</Text>
               <Pressable onPress={sync.run} disabled={sync.busy} accessibilityRole="button" hitSlop={6}><Text style={s.syncLink}>Nu ophalen</Text></Pressable>
             </View>
-          ) : garmin ? (
-            <Text style={[s.cap, { marginTop: 6 }]}>Garmin Connect bijgewerkt {garmin.lastSync ? new Date(garmin.lastSync).toLocaleString('nl-BE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'nog niet'}</Text>
           ) : (
             <Pressable onPress={() => router.push('/settings/koppelingen')} accessibilityRole="button" style={s.syncRow}>
-              <Text style={[s.cap, { flex: 1 }]}>Koppel Garmin of Strava om je loopjes automatisch te loggen.</Text>
+              <Text style={[s.cap, { flex: 1 }]}>Koppel Garmin Connect om je loopjes automatisch te loggen.</Text>
               <Text style={s.syncLink}>Koppelen</Text>
             </Pressable>
           )}
