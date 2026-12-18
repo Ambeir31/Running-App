@@ -9,6 +9,7 @@ import { Card, Pill } from '@/ui/components';
 import { colors } from '@/ui/theme';
 import { Label, st } from './common';
 import { GarminSetup } from './GarminSetup';
+import { IntervalsCard } from './IntervalsCard';
 import { StravaSetup } from './StravaSetup';
 
 const since = (ms?: number) => (ms ? new Date(ms).toLocaleString('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'nog niet');
@@ -25,6 +26,7 @@ export function LinksSection() {
   const [garminOn, setGarminOn] = useState<boolean | undefined>(undefined); // is Garmin set up on the bridge?
   const [stravaOn, setStravaOn] = useState<boolean | undefined>(undefined);
   const [direct, setDirect] = useState(false); // own Strava keys on this device
+  const [showS, setShowS] = useState(false); const [showG, setShowG] = useState(false); // setup steps folded open
   const [own, setOwn] = useState<{ id: string; secret: string }>({ id: '', secret: '' });
   const [ownBridge, setOwnBridge] = useState('');
   const [adv, setAdv] = useState(false);
@@ -73,9 +75,12 @@ export function LinksSection() {
 
   return (
     <View>
-      <Text style={st.muted}>Koppel één keer; daarna haalt de app zelf je loopjes op en vinkt ze af. Alleen lezen: de app verandert niets in Strava of Garmin Connect. De koppeling hoort bij je profiel: met een account werkt ze op al je toestellen.</Text>
+      <Text style={st.muted}>Koppel één keer; daarna haalt de app zelf je loopjes op en vinkt ze af. Alleen lezen: de app verandert niets aan je gegevens elders. De koppeling hoort bij je profiel: met een account werkt ze op al je toestellen.</Text>
 
-      <Label>Garmin via Strava</Label>
+      <Label>Garmin via intervals.icu (gratis, aanbevolen)</Label>
+      <IntervalsCard />
+
+      <Label>Garmin via Strava (vraagt een Strava-abonnement)</Label>
       <Card>
         <Text style={[st.line, { fontWeight: '800' }]}>{strava ? `✓ Gekoppeld${strava.name ? ` als ${strava.name}` : ''}` : 'Niet gekoppeld'}</Text>
         {strava ? <>
@@ -86,7 +91,11 @@ export function LinksSection() {
           <Text style={st.muted}>Log in bij Strava en geef toestemming. Daarna komen je Garmin-loopjes vanzelf binnen: niveau bijgewerkt, trainingen afgevinkt.</Text>
           <Pill solid label="Koppel Strava" style={{ marginTop: 10 }} onPress={linkStrava} />
         </> : stravaOn === undefined ? <Text style={st.muted}>Even kijken of de tussenserver klaar is…</Text>
-          : <StravaSetup bridge={bridge} checking={checking} onCheck={() => check('strava')} />}
+          : showS ? <StravaSetup bridge={bridge} checking={checking} onCheck={() => check('strava')} />
+          : <>
+            <Text style={st.muted}>Sinds juni 2026 vraagt Strava een betalend abonnement om een eigen API-app te gebruiken.</Text>
+            <Pill label="Toon stappenplan" style={{ marginTop: 10 }} onPress={() => setShowS(true)} />
+          </>}
         {sync.msg ? <Text style={st.ok}>{sync.msg}</Text> : null}
       </Card>
 
@@ -101,7 +110,11 @@ export function LinksSection() {
           <Text style={st.muted}>Log in bij Garmin en geef toestemming. Daarna komt alles van je horloge vanzelf binnen.</Text>
           <Pill solid label="Koppel Garmin Connect" style={{ marginTop: 10 }} onPress={linkGarmin} />
         </> : garminOn === undefined ? <Text style={st.muted}>Even kijken of de tussenserver klaar is…</Text>
-          : <GarminSetup bridge={bridge} checking={checking} onCheck={() => check('garmin')} />}
+          : showG ? <GarminSetup bridge={bridge} checking={checking} onCheck={() => check('garmin')} />
+          : <>
+            <Text style={st.muted}>Vraagt goedkeuring van Garmin (Garmin Connect Developer Program, voor bedrijven).</Text>
+            <Pill label="Toon stappenplan" style={{ marginTop: 10 }} onPress={() => setShowG(true)} />
+          </>}
         {gsync.msg ? <Text style={st.ok}>{gsync.msg}</Text> : null}
       </Card>
 

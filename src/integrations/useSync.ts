@@ -6,6 +6,7 @@ import { loadConfig } from './config';
 import { fetchGarmin, fromGarmin } from './garmin';
 import { stravaApi, stravaError } from './strava';
 import { syncStrava } from './sync';
+import { fetchIntervals, intervalsBase, intervalsError } from './intervals';
 import { mergeActivities } from '../state/profiles';
 
 const EVERY = 15 * 60_000;
@@ -63,8 +64,8 @@ export function useStravaSync(auto = false) {
   return { run, busy, msg };
 }
 
-/** Invisible: keeps Strava and Garmin up to date while the app is used. */
-export function AutoSync() { useStravaSync(true); useGarminSync(true); return null; }
+/** Invisible: keeps Strava, Garmin and intervals.icu up to date while the app is used. */
+export function AutoSync() { useStravaSync(true); useGarminSync(true); useIntervalsSync(true); return null; }
 
 /**
  * Garmin Connect: empty the bridge's mailbox (activities, sleep, HRV, resting HR) on opening, on coming
@@ -99,6 +100,51 @@ export function useGarminSync(auto = false) {
   const live = useRef(run);
   useEffect(() => { live.current = run; });
   const due = useCallback(() => !!garmin && Date.now() - Math.max(last.current, garmin.lastSync ?? 0) >= EVERY, [garmin]);
+  useEffect(() => {
+    if (!auto || !ready || !due()) return;
+    const t = setTimeout(() => live.current(), 0);
+    return () => clearTimeout(t);
+  }, [auto, ready, due]);
+  useEffect(() => {
+    if (!auto || !ready) return;
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && due()) live.current(); });
+    const onVis = () => { if (typeof document !== 'undefined' && document.visibilityState === 'visible' && due()) live.current(); };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+    return () => { sub.remove(); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis); };
+  }, [auto, ready, due]);
+
+  return { run, busy, msg };
+}
+
+/**
+ * intervals.icu: fetch activities and recovery since the last time (first time: 4 months, for the level) on
+ * opening, on coming back to the app (at most every 15 minutes) and on the button. Runs are logged by PlanContext.
+ */
+export function useIntervalsSync(auto = false) {
+  const { intervals, activities, wellness, update, ready } = usePlan();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const last = useRef(0);
+
+  const run = useCallback(async () => {
+    if (!intervals) return;
+    setBusy(true); setMsg(''); last.current = Date.now();
+    try {
+      const today = todayIso();
+      const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+      const oldest = intervals.lastSync ? day(intervals.lastSync - 3 * 86400000) : day(Date.now() - 120 * 86400000);
+      const r = await fetchIntervals(intervalsBase((await loadConfig()).bridge), intervals.key, oldest, today);
+      const days = { ...(wellness ?? {}) };
+      for (const [d, w] of Object.entries(r.wellness)) days[d] = { ...days[d], ...w };
+      update({ intervals: { ...intervals, lastSync: Date.now() }, activities: mergeActivities(activities, r.activities, today), wellness: days });
+      const runs = r.activities.filter((a) => !a.sport).length;
+      setMsg(r.activities.length ? `${runs} ${runs === 1 ? 'loop' : 'loopjes'}${r.activities.length > runs ? ` en ${r.activities.length - runs} andere ${r.activities.length - runs === 1 ? 'activiteit' : 'activiteiten'}` : ''} opgehaald.` : 'Niets nieuws op intervals.icu.');
+    } catch (e) { setMsg(intervalsError(e)); } finally { setBusy(false); }
+  }, [intervals, activities, wellness, update]);
+
+  const live = useRef(run);
+  useEffect(() => { live.current = run; });
+  const due = useCallback(() => !!intervals && Date.now() - Math.max(last.current, intervals.lastSync ?? 0) >= EVERY, [intervals]);
   useEffect(() => {
     if (!auto || !ready || !due()) return;
     const t = setTimeout(() => live.current(), 0);

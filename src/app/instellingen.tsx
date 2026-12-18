@@ -13,7 +13,7 @@ import { ACCENTS, colors } from '@/ui/theme';
 
 /** Every setting in one list (opened with the gear on each tab). */
 export default function Instellingen() {
-  const { goal, avail, maxHr, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch, current, drift, garmin, strava, appearance, account } = usePlan();
+  const { goal, avail, maxHr, weeklyKm, longestRunKm, health, profiles, activeId, intake, weeks, hrWatch, current, drift, garmin, strava, intervals, appearance, account } = usePlan();
   const [ai, setAi] = useState(false);
   useEffect(() => { loadConfig().then((c) => setAi(!!c.claudeKey)); }, []);
   const open = (section: string) => router.push(`/settings/${section}`);
@@ -27,7 +27,7 @@ export default function Instellingen() {
 
         <Label>Koppelingen</Label>
         <TileGrid>
-          <SettingTile icon={ic('link')} title="Koppelingen" value={linksSummary(!!strava, !!garmin)} onPress={() => open('koppelingen')} />
+          <SettingTile icon={ic('link')} title="Koppelingen" value={linksSummary(!!strava, !!garmin, !!intervals)} onPress={() => open('koppelingen')} />
           <SettingTile icon={ic('sparkle')} title="AI-coach" value={ai ? 'Eén knop: nakijken en aanpassen' : 'Via kopiëren en plakken'} onPress={() => open('ai')} />
         </TileGrid>
 

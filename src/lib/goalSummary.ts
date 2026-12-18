@@ -51,7 +51,7 @@ export function levelSummary(a: Assessment | undefined, drift: string[]): string
 }
 
 /** The connections row: what is linked. */
-export function linksSummary(strava: boolean, garmin: boolean): string {
-  const on = [strava && 'Strava', garmin && 'Garmin Connect'].filter(Boolean);
+export function linksSummary(strava: boolean, garmin: boolean, intervals = false): string {
+  const on = [intervals && 'intervals.icu', strava && 'Strava', garmin && 'Garmin Connect'].filter(Boolean);
   return on.length ? `Gekoppeld: ${on.join(' + ')}` : 'Koppel je Garmin-horloge';
 }

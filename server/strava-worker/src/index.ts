@@ -8,6 +8,7 @@
  *   GET  /status                → whether accounts, Strava and Garmin are set up
  *   /garmin/…                   → Garmin Connect (see garmin.ts)
  *   /account/…                  → accounts: log in on any device (see accounts.ts)
+ *   GET /intervals/api/v1/athlete/0[/activities|/wellness] → passed on to intervals.icu (read only, nothing stored)
  * For Strava it stores nothing: tokens live only in the person's browser. Garmin pushes its data,
  * so that part keeps a 30-day mailbox per linked person (Cloudflare KV).
  * The Strava routes only work when STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET are set.
@@ -36,12 +37,27 @@ const safeState = (s: string | null) => (s && /^[A-Za-z0-9_-]{8,64}$/.test(s) ? 
 const tokens = (t: { access_token: string; refresh_token: string; expires_at: number; athlete?: { firstname?: string } }) =>
   ({ access_token: t.access_token, refresh_token: t.refresh_token, expires_at: t.expires_at, ...(t.athlete ? { name: t.athlete.firstname ?? '' } : {}) });
 
+/** intervals.icu for the browser: only the three read calls the app makes, with the person's own key. */
+async function intervals(req: Request, url: URL, env: Env, f: Fetch): Promise<Response> {
+  const path = url.pathname.replace(/^\/intervals/, '');
+  if (req.method !== 'GET' || !/^\/api\/v1\/athlete\/0(\/activities|\/wellness)?$/.test(path)) return json(env, { error: 'niet gevonden' }, 404);
+  const auth = req.headers.get('Authorization') ?? '';
+  if (!/^Basic [A-Za-z0-9+/=]{8,200}$/.test(auth)) return json(env, { error: 'geen sleutel' }, 401);
+  const q = new URLSearchParams();
+  for (const k of ['oldest', 'newest']) { const v = url.searchParams.get(k); if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) q.set(k, v); }
+  let r: Response;
+  try { r = await f(`https://intervals.icu${path}${q.size ? `?${q}` : ''}`, { headers: { Authorization: auth, Accept: 'application/json' } }); }
+  catch { return json(env, { error: 'intervals.icu niet bereikbaar' }, 502); }
+  return new Response(await r.text(), { status: r.status, headers: { 'Content-Type': 'application/json', ...cors(env) } });
+}
+
 export async function handle(req: Request, env: Env, f: Fetch = fetch): Promise<Response> {
   const url = new URL(req.url);
   const back = env.APP_URL.replace(/\/$/, '') + '/koppeling';
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
   if (url.pathname.startsWith('/garmin/')) return handleGarmin(req, env, f, (b, s) => json(env, b, s));
   if (url.pathname.startsWith('/account/')) return handleAccount(req, env, (b, s) => json(env, b, s));
+  if (url.pathname.startsWith('/intervals/')) return intervals(req, url, env, f);
 
   const stravaReady = !!env.STRAVA_CLIENT_ID && !!env.STRAVA_CLIENT_SECRET;
   if (!stravaReady && ['/login', '/callback', '/refresh', '/activities'].includes(url.pathname)) {

@@ -13,7 +13,7 @@ export interface Activity {
   avgHr?: number;
   maxHr?: number;
   trail?: boolean;
-  source: 'csv' | 'gpx' | 'fit' | 'log' | 'garmin' | /** older data, Strava was removed */ 'strava';
+  source: 'csv' | 'gpx' | 'fit' | 'log' | 'garmin' | 'strava' | 'intervals';
   /** Not a run (Garmin type, e.g. CYCLING): kept to show, never counted as running. */
   sport?: string;
   /** Id at the source (Garmin), so a synced run is logged only once. */

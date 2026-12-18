@@ -1,6 +1,7 @@
 import { Activity, Assessment } from '../domain/activities';
 import type { GarminLink, Wellness } from '../integrations/garmin';
 import type { StravaLink } from '../integrations/strava';
+import type { IntervalsLink } from '../integrations/intervals';
 import type { AccountLink } from '../integrations/account';
 import type { PlanEdits } from '../domain/adjust';
 import type { CoachResult } from './coach';
@@ -29,6 +30,8 @@ export interface Stored {
   wellness?: Record<string, Wellness>;
   /** Strava connection (synced with the account, so every device can fetch; never in an export). */
   strava?: StravaLink;
+  /** intervals.icu (free; Garmin sends everything there): personal API key, synced with the account, never in an export. */
+  intervals?: IntervalsLink;
   /** Runs whose automatic log you deleted: never logged again. */
   ignoredRuns?: string[];
   /** Changes from the coach check, applied on top of the generated plan. */
@@ -114,7 +117,7 @@ export function applyAssessment(s: Stored, a: Assessment, today: string): Partia
 }
 
 /** A profile as JSON for moving to another device: without login tokens. */
-export const exportable = (s: Stored) => JSON.stringify({ ...s, strava: undefined, garmin: undefined });
+export const exportable = (s: Stored) => JSON.stringify({ ...s, strava: undefined, garmin: undefined, intervals: undefined });
 
 /**
  * Two devices changed the profile at the same time: the newer online copy wins for settings, but no
@@ -133,6 +136,7 @@ export function mergeStored(local: Stored, remote: Stored, today: string): Store
     ignoredRuns: local.ignoredRuns || remote.ignoredRuns ? [...new Set([...(local.ignoredRuns ?? []), ...(remote.ignoredRuns ?? [])])].slice(-200) : undefined,
     ...(g ? { garmin: g } : {}),
     ...(remote.strava || local.strava ? { strava: freshestStrava(local.strava, remote.strava) } : {}),
+    ...(remote.intervals || local.intervals ? { intervals: remote.intervals ?? local.intervals } : {}),
   };
 }
 

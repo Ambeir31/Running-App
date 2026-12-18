@@ -112,9 +112,19 @@ Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) bewaart d
 
 Wat de tussenserver bewaart: per account de wachtwoord-hash en het profiel; per Garmin-koppeling de Garmin-tokens en tot 30 dagen ingekorte gegevens (geen GPS-sporen, geen toestelnummers).
 
-## Koppeling: Garmin via Strava (aanbevolen, gratis)
+## Koppeling: Garmin via intervals.icu (gratis, aanbevolen)
 
-Garmin Connect stuurt elke activiteit vanzelf door naar Strava; de app haalt ze daar op. Geen Strava Premium nodig, geen goedkeuring van Garmin. De koppeling hoort bij je profiel en werkt via je account op al je toestellen.
+Garmin Connect stuurt elke activiteit en je herstelgegevens (rusthartslag, HRV, slaap) naar intervals.icu; de app leest ze daar met je persoonlijke API-sleutel. Gratis, zonder goedkeuring. De koppeling hoort bij je profiel en werkt via je account op al je toestellen.
+
+1. **intervals.icu › Settings › Garmin Connect › Connect.** Zet *Download activities* en *Download wellness* aan. Koppel Garmin rechtstreeks: activiteiten die intervals.icu uit Strava haalt, geeft het niet door aan andere apps.
+2. **Settings › Developer Settings › API key:** maak een sleutel aan en kopieer hem.
+3. **In de app:** Instellingen › Koppelingen › plak de sleutel › *Koppel intervals.icu*. De laatste 4 maanden worden opgehaald; daarna kijkt de app bij elke opening (hoogstens om de 15 minuten).
+
+De aanvragen lopen via je tussenserver (alleen doorgeven, niets bewaren), want browsers mogen intervals.icu niet altijd rechtstreeks aanspreken. De sleutel wordt bij je profiel bewaard (en dus online bij je account), nooit in een profielexport.
+
+## Koppeling: Garmin via Strava (vraagt een Strava-abonnement)
+
+Garmin Connect stuurt elke activiteit vanzelf door naar Strava; de app haalt ze daar op. Sinds juni 2026 vraagt Strava een betalend abonnement om een eigen API-app te gebruiken. De koppeling hoort bij je profiel en werkt via je account op al je toestellen.
 
 > **Makkelijkst:** open in de app *Instellingen › Koppelingen*. Het stappenplan bij "Garmin via Strava" heeft alle waarden klaar om te kopiëren en knoppen naar de juiste pagina's.
 

@@ -145,3 +145,27 @@ describe('without Strava settings', () => {
     expect(await (await handle(new Request(`${SW}/status`), bare)).json()).toEqual({ accounts: false, strava: false, garmin: false });
   });
 });
+
+describe('intervals.icu pass-through', () => {
+  const ienv = { APP_URL: 'https://ambeir31.github.io/Running-App' };
+  const I = 'https://bridge.example.workers.dev/intervals';
+  const auth = { Authorization: `Basic ${btoa('API_KEY:abc123def')}` };
+  it('passes only the read calls on, with the key, and adds CORS', async () => {
+    const f = jest.fn(async () => new Response('[{"id":1}]', { status: 200 }));
+    const r = await handle(new Request(`${I}/api/v1/athlete/0/activities?oldest=2026-12-01&newest=2026-12-18&x=1`, { headers: auth }), ienv, f as unknown as typeof fetch);
+    expect(r.status).toBe(200);
+    expect(await r.text()).toBe('[{"id":1}]');
+    expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://ambeir31.github.io');
+    const [u, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(u).toBe('https://intervals.icu/api/v1/athlete/0/activities?oldest=2026-12-01&newest=2026-12-18');
+    expect((init.headers as Record<string, string>).Authorization).toBe(auth.Authorization);
+  });
+  it('refuses other paths, other athletes, writes and calls without a key', async () => {
+    const f = jest.fn();
+    expect((await handle(new Request(`${I}/api/v1/athlete/i123/activities`, { headers: auth }), ienv, f)).status).toBe(404);
+    expect((await handle(new Request(`${I}/api/v1/athlete/0/events`, { headers: auth }), ienv, f)).status).toBe(404);
+    expect((await handle(new Request(`${I}/api/v1/athlete/0/activities`, { method: 'POST', headers: auth }), ienv, f)).status).toBe(404);
+    expect((await handle(new Request(`${I}/api/v1/athlete/0/activities`), ienv, f)).status).toBe(401);
+    expect(f).not.toHaveBeenCalled();
+  });
+});
