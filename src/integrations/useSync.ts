@@ -4,12 +4,67 @@ import { todayIso } from '../lib/dates';
 import { usePlan } from '../state/PlanContext';
 import { loadConfig } from './config';
 import { fetchGarmin, fromGarmin } from './garmin';
+import { stravaApi, stravaError } from './strava';
+import { syncStrava } from './sync';
 import { mergeActivities } from '../state/profiles';
 
 const EVERY = 15 * 60_000;
 
-/** Invisible: keeps Garmin up to date while the app is used. */
-export function AutoSync() { useGarminSync(true); return null; }
+/**
+ * Sync Strava now (button) or automatically: when the app opens and each time it comes back to the
+ * foreground, at most every 15 minutes. The new runs are logged by PlanContext (auto-logging).
+ */
+export function useStravaSync(auto = false) {
+  const { strava, activities, sessionsByDate, logs, update, ready, ignoredRuns, account, syncNow } = usePlan();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const last = useRef(0);
+
+  const run = useCallback(async () => {
+    if (!strava) return;
+    const cfg = await loadConfig();
+    const api = stravaApi(cfg);
+    if (!api) { setMsg('De Strava-koppeling is nog niet ingesteld (zie Instellen onderaan).'); return; }
+    setBusy(true); setMsg('');
+    try {
+      last.current = Date.now();
+      const r = await syncStrava(api, strava, activities, Object.values(sessionsByDate).flat(), logs, todayIso(), fetch, ignoredRuns);
+      update({ strava: r.strava, activities: r.activities });
+      const extra = r.newLogs.filter((l) => l.key.includes('#')).length; const ticked = r.newLogs.length - extra;
+      setMsg(r.found ? `${r.found} ${r.found === 1 ? 'loop' : 'loopjes'} opgehaald${ticked ? `, ${ticked} ${ticked === 1 ? 'training' : 'trainingen'} afgevinkt` : ''}${extra ? `, ${extra} extra ${extra === 1 ? 'training' : 'trainingen'} gelogd` : ''}.` : 'Geen nieuwe loopjes.');
+    } catch (e) {
+      setMsg(stravaError(e));
+      if (e instanceof Error && e.message === 'relink') {
+        // With an account another device may hold the newer Strava tokens: fetch those first.
+        if (account) syncNow(); else update({ strava: undefined });
+      }
+    } finally { setBusy(false); }
+  }, [strava, activities, sessionsByDate, logs, update, ignoredRuns, account, syncNow]);
+
+  const live = useRef(run);
+  useEffect(() => { live.current = run; });
+  const due = useCallback(() => !!strava && Date.now() - Math.max(last.current, strava.lastSync ?? 0) >= EVERY, [strava]);
+
+  useEffect(() => {
+    if (!auto || !ready || !due()) return;
+    const t = setTimeout(() => live.current(), 0); // after the render, not inside it
+    return () => clearTimeout(t);
+  }, [auto, ready, due]);
+
+  // Back in the app (a PWA stays open in the background): fetch the runs done in the meantime.
+  useEffect(() => {
+    if (!auto || !ready) return;
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && due()) live.current(); });
+    const onVis = () => { if (typeof document !== 'undefined' && document.visibilityState === 'visible' && due()) live.current(); };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+    return () => { sub.remove(); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis); };
+  }, [auto, ready, due]);
+
+  return { run, busy, msg };
+}
+
+/** Invisible: keeps Strava and Garmin up to date while the app is used. */
+export function AutoSync() { useStravaSync(true); useGarminSync(true); return null; }
 
 /**
  * Garmin Connect: empty the bridge's mailbox (activities, sleep, HRV, resting HR) on opening, on coming

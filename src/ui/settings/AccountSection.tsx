@@ -15,7 +15,7 @@ export function AccountSection() {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
   const [open, setOpen] = useState<'' | 'pw' | 'out' | 'del'>('');
   const run = async (f: () => Promise<string | undefined>, ok: string) => {
-    setBusy(true); setErr(''); setMsg('');
+    if (busy) return; setBusy(true); setErr(''); setMsg('');
     const e = await f(); setBusy(false);
     if (e) setErr(e); else { setMsg(ok); setPass(''); setNext(''); setOpen(''); }
   };

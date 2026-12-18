@@ -6,7 +6,7 @@ import { Pill } from '@/ui/components';
 import { colors } from '@/ui/theme';
 import { st } from './common';
 
-const REPO = 'https://github.com/ambeir31/running-app';
+export const REPO = 'https://github.com/ambeir31/running-app';
 const PUSH_KEY = 'running-app/garmin-push-key';
 
 /** A random push key, made once on this device and kept, so the Garmin portal and GitHub get the same one. */
@@ -18,7 +18,7 @@ function pushKey(): string {
   } catch { return randomId(24); }
 }
 
-function Copy({ label, value }: { label: string; value: string }) {
+export function Copy({ label, value }: { label: string; value: string }) {
   const [done, setDone] = useState(false);
   return (
     <View style={s.copy}>
@@ -33,7 +33,7 @@ function Copy({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Step({ n, title, children }: { n: number; title: string; children?: React.ReactNode }) {
+export function Step({ n, title, children }: { n: number; title: string; children?: React.ReactNode }) {
   return (
     <View style={s.step}>
       <View style={s.num}><Text style={s.numTxt}>{n}</Text></View>

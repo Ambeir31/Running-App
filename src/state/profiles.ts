@@ -1,5 +1,6 @@
 import { Activity, Assessment } from '../domain/activities';
 import type { GarminLink, Wellness } from '../integrations/garmin';
+import type { StravaLink } from '../integrations/strava';
 import type { AccountLink } from '../integrations/account';
 import type { PlanEdits } from '../domain/adjust';
 import type { CoachResult } from './coach';
@@ -26,6 +27,8 @@ export interface Stored {
   garmin?: GarminLink;
   /** Recovery per day from the watch (resting HR, HRV, sleep, stress). */
   wellness?: Record<string, Wellness>;
+  /** Strava connection (synced with the account, so every device can fetch; never in an export). */
+  strava?: StravaLink;
   /** Runs whose automatic log you deleted: never logged again. */
   ignoredRuns?: string[];
   /** Changes from the coach check, applied on top of the generated plan. */
@@ -64,8 +67,8 @@ export function neutralData(today: string): Stored {
 export function normalize(raw: unknown, today: string): Stored {
   const base = neutralData(today);
   if (!raw || typeof raw !== 'object') return base;
-  // `agenda` and `strava` came from older versions (removed): dropped so it no longer takes space.
-  const { agenda: _old, strava: _strava, ...r } = raw as Partial<Stored> & { agenda?: unknown; strava?: unknown };
+  // `agenda` came from older versions (agenda link, removed): dropped so it no longer takes space.
+  const { agenda: _old, ...r } = raw as Partial<Stored> & { agenda?: unknown };
   return { ...base, ...r, onboarded: r.onboarded ?? true, health: { ...base.health, ...(r.health ?? {}) } };
 }
 
@@ -111,7 +114,7 @@ export function applyAssessment(s: Stored, a: Assessment, today: string): Partia
 }
 
 /** A profile as JSON for moving to another device: without login tokens. */
-export const exportable = (s: Stored) => JSON.stringify({ ...s, garmin: undefined });
+export const exportable = (s: Stored) => JSON.stringify({ ...s, strava: undefined, garmin: undefined });
 
 /**
  * Two devices changed the profile at the same time: the newer online copy wins for settings, but no
@@ -129,5 +132,13 @@ export function mergeStored(local: Stored, remote: Stored, today: string): Store
     wellness: local.wellness || remote.wellness ? { ...local.wellness, ...remote.wellness } : undefined,
     ignoredRuns: local.ignoredRuns || remote.ignoredRuns ? [...new Set([...(local.ignoredRuns ?? []), ...(remote.ignoredRuns ?? [])])].slice(-200) : undefined,
     ...(g ? { garmin: g } : {}),
+    ...(remote.strava || local.strava ? { strava: freshestStrava(local.strava, remote.strava) } : {}),
   };
+}
+
+/** Strava refresh tokens change at every refresh: the copy with the latest expiry is the valid one. */
+function freshestStrava(a?: StravaLink, b?: StravaLink): StravaLink | undefined {
+  if (!a || !b) return b ?? a;
+  const n = (a.expires_at ?? 0) >= (b.expires_at ?? 0) ? a : b;
+  return { ...n, lastSync: Math.max(a.lastSync ?? 0, b.lastSync ?? 0) || undefined };
 }

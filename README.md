@@ -100,19 +100,31 @@ Iedereen opent dezelfde link en maakt een eigen profiel (eigen doel, schema, log
   - *Met je eigen Claude-sleutel* (Instellingen › AI-coach): één knop.
   - In beide gevallen geeft de AI een aanpassingscode terug die de app meteen in je schema verwerkt, met "Ongedaan maken".
 
-## Tussenserver (Cloudflare): accounts en Garmin
+## Tussenserver (Cloudflare): accounts, Strava en Garmin
 
-Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) bewaart de accounts en ontvangt de gegevens van Garmin. Geheime waarden gaan **alleen** in GitHub Secrets, nooit in de code of in een chat.
+Een kleine gratis tussenserver bij Cloudflare (`server/strava-worker`) bewaart de accounts, de geheime Strava-sleutel en ontvangt de gegevens van Garmin. Geheime waarden gaan **alleen** in GitHub Secrets, nooit in de code of in een chat.
 
 1. **Cloudflare** (dash.cloudflare.com):
    - **Account ID**: op de startpagina van je account, of in het adres (`dash.cloudflare.com/<account-id>`).
    - **API-token**: profielicoon rechtsboven › *Profiel* › *API-tokens* › *Token maken* › sjabloon **Cloudflare Workers bewerken** (Edit Cloudflare Workers) › *Sjabloon gebruiken*. Voeg het recht **Workers KV Storage: Edit** toe. Kies bij *Accountresources* je account, bij *Zoneresources* "Alle zones" › *Doorgaan naar overzicht* › *Token maken*.
 2. **GitHub**: repo › *Settings › Secrets and variables › Actions › New repository secret*: `CLOUDFLARE_API_TOKEN` en `CLOUDFLARE_ACCOUNT_ID`.
-3. **GitHub › Actions › Deploy bridge (accounts + Garmin) › Run workflow.** De workflow maakt je `workers.dev`-adres en de opslag (KV) aan, zet de tussenserver online en bouwt de app opnieuw met het juiste adres.
+3. **GitHub › Actions › Deploy bridge (accounts + Strava + Garmin) › Run workflow.** De workflow maakt je `workers.dev`-adres en de opslag (KV) aan, zet de tussenserver online en bouwt de app opnieuw met het juiste adres.
 
 Wat de tussenserver bewaart: per account de wachtwoord-hash en het profiel; per Garmin-koppeling de Garmin-tokens en tot 30 dagen ingekorte gegevens (geen GPS-sporen, geen toestelnummers).
 
-## Koppeling: Garmin Connect (officieel Garmin-programma)
+## Koppeling: Garmin via Strava (aanbevolen, gratis)
+
+Garmin Connect stuurt elke activiteit vanzelf door naar Strava; de app haalt ze daar op. Geen Strava Premium nodig, geen goedkeuring van Garmin. De koppeling hoort bij je profiel en werkt via je account op al je toestellen.
+
+> **Makkelijkst:** open in de app *Instellingen › Koppelingen*. Het stappenplan bij "Garmin via Strava" heeft alle waarden klaar om te kopiëren en knoppen naar de juiste pagina's.
+
+1. **Garmin Connect-app:** Meer › Instellingen › Verbonden apps › Strava › Verbinden.
+2. **Strava:** maak een API-app op https://www.strava.com/settings/api. *Authorization Callback Domain* = `running-coach-strava.<jouw-subdomein>.workers.dev` (staat klaar in de app). Upload een willekeurig icoon. Noteer **Client ID** en **Client Secret**. Een nieuwe Strava-app werkt eerst alleen voor je eigen Strava-account; voor meer personen vraag je bij Strava (gratis) een hogere limiet aan.
+3. **GitHub** (*Settings › Secrets and variables › Actions*): *Variable* `STRAVA_CLIENT_ID`; *Secret* `STRAVA_CLIENT_SECRET`.
+4. **GitHub › Actions › Deploy bridge (accounts + Strava + Garmin) › Run workflow.** De app wordt daarna vanzelf opnieuw gebouwd.
+5. **In de app:** Instellingen › Koppelingen › *Controleer* › *Koppel Strava*.
+
+## Koppeling: Garmin Connect rechtstreeks (officieel Garmin-programma)
 
 Hiermee komt **alles van je horloge** binnen: loopjes, andere sporten (fietsen, zwemmen, kracht…), slaap, HRV, rusthartslag en stress. Garmin geeft deze toegang alleen na goedkeuring. De koppeling hoort bij je profiel en reist dus mee met je account.
 
@@ -125,6 +137,6 @@ Hiermee komt **alles van je horloge** binnen: loopjes, andere sporten (fietsen, 
    - Push-adres voor *Activities, Dailies, Sleeps, HRV* en *Deregistrations*: `https://running-coach-strava.<jouw-subdomein>.workers.dev/garmin/push/<GARMIN_PUSH_KEY>`. Kies **push** (of ping).
    - Andere adressen voor inloggen of tokens in het portal? Zet ze als `GARMIN_AUTH_URL` / `GARMIN_TOKEN_URL` in `server/strava-worker/wrangler.toml` (`[vars]`).
 3. **GitHub** (*Settings › Secrets and variables › Actions*): *Variable* `GARMIN_CLIENT_ID`; *Secrets* `GARMIN_CLIENT_SECRET` en `GARMIN_PUSH_KEY`.
-4. **GitHub › Actions › Deploy bridge (accounts + Garmin) › Run workflow.**
+4. **GitHub › Actions › Deploy bridge (accounts + Strava + Garmin) › Run workflow.**
 5. **In de app:** Instellingen › Garmin Connect › *Koppel Garmin Connect*. Garmin stuurt je laatste 30 dagen binnen enkele minuten door. *Ontkoppel* meldt je af bij Garmin en wist alles op de tussenserver.
 

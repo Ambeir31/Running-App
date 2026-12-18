@@ -34,7 +34,7 @@ describe('Garmin through the bridge', () => {
     const r = await handle(new Request(`${W}/garmin/login?state=st8te123`), { APP_URL: 'https://x.github.io/Running-App' });
     expect(r.headers.get('Location')).toContain('#garmin_error=setup');
     const s = await handle(new Request(`${W}/status`), mk());
-    expect(await s.json()).toEqual({ accounts: true, garmin: true });
+    expect(await s.json()).toEqual({ accounts: true, strava: false, garmin: true });
   });
 
   it('links with PKCE: secret and Garmin tokens stay on the server, the app gets its own key, 30 days are requested', async () => {

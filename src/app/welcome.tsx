@@ -232,8 +232,8 @@ export default function Welcome() {
         {cur.id === 'links' && <>
           <Text style={s.muted}>Wil je je horloge koppelen? Dan komen je loopjes vanzelf binnen. Na “Bouw mijn schema” ga je meteen naar de koppeling. Overslaan mag: het kan later via ⚙ Instellingen.</Text>
           <Card style={{ marginTop: 10 }}>
-            <Text style={s.q}>Garmin Connect</Text>
-            <Text style={s.muted}>Je loopjes, slaap en herstel van je horloge komen vanzelf binnen.</Text>
+            <Text style={s.q}>Je Garmin-horloge</Text>
+            <Text style={s.muted}>Je loopjes komen vanzelf binnen (via Strava, of rechtstreeks via Garmin Connect).</Text>
             <View style={s.wrap}>
               <Pill label="Nee" active={!wantGarmin} style={s.small} onPress={() => setWantGarmin(false)} />
               <Pill label="Ja, koppel" active={wantGarmin} style={s.small} onPress={() => setWantGarmin(true)} />

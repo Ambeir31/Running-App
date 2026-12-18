@@ -30,12 +30,15 @@ jobs:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FIXED: ${{ vars.BRIDGE_URL || vars.STRAVA_WORKER_URL }}
+          SEC: ${{ secrets.STRAVA_CLIENT_SECRET }}
         run: |
           url="$FIXED"
           if [ -z "$url" ] && [ -n "$CF" ]; then
             url=$(scripts/cf-bridge.sh | sed -n 's/^url=//p' || true)
           fi
           if [ -n "$url" ]; then echo "EXPO_PUBLIC_BRIDGE=$url" >> "$GITHUB_ENV"; fi
+          # Strava goes through the bridge only when its keys are there (otherwise: own keys on the device).
+          if [ -n "$url" ] && [ -n "$SEC" ]; then echo "EXPO_PUBLIC_STRAVA_WORKER=$url" >> "$GITHUB_ENV"; fi
           echo "Bridge: ${url:-none}"
       - run: npm run build:web
         env:

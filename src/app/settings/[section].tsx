@@ -19,7 +19,7 @@ const SECTIONS: Record<string, { title: string; Body: () => React.JSX.Element }>
   loopdagen: { title: 'Loopdagen', Body: RunDaysSection },
   kracht: { title: 'Krachttraining', Body: StrengthSection },
   gezondheid: { title: 'Gezondheid', Body: HealthSection },
-  koppelingen: { title: 'Garmin Connect', Body: LinksSection },
+  koppelingen: { title: 'Koppelingen', Body: LinksSection },
   account: { title: 'Account', Body: AccountSection },
   ai: { title: 'AI-coach', Body: AiSection },
   niveau: { title: 'Niveau & Garmin', Body: LevelSection },
